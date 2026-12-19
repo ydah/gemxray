@@ -1,27 +1,17 @@
-<div align="center">
-
-# GemXray
+<h1 align="center">
+  <a href="https://ydah.github.io/gemxray/"><img src="docs/gem.svg" width="80" alt=""></a><br>
+  gemxray
+</h1>
 
 <p align="center">
   <a href="https://rubygems.org/gems/gemxray"><img src="https://img.shields.io/gem/v/gemxray?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
-  <a href="https://rubygems.org/gems/gemxray"><img src="https://img.shields.io/gem/dt/gemxray?style=flat-square&amp;label=downloads&amp;color=4d69af" alt="Total RubyGems downloads"></a>
   <a href="gemxray.gemspec"><img src="https://img.shields.io/badge/Ruby-3.1%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.1.0"></a>
   <a href="https://github.com/ydah/gemxray/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/gemxray/main.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
-  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-356aa0?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ydah/gemxray/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/gemxray/codeql.yml?style=flat-square&amp;branch=main&amp;label=CodeQL" alt="CodeQL status"></a>
-  <a href="https://github.com/ydah/gemxray/actions/workflows/zizmor.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/gemxray/zizmor.yml?style=flat-square&amp;branch=main&amp;label=zizmor" alt="zizmor status"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-history-626b80?style=flat-square" alt="Changelog"></a>
-  <a href="https://github.com/ydah/gemxray/issues"><img src="https://img.shields.io/github/issues/ydah/gemxray?style=flat-square&amp;label=issues" alt="Open issues"></a>
+  <a href="https://ydah.github.io/gemxray/">Website</a> · <a href="https://ydah.github.io/gemxray/reference/">Reference Guide</a> · <a href="#installation">Installation</a> · <a href="#quick-start">Quick Start</a> · <a href="#configuration">Configuration</a>
 </p>
-
-<p align="center">
-  <a href="#installation">Installation</a> · <a href="#quick-start">Quick Start</a> · <a href="#configuration">Configuration</a> · <a href="#development">Development</a> · <a href="#contributing">Contributing</a>
-</p>
-
-</div>
 
 A CLI that highlights gems you can likely remove from a Ruby project's `Gemfile`, checks license compliance, detects archived, unmaintained, or deprecated dependencies, and reports vulnerable gems.
 

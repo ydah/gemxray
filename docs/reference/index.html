@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | gemxray</title>
+  <meta name="description" content="A cli that highlights gems you can likely remove from a Ruby project&#x27;s Gemfile.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">gemxray</a>
+    <a href="https://github.com/ydah/gemxray">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#quick-start">Quick Start</a>
+<a href="#commands">Commands</a>
+<a class="sub" href="#commands-1">Shared analysis options</a>
+<a class="sub" href="#commands-2">scan</a>
+<a class="sub" href="#commands-3">clean</a>
+<a class="sub" href="#commands-4">pr</a>
+<a class="sub" href="#commands-5">licenses</a>
+<a class="sub" href="#commands-6">init</a>
+<a class="sub" href="#commands-7">version</a>
+<a class="sub" href="#commands-8">help</a>
+<a href="#severity">Severity</a>
+<a href="#configuration">Configuration</a>
+<a class="sub" href="#configuration-1">Top-level fields</a>
+<a class="sub" href="#configuration-2">Override fields</a>
+<a class="sub" href="#configuration-3">GitHub fields</a>
+<a class="sub" href="#configuration-4">License fields</a>
+<a class="sub" href="#configuration-5">Archive fields</a>
+<a class="sub" href="#configuration-6">Security fields</a>
+<a class="sub" href="#configuration-7">Deprecated fields</a>
+<a class="sub" href="#configuration-8">Unmaintained fields</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/gemxray#readme">gemxray README on main</a>. Check the <a href="https://rubygems.org/gems/gemxray">published version</a> for release availability.</p>
+<h2 id="quick-start">Quick Start</h2>
+<p>Generate a starter config:</p>
+<pre><code class="language-bash">bundle exec gemxray init
+</code></pre>
+<p>Scan the current project:</p>
+<pre><code class="language-bash">bundle exec gemxray scan
+</code></pre>
+<p>Use structured output for CI or scripts:</p>
+<pre><code class="language-bash">bundle exec gemxray scan --format json --ci --fail-on danger
+bundle exec gemxray scan --only unused,version --severity warning
+bundle exec gemxray scan --only license,archive,security,deprecated,unmaintained
+</code></pre>
+<p>Preview or apply Gemfile cleanup:</p>
+<pre><code class="language-bash">bundle exec gemxray clean --dry-run
+bundle exec gemxray clean
+bundle exec gemxray clean --auto-fix
+</code></pre>
+<p>Create a cleanup branch and open a pull request:</p>
+<pre><code class="language-bash">bundle exec gemxray pr
+bundle exec gemxray pr --per-gem --no-bundle
+</code></pre>
+<p>Target a different project by passing a Gemfile path:</p>
+<pre><code class="language-bash">bundle exec gemxray scan --gemfile path/to/Gemfile
+</code></pre>
+<h2 id="commands">Commands</h2>
+<p>If you run <code>gemxray</code> without a command, it behaves as <code>gemxray scan</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Purpose</th>
+<th>Useful options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scan</code></td>
+<td>Analyze the Gemfile and print findings.</td>
+<td><code>--format</code>, <code>--only</code>, <code>--severity</code>, <code>--ci</code>, <code>--fail-on</code>, <code>--gemfile</code>, <code>--config</code></td>
+</tr>
+<tr>
+<td><code>clean</code></td>
+<td>Remove selected gems from <code>Gemfile</code>.</td>
+<td><code>--dry-run</code>, <code>--auto-fix</code>, <code>--comment</code>, <code>--[no-]bundle</code></td>
+</tr>
+<tr>
+<td><code>pr</code></td>
+<td>Create a branch, commit the cleanup, and open a GitHub PR.</td>
+<td><code>--per-gem</code>, <code>--[no-]bundle</code>, <code>--comment</code></td>
+</tr>
+<tr>
+<td><code>licenses</code></td>
+<td>List licenses for all gems in the Gemfile.</td>
+<td><code>--format</code>, <code>--gemfile</code>, <code>--config</code></td>
+</tr>
+<tr>
+<td><code>init</code></td>
+<td>Write a starter <code>.gemxray.yml</code>.</td>
+<td><code>--force</code></td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>Print the installed gemxray version.</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>help</code></td>
+<td>Print top-level help.</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<h3 id="commands-1">Shared analysis options</h3>
+<p><code>scan</code>, <code>clean</code>, and <code>pr</code> all build the same report first, so the options below change which findings are available to print, remove, or turn into pull requests.</p>
+<ul>
+<li><code>--gemfile PATH</code>
+Selects the target Gemfile. This also changes the project root used for file edits, <code>bundle install</code>, and git operations, because the project root is derived from the Gemfile directory.</li>
+<li><code>--config PATH</code>
+Loads a specific <code>.gemxray.yml</code> instead of the default file in the current working directory.</li>
+<li><code>--only unused,redundant,version,license,archive,security,deprecated,unmaintained</code>
+Restricts analysis to the listed analyzers. This accepts a comma-separated list. For example, <code>--only unused</code> means <code>clean</code> and <code>pr</code> only act on unused-gem findings. Using <code>--only</code> with <code>license</code>, <code>archive</code>, <code>security</code>, <code>deprecated</code>, or <code>unmaintained</code> enables those analyzers even if they are not enabled in config.</li>
+<li><code>--severity info|warning|danger</code>
+Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from <code>clean</code>, <code>pr</code>, and <code>scan --ci</code>.</li>
+<li><code>--format terminal|json|yaml</code>
+Controls output format for <code>scan</code>. <code>clean</code> and <code>pr</code> currently accept the option because they share the same parser, but they do not render the report, so <code>--format</code> has no visible effect on those commands today.</li>
+<li><code>--ci</code>
+Only changes <code>scan</code>. When enabled, <code>scan</code> exits with status <code>1</code> if any reported finding matches <code>--fail-on</code> or <code>ci_fail_on</code> from config. <code>clean</code> and <code>pr</code> currently accept the flag but do not use it.</li>
+<li><code>--fail-on info|warning|danger</code>
+Only changes <code>scan</code>, and only matters together with <code>--ci</code>. It sets the minimum reported severity that should return exit code <code>1</code>. <code>clean</code> and <code>pr</code> currently accept the flag but do not use it.</li>
+<li><code>-h</code>, <code>--help</code>
+Prints help for the current command and exits with status <code>0</code>.</li>
+</ul>
+<h3 id="commands-2"><code>scan</code></h3>
+<p><code>scan</code> analyzes the target project, formats the resulting report, prints it to standard output, and exits without changing any files.</p>
+<p>Behavior:</p>
+<ul>
+<li>It runs the selected analyzers, merges findings per gem, applies severity overrides, filters the report by <code>--severity</code>, and sorts results by severity and gem name.</li>
+<li>With <code>--format terminal</code>, it prints a human-readable tree. With <code>json</code> or <code>yaml</code>, it prints machine-readable output including summary counts.</li>
+<li>Without <code>--ci</code>, a successful scan exits with status <code>0</code> even if findings exist.</li>
+<li>With <code>--ci</code>, the exit status becomes <code>1</code> when any reported finding reaches <code>--fail-on</code> or <code>ci_fail_on</code>.</li>
+</ul>
+<pre><code class="language-bash">bundle exec gemxray scan
+bundle exec gemxray scan --format json --ci --fail-on danger
+bundle exec gemxray scan --only unused --severity warning
+</code></pre>
+<h3 id="commands-3"><code>clean</code></h3>
+<p><code>clean</code> runs the same analysis pipeline as <code>scan</code>, then edits the Gemfile based on cleanup-candidate results.</p>
+<p>Behavior:</p>
+<ul>
+<li>Without <code>--auto-fix</code>, it prompts once per cleanup candidate: <code>Remove &lt;gem&gt; (&lt;severity&gt;)? [y/N]:</code>.</li>
+<li>Only <code>y</code> and <code>yes</code> remove the gem. Any other answer skips it.</li>
+<li>It edits the full detected source range, so multiline gem declarations are removed as a unit.</li>
+<li>It writes a backup file at <code>Gemfile.bak</code> before saving changes.</li>
+<li>If nothing is selected, it prints <code>No removable gems were selected.</code> and exits with status <code>0</code>.</li>
+</ul>
+<p>Command-specific options:</p>
+<ul>
+<li><code>--auto-fix</code> -- Skips prompts and removes every cleanup-candidate <code>danger</code> finding automatically. <code>warning</code>, <code>info</code>, security-only findings, deprecated-only findings, and unmaintained-only findings are never auto-removed.</li>
+<li><code>--dry-run</code> -- Does not write the Gemfile. Instead, it prints the selected candidates and a preview hunk showing the lines that would be removed or replaced.</li>
+<li><code>--comment</code> -- Replaces each removed gem entry with a comment such as <code># Removed by gemxray: ...</code> instead of deleting the lines outright.</li>
+<li><code>--bundle</code>, <code>--no-bundle</code> -- After a real edit, <code>--bundle</code> runs <code>bundle install</code> in the target project. It is skipped automatically during <code>--dry-run</code> and when no gems were actually removed.</li>
+</ul>
+<pre><code class="language-bash">bundle exec gemxray clean
+bundle exec gemxray clean --auto-fix --severity danger
+bundle exec gemxray clean --dry-run --comment
+</code></pre>
+<h3 id="commands-4"><code>pr</code></h3>
+<p><code>pr</code> runs the same analysis pipeline as <code>scan</code>, edits the Gemfile, commits the changes on a new branch, pushes the branch, and opens a GitHub pull request.</p>
+<p>Behavior:</p>
+<ul>
+<li>It fails if no cleanup candidates remain after filters are applied.</li>
+<li>It requires the target project to be inside a git repository with a clean worktree before it starts.</li>
+<li>It switches to <code>github.base_branch</code>, creates a cleanup branch, edits the Gemfile, commits the change, optionally refreshes <code>Gemfile.lock</code>, pushes the branch, and opens a PR.</li>
+<li>It tries <code>gh pr create</code> first. If <code>gh</code> is unavailable, it falls back to the GitHub API when <code>GH_TOKEN</code> or <code>GITHUB_TOKEN</code> is set.</li>
+<li>The PR body includes removed gems, detection reasons, and a short checklist.</li>
+</ul>
+<p>Command-specific options:</p>
+<ul>
+<li><code>--per-gem</code> -- Creates one branch and one pull request per cleanup candidate instead of grouping everything into a single cleanup PR.</li>
+<li><code>--comment</code> -- Leaves comments in the Gemfile instead of deleting lines, using the same replacement behavior as <code>clean --comment</code>.</li>
+<li><code>--bundle</code>, <code>--no-bundle</code> -- Controls whether <code>pr</code> runs <code>bundle install</code> before committing. The default is <code>--bundle</code> (from <code>github.bundle_install: true</code>).</li>
+</ul>
+<pre><code class="language-bash">bundle exec gemxray pr
+bundle exec gemxray pr --per-gem --no-bundle
+bundle exec gemxray pr --only unused --severity danger
+</code></pre>
+<h3 id="commands-5"><code>licenses</code></h3>
+<p><code>licenses</code> shows the license of every gem declared in the Gemfile.</p>
+<p>Behavior:</p>
+<ul>
+<li>It parses the Gemfile and fetches license metadata for each gem, first from the locally installed gemspec and then from the RubyGems API as a fallback.</li>
+<li>With <code>--format terminal</code> (default), it prints a human-readable table with gem name, version, and license(s).</li>
+<li>With <code>--format json</code> or <code>--format yaml</code>, it prints machine-readable output including source and homepage.</li>
+<li>Gems with no license metadata are shown as <code>(unknown)</code>.</li>
+</ul>
+<pre><code class="language-bash">bundle exec gemxray licenses
+bundle exec gemxray licenses --format json
+bundle exec gemxray licenses --gemfile path/to/Gemfile
+</code></pre>
+<h3 id="commands-6"><code>init</code></h3>
+<p><code>init</code> writes a starter <code>.gemxray.yml</code> into the current working directory.</p>
+<ul>
+<li>It does not read <code>--config</code>; it always writes <code>.gemxray.yml</code> in the directory where you run the command.</li>
+<li>If the file already exists, the command fails unless you pass <code>--force</code>.</li>
+</ul>
+<pre><code class="language-bash">bundle exec gemxray init
+bundle exec gemxray init --force
+</code></pre>
+<h3 id="commands-7"><code>version</code></h3>
+<p>Prints the installed gemxray version and exits with status <code>0</code>.</p>
+<pre><code class="language-bash">bundle exec gemxray version
+</code></pre>
+<h3 id="commands-8"><code>help</code></h3>
+<p>Prints the top-level command summary and exits with status <code>0</code>.</p>
+<pre><code class="language-bash">bundle exec gemxray help
+bundle exec gemxray --help
+bundle exec gemxray scan --help
+</code></pre>
+<h2 id="severity">Severity</h2>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Meaning</th>
+<th>Auto-fix target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>danger</code></td>
+<td>High-confidence removal candidate, license violation, known vulnerability, yanked gem version, or unknown license (when <code>deny_unknown</code> is enabled).</td>
+<td>Yes for cleanup candidates; security/deprecated/unmaintained-only findings are not auto-removed</td>
+</tr>
+<tr>
+<td><code>warning</code></td>
+<td>Likely removable, archived repository, unmaintained repository, deprecated gem, or unknown license. Worth a quick review.</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>info</code></td>
+<td>Informative hint (pinned versions, lower-confidence redundancy).</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h2 id="configuration">Configuration</h2>
+<p><code>gemxray</code> reads <code>.gemxray.yml</code> from the working directory unless you pass <code>--config PATH</code>.</p>
+<p>The effective config is built in this order:</p>
+<ol>
+<li>Built-in defaults</li>
+<li><code>.gemxray.yml</code></li>
+<li>CLI options for the current run</li>
+</ol>
+<p>Later scalar values override earlier ones. Array values (<code>scan_dirs</code>, <code>whitelist</code>, <code>github.labels</code>, <code>github.reviewers</code>) are merged and deduplicated.</p>
+<pre><code class="language-yaml">version: 1
+
+ci: false
+ci_fail_on: warning
+
+whitelist:
+  - bootsnap
+  - tzinfo-data
+
+scan_dirs:
+  - engines/billing/app
+  - engines/billing/lib
+
+redundant_depth: 2
+
+overrides:
+  puma:
+    severity: ignore
+
+github:
+  base_branch: main
+  labels:
+    - dependencies
+    - cleanup
+  reviewers: []
+  per_gem: false
+  bundle_install: true
+
+license:
+  enabled: false
+  allowed:
+    - MIT
+    - Apache-2.0
+    - BSD-2-Clause
+    - BSD-3-Clause
+    - ISC
+    - Ruby
+  deny_unknown: false
+
+archive:
+  enabled: false
+  github_token_env: GITHUB_TOKEN
+
+security:
+  enabled: false
+  advisory_db_path:
+  github_token_env: GITHUB_TOKEN
+  cache_ttl: 86400
+
+deprecated:
+  enabled: false
+  check_readme: true
+
+unmaintained:
+  enabled: false
+  threshold_days: 730
+  github_token_env: GITHUB_TOKEN
+  overrides: {}
+</code></pre>
+<h3 id="configuration-1">Top-level fields</h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>version</code></td>
+<td><code>1</code></td>
+<td>Schema marker for future compatibility. Currently accepted but does not change behavior.</td>
+</tr>
+<tr>
+<td><code>gemfile_path</code></td>
+<td><code>Gemfile</code></td>
+<td>Path to the target Gemfile. Expanded from the current working directory.</td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td><code>terminal</code></td>
+<td>Output format for <code>scan</code>. Accepted: <code>terminal</code>, <code>json</code>, <code>yaml</code>.</td>
+</tr>
+<tr>
+<td><code>only</code></td>
+<td>all</td>
+<td>Restricts analysis to listed analyzers: <code>unused</code>, <code>redundant</code>, <code>version</code>, <code>license</code>, <code>archive</code>, <code>security</code>, <code>deprecated</code>, <code>unmaintained</code>.</td>
+</tr>
+<tr>
+<td><code>severity</code></td>
+<td><code>info</code></td>
+<td>Minimum severity kept in the report. Also limits what <code>clean</code>, <code>pr</code>, and <code>scan --ci</code> can act on.</td>
+</tr>
+<tr>
+<td><code>ci</code></td>
+<td><code>false</code></td>
+<td>Enables CI-style exit codes for <code>scan</code>.</td>
+</tr>
+<tr>
+<td><code>ci_fail_on</code></td>
+<td><code>warning</code></td>
+<td>Minimum severity that makes <code>scan --ci</code> exit with status <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>auto_fix</code></td>
+<td><code>false</code></td>
+<td>When <code>true</code>, <code>clean</code> removes cleanup-candidate <code>danger</code> findings without prompting.</td>
+</tr>
+<tr>
+<td><code>dry_run</code></td>
+<td><code>false</code></td>
+<td>When <code>true</code>, <code>clean</code> previews changes without writing the Gemfile.</td>
+</tr>
+<tr>
+<td><code>comment</code></td>
+<td><code>false</code></td>
+<td>When <code>true</code>, gem entries are replaced with comments instead of being deleted.</td>
+</tr>
+<tr>
+<td><code>bundle_install</code></td>
+<td><code>false</code></td>
+<td>When <code>true</code>, <code>clean</code> runs <code>bundle install</code> after editing. Does not affect <code>pr</code>.</td>
+</tr>
+<tr>
+<td><code>whitelist</code></td>
+<td><code>[]</code></td>
+<td>Gem names to skip completely.</td>
+</tr>
+<tr>
+<td><code>scan_dirs</code></td>
+<td><code>[]</code></td>
+<td>Extra directories added to the built-in scan roots (<code>app</code>, <code>lib</code>, <code>config</code>, <code>db</code>, <code>script</code>, <code>bin</code>, <code>exe</code>, <code>spec</code>, <code>test</code>, <code>tasks</code>).</td>
+</tr>
+<tr>
+<td><code>redundant_depth</code></td>
+<td><code>2</code></td>
+<td>Maximum dependency depth for the <code>redundant</code> analyzer in <code>Gemfile.lock</code>.</td>
+</tr>
+<tr>
+<td><code>overrides</code></td>
+<td><code>{}</code></td>
+<td>Per-gem overrides keyed by gem name.</td>
+</tr>
+</tbody>
+</table>
+<p>Security-only, deprecated-only, and unmaintained-only findings are reported by <code>scan</code> but are not treated as Gemfile cleanup candidates by <code>clean</code> or <code>pr</code>. Update the affected gem, update the parent dependency that brings it in, replace it with a maintained alternative, or remove it manually if it is also unused.</p>
+<h3 id="configuration-2">Override fields</h3>
+<p><code>overrides.&lt;gem&gt;.severity</code> accepts <code>ignore</code>, <code>info</code>, <code>warning</code>, or <code>danger</code>.</p>
+<ul>
+<li><code>ignore</code> skips the gem before analysis (no finding is produced).</li>
+<li><code>info</code>, <code>warning</code>, <code>danger</code> force the final reported severity after analyzers run.</li>
+</ul>
+<h3 id="configuration-3">GitHub fields</h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>github.base_branch</code></td>
+<td><code>main</code></td>
+<td>Base branch that <code>pr</code> checks out before creating the cleanup branch.</td>
+</tr>
+<tr>
+<td><code>github.labels</code></td>
+<td><code>[&quot;dependencies&quot;, &quot;cleanup&quot;]</code></td>
+<td>Labels applied to created PRs. Custom labels are added to defaults (arrays are merged).</td>
+</tr>
+<tr>
+<td><code>github.reviewers</code></td>
+<td><code>[]</code></td>
+<td>Reviewers requested on created PRs.</td>
+</tr>
+<tr>
+<td><code>github.per_gem</code></td>
+<td><code>false</code></td>
+<td>When <code>true</code>, <code>pr</code> creates one branch and one PR per gem.</td>
+</tr>
+<tr>
+<td><code>github.bundle_install</code></td>
+<td><code>true</code></td>
+<td>Controls whether <code>pr</code> runs <code>bundle install</code> before committing.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-4">License fields</h3>
+<p>The <code>license</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>license.enabled: false</code> in config.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>license.enabled</code></td>
+<td><code>true</code></td>
+<td>Include the <code>license</code> analyzer in default scans.</td>
+</tr>
+<tr>
+<td><code>license.allowed</code></td>
+<td><code>[]</code></td>
+<td>SPDX identifiers or license names that are permitted. Matching is case-insensitive and uses fingerprint normalization (e.g. <code>&quot;The MIT License&quot;</code> matches <code>&quot;MIT&quot;</code>). When empty, only unknown-license detection applies.</td>
+</tr>
+<tr>
+<td><code>license.deny_unknown</code></td>
+<td><code>false</code></td>
+<td>When <code>true</code>, gems with no license metadata are reported as <code>danger</code> instead of <code>warning</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-5">Archive fields</h3>
+<p>The <code>archive</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>archive.enabled: false</code> in config.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>archive.enabled</code></td>
+<td><code>true</code></td>
+<td>Include the <code>archive</code> analyzer in default scans.</td>
+</tr>
+<tr>
+<td><code>archive.github_token_env</code></td>
+<td><code>GITHUB_TOKEN</code></td>
+<td>Name of the environment variable containing a GitHub personal access token. The token is used to query the GitHub API for repository archive status. Without a token, public repositories can still be checked but rate limits are stricter.</td>
+</tr>
+<tr>
+<td><code>archive.overrides</code></td>
+<td><code>{}</code></td>
+<td>Manual gem-to-repository mappings (<code>gem_name: &quot;owner/repo&quot;</code>) for gems whose metadata does not point to the correct GitHub repository.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-6">Security fields</h3>
+<p>The <code>security</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>security.enabled: false</code> in config.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>security.enabled</code></td>
+<td><code>true</code></td>
+<td>Include the <code>security</code> analyzer in default scans.</td>
+</tr>
+<tr>
+<td><code>security.advisory_db_path</code></td>
+<td>empty</td>
+<td>Optional path to a local <code>ruby-advisory-db</code> checkout. When omitted, gemxray fetches advisories from <code>rubysec/ruby-advisory-db</code> on GitHub.</td>
+</tr>
+<tr>
+<td><code>security.github_token_env</code></td>
+<td><code>GITHUB_TOKEN</code></td>
+<td>Name of the environment variable containing a GitHub token for ruby-advisory-db API requests. Public unauthenticated requests still work but have stricter rate limits.</td>
+</tr>
+<tr>
+<td><code>security.cache_ttl</code></td>
+<td><code>86400</code></td>
+<td>Seconds to cache fetched advisory data under <code>~/.gemxray/cache/security</code>. Set to <code>0</code> to disable the disk cache.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-7">Deprecated fields</h3>
+<p>The <code>deprecated</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>deprecated.enabled: false</code> in config.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deprecated.enabled</code></td>
+<td><code>true</code></td>
+<td>Include the <code>deprecated</code> analyzer in default scans.</td>
+</tr>
+<tr>
+<td><code>deprecated.check_readme</code></td>
+<td><code>true</code></td>
+<td>Fetch GitHub README files referenced by RubyGems metadata and flag the gem when README contains <code>This gem is deprecated</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-8">Unmaintained fields</h3>
+<p>The <code>unmaintained</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>unmaintained.enabled: false</code> in config.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unmaintained.enabled</code></td>
+<td><code>true</code></td>
+<td>Include the <code>unmaintained</code> analyzer in default scans.</td>
+</tr>
+<tr>
+<td><code>unmaintained.threshold_days</code></td>
+<td><code>730</code></td>
+<td>Minimum inactivity period before a repository is reported. The analyzer compares this against the newest GitHub repository push time and latest release publish time.</td>
+</tr>
+<tr>
+<td><code>unmaintained.github_token_env</code></td>
+<td><code>GITHUB_TOKEN</code></td>
+<td>Name of the environment variable containing a GitHub personal access token. Without a token, public repositories can still be checked but rate limits are stricter.</td>
+</tr>
+<tr>
+<td><code>unmaintained.overrides</code></td>
+<td><code>{}</code></td>
+<td>Manual gem-to-repository mappings (<code>gem_name: &quot;owner/repo&quot;</code>) for gems whose metadata does not point to the correct GitHub repository.</td>
+</tr>
+</tbody>
+</table>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/gemxray">RubyGems</a>
+  <a href="https://github.com/ydah/gemxray#readme">README</a>
+  <a href="https://github.com/ydah/gemxray/issues">Issues</a>
+</footer>
+</body>
+</html>
