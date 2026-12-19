@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
-  <title>gemxray</title>
-  <path fill="#21a687" d="M22 4h36l19 23-6 33-31 18L9 60 3 27Z"/>
-  <path fill="#3bd892" d="M3 27 22 4h36l19 23-37-12Z"/>
-  <path fill="#187b77" d="M9 60 3 27l15 28 22 23Z"/>
-  <path fill="#29d196" d="m71 60 6-33-15 28-22 23Z"/>
-  <path d="M19 40Q40 13 61 40Q40 67 19 40Z M46 40a6 6 0 1 1-12 0 6 6 0 1 1 12 0" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" stroke-linecap="round" stroke-linejoin="round">
+  <title>gemxray — Gem under a scanning beam</title>
+  <path fill="#233964" d="M5 38 24 17H76L95 38 50 88Z"/>
+  <path stroke="#5AE7FF" stroke-width="3" fill="none" d="M7 38H93M23 18 50 88 77 18M31 38 50 18 69 38"/>
+  <path stroke="#F34D63" stroke-width="6" fill="none" d="M6 53H94"/>
+  <path fill="#FFDA85" d="M71 37q0 16 16 16q-16 0 -16 16q0 -16 -16 -16q16 0 16 -16"/>
 </svg>
