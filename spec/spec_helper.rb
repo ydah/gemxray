@@ -187,7 +187,22 @@ module ProjectFixtureHelper
   end
 end
 
+# Keep caches written by the suite out of the real home directory.
+SPEC_HOME = Dir.mktmpdir("gemxray-home")
+ENV["HOME"] = SPEC_HOME
+at_exit { FileUtils.remove_entry(SPEC_HOME) }
+
 RSpec.configure do |config|
+  # Examples must not depend on the network; those that need a response stub it themselves.
+  config.before do
+    offline = SocketError.new("network access is disabled in specs")
+    allow(Net::HTTP).to receive(:start).and_raise(offline)
+    allow(Net::HTTP).to receive(:get_response).and_raise(offline)
+    allow(Gem::SpecFetcher).to receive(:fetcher).and_return(
+      instance_double(Gem::SpecFetcher, spec_for_dependency: [[], [Gem::SourceFetchProblem.new(nil, offline)]])
+    )
+  end
+
   # Enable flags like --only-failures and --next-failure
   config.example_status_persistence_file_path = ".rspec_status"
 
