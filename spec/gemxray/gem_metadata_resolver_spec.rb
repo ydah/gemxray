@@ -93,7 +93,7 @@ RSpec.describe GemXray::GemMetadataResolver do
       gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")
       allow(Gem::RemoteFetcher.fetcher).to receive(:fetch_path) do |uri|
         expect(uri.to_s).to end_with("/info/fancy_remote")
-        "---\n1.2.2 |checksum:a\n1.2.3 |checksum:b\n2.0.0 |checksum:c\n"
+        "---\n1.2.2 |checksum:a\n1.2.3 |checksum:b\n1.2.4-java |checksum:d\n1.3.0.rc1 |checksum:e\n2.0.0 |checksum:c\n"
       end
       remote_fetcher = instance_double(Gem::RemoteFetcher)
       allow(remote_fetcher).to receive(:download) do |spec, _uri, _dir|

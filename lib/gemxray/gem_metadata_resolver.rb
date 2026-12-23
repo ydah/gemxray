@@ -4,8 +4,8 @@ require "fileutils"
 require "json"
 require "rubygems/package"
 require "rubygems/remote_fetcher"
-require "rubygems/resolver"
 require "rubygems/spec_fetcher"
+require "uri"
 
 module GemXray
   class GemMetadataResolver
@@ -170,10 +170,17 @@ module GemXray
     def newest_package(gem_name, version_requirement)
       return if exact_version?(version_requirement) || Gem.sources.first.uri.host != "rubygems.org"
 
-      dependency = Gem::Dependency.new(gem_name, build_requirement(version_requirement))
-      version = Gem::Resolver::APISet.new.find_all(Gem::Resolver::DependencyRequest.new(dependency, nil))
-                     .select(&:installable_platform?).map(&:version).max&.to_s
+      requirement = build_requirement(version_requirement)
+      version = published_versions(gem_name).reject(&:prerelease?).select { |item| requirement.satisfied_by?(item) }.max&.to_s
       extracted_package(gem_name, version) || package_by_version(gem_name, version)
+    rescue Gem::RemoteFetcher::FetchError
+      nil
+    end
+
+    # Each line starts with a version, followed by "-" and the platform unless the package suits all platforms.
+    def published_versions(gem_name)
+      lines = Gem::RemoteFetcher.fetcher.fetch_path(URI("https://index.rubygems.org/info/#{gem_name}")).lines
+      lines.map { |line| line.split.first.to_s }.select { |version| version.match?(/\A\d[\w.]*\z/) }.map { |version| Gem::Version.new(version) }
     end
 
     def package_from_index(gem_name, version_requirement)
