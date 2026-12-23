@@ -48,6 +48,23 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "reuses an unpacked package of the locked version without asking the remote index" do
+    Dir.mktmpdir("gem-metadata") do |dir|
+      gem_path, spec = build_remote_gem(dir, "fancy_remote", "1.2.3")
+      source = instance_double("GemSource", uri: URI("https://rubygems.org/"))
+      online = instance_double(Gem::SpecFetcher, spec_for_dependency: [[[spec, source]], []])
+      offline = instance_double(Gem::SpecFetcher)
+      remote_fetcher = instance_double(Gem::RemoteFetcher, download: gem_path)
+      build = lambda do |spec_fetcher|
+        described_class.new(cache_dir: File.join(dir, "cache"), spec_fetcher: spec_fetcher, remote_fetcher: remote_fetcher)
+      end
+
+      build.call(online).railtie?("fancy_remote", version_requirement: "1.2.3")
+
+      expect(build.call(offline).railtie?("fancy_remote", version_requirement: "1.2.3")).to be(true)
+    end
+  end
+
   it "keeps looking up other gems after one has no package for this platform" do
     mismatch = Gem::PlatformMismatch.new("native_only", Gem::Version.new("1.0.0"))
     spec_fetcher = instance_double(Gem::SpecFetcher, spec_for_dependency: [[], [mismatch]])

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "json"
 require "rubygems/package"
 require "rubygems/remote_fetcher"
 require "rubygems/spec_fetcher"
@@ -11,6 +12,7 @@ module GemXray
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
     EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|\b[A-Z][\w:]*\.(?:include|prepend|extend|class_eval)\b/.freeze
     MAX_FILES = 500
+    MANIFEST = ".gemxray.json"
     # Many gems reopen these, so only their members identify a particular gem.
     SHARED_NAMESPACES = %w[
       ActionCable ActionController ActionDispatch ActionMailer ActionPack ActionText ActionView ActiveJob ActiveModel
@@ -26,7 +28,6 @@ module GemXray
       @spec_fetcher = spec_fetcher
       @remote_fetcher = remote_fetcher
       @profiles = {}
-      @remote_package_cache = {}
       @remote_fetch_available = true
       @spec_lookup = Mutex.new
     end
@@ -98,43 +99,60 @@ module GemXray
     end
 
     def remote_package_for(gem_name, version_requirement)
-      return nil unless @remote_fetch_available
-
-      key = cache_key(gem_name, version_requirement)
-      return @remote_package_cache[key] if @remote_package_cache.key?(key)
+      extracted = extracted_package(gem_name, version_requirement)
+      return extracted if extracted
+      return unless @remote_fetch_available
 
       dependency = Gem::Dependency.new(gem_name, build_requirement(version_requirement))
       found, errors = @spec_lookup.synchronize { spec_fetcher.spec_for_dependency(dependency) }
       if found.empty?
         @remote_fetch_available = false if errors.any? { |error| error.is_a?(Gem::SourceFetchProblem) }
-        return @remote_package_cache[key] = nil
+        return
       end
 
       spec, source = found.max_by { |(remote_spec, _)| remote_spec.version }
       # RubyGems silently downloads into the user's gem directory when the target does not exist.
       FileUtils.mkdir_p(cache_download_dir)
-      gem_path = remote_fetcher.download(spec, source.uri, cache_download_dir)
-      unpacked_path = unpack_gem(spec, gem_path)
-      @remote_package_cache[key] = RemotePackage.new(
-        full_gem_path: unpacked_path, require_paths: Array(spec.require_paths), executables: Array(spec.executables)
-      )
+      unpack_gem(spec, remote_fetcher.download(spec, source.uri, cache_download_dir))
     rescue Gem::RemoteFetcher::FetchError, Gem::GemNotFoundException
       @remote_fetch_available = false
-      @remote_package_cache[key] = nil
+      nil
     rescue StandardError
-      @remote_package_cache[key] = nil
+      nil
     end
 
-    def unpack_gem(spec, gem_path)
-      unpacked_path = File.join(cache_extract_dir, spec.full_name)
-      marker_path = File.join(unpacked_path, ".gemxray-extracted")
-      return unpacked_path if File.exist?(marker_path)
+    # A locked version never changes, so a package that was unpacked before needs no lookup in the remote index.
+    def extracted_package(gem_name, version_requirement)
+      return unless version_requirement && Gem::Version.correct?(version_requirement)
 
-      FileUtils.rm_rf(unpacked_path)
-      FileUtils.mkdir_p(unpacked_path)
-      Gem::Package.new(gem_path).extract_files(unpacked_path)
-      File.write(marker_path, spec.full_name)
-      unpacked_path
+      directory = File.join(cache_extract_dir, "#{gem_name}-#{version_requirement}")
+      manifest = Dir["#{directory}{,-*}/#{MANIFEST}"].first
+      read_package(File.dirname(manifest)) if manifest
+    end
+
+    def read_package(directory)
+      manifest = JSON.parse(File.read(File.join(directory, MANIFEST), encoding: "utf-8"))
+      RemotePackage.new(
+        full_gem_path: directory,
+        require_paths: manifest.fetch("require_paths"),
+        executables: manifest.fetch("executables")
+      )
+    rescue SystemCallError, JSON::ParserError, KeyError
+      nil
+    end
+
+    # The manifest is written last, so its presence also marks a complete extraction.
+    def unpack_gem(spec, gem_path)
+      directory = File.join(cache_extract_dir, spec.full_name)
+      package = read_package(directory)
+      return package if package
+
+      FileUtils.rm_rf(directory)
+      FileUtils.mkdir_p(directory)
+      Gem::Package.new(gem_path).extract_files(directory)
+      File.write(File.join(directory, MANIFEST),
+                 JSON.generate(require_paths: Array(spec.require_paths), executables: Array(spec.executables)))
+      read_package(directory)
     end
 
     def cache_download_dir
