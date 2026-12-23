@@ -71,7 +71,7 @@ module GemXray
       config = Config.load(options)
       report = Scanner.new(config).run
       cleanup_results = report.results.select(&:cleanup_candidate?)
-      candidates = config.auto_fix? ? cleanup_results.select(&:danger?) : interactive_selection(cleanup_results)
+      candidates = config.auto_fix? ? cleanup_results.select(&:auto_removable?) : interactive_selection(cleanup_results)
 
       if candidates.empty?
         out.puts("No removable gems were selected.")

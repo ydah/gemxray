@@ -187,10 +187,43 @@ RSpec.describe GemXray::Result do
       expect(result.cleanup_candidate?).to be false
     end
 
+    it "returns false for license and archive findings, which concern gems still in use" do
+      %i[license_violation license_unknown archived].each do |type|
+        result = build_result(
+          reasons: [described_class::Reason.new(type: type, detail: "in use", severity: :danger)],
+          severity: :danger
+        )
+
+        expect(result.cleanup_candidate?).to be false
+      end
+    end
+
     it "returns false without a Gemfile line" do
       result = build_result(gemfile_line: nil, gemfile_end_line: nil)
 
       expect(result.cleanup_candidate?).to be false
+    end
+  end
+
+  describe "#auto_removable?" do
+    def result_with(*reasons)
+      build_result(
+        reasons: reasons.map { |type, severity| described_class::Reason.new(type: type, detail: "x", severity: severity) },
+        severity: nil
+      )
+    end
+
+    it "requires the removal finding itself to be danger" do
+      expect(result_with(%i[unused danger])).to be_auto_removable
+      expect(result_with(%i[unused danger], %i[security_vulnerability danger])).to be_auto_removable
+      expect(result_with(%i[security_vulnerability danger], %i[redundant info])).not_to be_auto_removable
+    end
+
+    it "respects a lowered severity override" do
+      result = result_with(%i[unused danger])
+      result.severity = :info
+
+      expect(result).not_to be_auto_removable
     end
   end
 

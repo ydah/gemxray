@@ -3,9 +3,8 @@
 module GemXray
   class Result
     SEVERITIES = { danger: 0, warning: 1, info: 2 }.freeze
-    NON_CLEANUP_REASON_TYPES = %i[
-      security_vulnerability deprecated_yanked deprecated_post_install_message deprecated_readme unmaintained
-    ].freeze
+    # Only these reasons mean the project works without the entry; every other finding concerns a gem still in use.
+    CLEANUP_REASON_TYPES = %i[unused redundant version_redundant].freeze
 
     Reason = Struct.new(:type, :detail, :severity, keyword_init: true) do
       def to_h
@@ -67,7 +66,11 @@ module GemXray
     def cleanup_candidate?
       return false unless gemfile_line
 
-      (reason_types - NON_CLEANUP_REASON_TYPES).any?
+      cleanup_reasons.any?
+    end
+
+    def auto_removable?
+      cleanup_candidate? && danger? && cleanup_reasons.any? { |reason| reason.severity == :danger }
     end
 
     def to_h
@@ -86,6 +89,10 @@ module GemXray
     attr_writer :gemfile_line, :gemfile_end_line, :gemfile_group, :suggestion
 
     private
+
+    def cleanup_reasons
+      reasons.select { |reason| CLEANUP_REASON_TYPES.include?(reason.type) }
+    end
 
     def infer_severity
       severities = reasons.map(&:severity)
