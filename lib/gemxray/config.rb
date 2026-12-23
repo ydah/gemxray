@@ -9,7 +9,7 @@ module GemXray
       app lib config db script bin exe spec test features tasks engines packs packages components
     ].freeze
     DEFAULTS = {
-      gemfile_path: "Gemfile",
+      gemfile_path: nil,
       format: "terminal",
       only: nil,
       except: [],
@@ -183,7 +183,7 @@ module GemXray
     def initialize(options, config_path:, warnings: [])
       @config_path = config_path
       @warnings = warnings
-      @gemfile_path = File.expand_path(options.fetch(:gemfile_path))
+      @gemfile_path = File.expand_path(options.fetch(:gemfile_path) || default_gemfile)
       @format = options.fetch(:format).to_s
       @only = normalize_analyzers(options[:only])
       @except = normalize_analyzers(options[:except]) || []
@@ -209,7 +209,7 @@ module GemXray
     end
 
     def lockfile_path
-      "#{gemfile_path}.lock"
+      GemfileParser.lockfile_path_for(gemfile_path)
     end
 
     def project_root
@@ -350,6 +350,10 @@ module GemXray
     end
 
     private
+
+    def default_gemfile
+      %w[Gemfile gems.rb].find { |name| File.file?(name) } || "Gemfile"
+    end
 
     def validate_overrides(overrides)
       overrides.each do |gem_name, override|

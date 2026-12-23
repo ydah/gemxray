@@ -108,4 +108,16 @@ RSpec.describe GemXray::GemfileParser do
       expect(parser.unpublished_gems).to contain_exactly("internal", "internal-core")
     end
   end
+
+  it "reads gems.rb with gems.locked when there is no Gemfile" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"
+    with_project("gems.rb" => %(source "https://rubygems.org"\ngem "rack"\n), "gems.locked" => lock) do |dir|
+      config = Dir.chdir(dir) { GemXray::Config.load }
+      parser = described_class.new(config.gemfile_path)
+
+      expect(File.basename(config.lockfile_path)).to eq("gems.locked")
+      expect(parser.parse.map(&:name)).to eq(["rack"])
+      expect(parser.resolved_version("rack").to_s).to eq("3.0.0")
+    end
+  end
 end

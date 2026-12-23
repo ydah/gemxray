@@ -117,4 +117,16 @@ RSpec.describe GemXray::Editors::GemfileEditor do
       RUBY
     end
   end
+
+  it "runs bundle install for the edited file and outside of the current bundle" do
+    allow(Open3).to receive(:capture3) do |environment, *command, **options|
+      expect(environment).to eq("BUNDLE_GEMFILE" => "/project/Gemfile.next")
+      expect(command).to eq(%w[bundle install])
+      expect(options).to eq(chdir: "/project")
+      expect(ENV.fetch("RUBYOPT", "")).not_to include("bundler/setup")
+      ["done", "", instance_double(Process::Status, success?: true)]
+    end
+
+    expect(described_class.new("/project/Gemfile.next").bundle_install!).to eq("done")
+  end
 end

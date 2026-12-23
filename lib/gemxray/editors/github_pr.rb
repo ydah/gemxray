@@ -75,7 +75,7 @@ module GemXray
 
       # The worktree was clean before, so the only changes to these files are the ones made here.
       def discard_branch(branch_name)
-        [config.gemfile_path, "#{config.gemfile_path}.lock"].each do |path|
+        [config.gemfile_path, config.lockfile_path].each do |path|
           file = relative_path(path)
           run!("git", "restore", "--staged", "--worktree", file) unless run!("git", "ls-files", file).empty?
         end
@@ -101,11 +101,11 @@ module GemXray
 
       def install_and_commit_lockfile(editor)
         editor.bundle_install!
-        lockfile = "#{config.gemfile_path}.lock"
+        lockfile = config.lockfile_path
         return nil unless File.exist?(lockfile)
         return nil unless tracked_changes?(relative_path(lockfile))
 
-        stage_and_commit!("chore: refresh Gemfile.lock after gem sweep", relative_path(lockfile))
+        stage_and_commit!("chore: refresh #{File.basename(lockfile)} after gem sweep", relative_path(lockfile))
       end
 
       def stage_and_commit!(message, *files)

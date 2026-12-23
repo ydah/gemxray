@@ -10,9 +10,14 @@ module GemXray
 
     attr_reader :gemfile_path, :lockfile_path, :warnings
 
+    # Bundler also accepts gems.rb, whose lockfile is gems.locked.
+    def self.lockfile_path_for(gemfile_path)
+      File.basename(gemfile_path) == "gems.rb" ? gemfile_path.sub(/\.rb\z/, ".locked") : "#{gemfile_path}.lock"
+    end
+
     def initialize(gemfile_path, ruby_version: nil)
       @gemfile_path = File.expand_path(gemfile_path)
-      @lockfile_path = "#{@gemfile_path}.lock"
+      @lockfile_path = self.class.lockfile_path_for(@gemfile_path)
       @ruby_version = ruby_version
       @warnings = []
     end

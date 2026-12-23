@@ -22,7 +22,7 @@ module GemXray
       def build_missing_result(name, ruby_version, feature, path)
         location = path.delete_prefix("#{config.project_root}/")
         detail = "#{location} requires \"#{feature}\", which Ruby #{ruby_version} only bundles as a gem " \
-                 "and Gemfile.lock does not contain"
+                 "and #{File.basename(config.lockfile_path)} does not contain"
         Result.new(
           gem_name: name,
           suggestion: "Consider adding gem \"#{name}\" to Gemfile",

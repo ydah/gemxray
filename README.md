@@ -357,7 +357,7 @@ unmaintained:
 | Field | Default | Description |
 | --- | --- | --- |
 | `version` | `1` | Schema marker for future compatibility. Currently accepted but does not change behavior. |
-| `gemfile_path` | `Gemfile` | Path to the target Gemfile. Expanded from the current working directory. |
+| `gemfile_path` | `Gemfile` or `gems.rb` | Path to the target Gemfile. Expanded from the current working directory. |
 | `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`, `github`. |
 | `only` | all | Restricts analysis to listed analyzers: `unused`, `redundant`, `version`, `missing`, `license`, `archive`, `security`, `deprecated`, `unmaintained`. |
 | `except` | `[]` | Analyzers to leave out. Accepts the same names as `only`. |

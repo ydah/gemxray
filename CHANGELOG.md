@@ -9,6 +9,7 @@
 - Add `--ruby VERSION` option and `ruby_version` setting to check a project against another Ruby version before an upgrade. The version is also read from `.ruby-version` and `.tool-versions`.
 - Add `--except` option and `except` setting to leave out analyzers. Unknown analyzer names are reported as errors, and `--only` replaces the selection of the config file.
 - Add `overrides.<gem>.ignore` to silence single analyzers for a gem without hiding its vulnerabilities, and `security.ignore` to leave out single advisories.
+- Support `gems.rb` and `gems.locked`.
 - Add `--format github` to show findings as GitHub Actions annotations.
 - Add `cache_ttl` setting and `--no-cache` option for RubyGems, GitHub, and advisory data.
 - Report failed lookups as warnings on standard error and in JSON and YAML output instead of presenting incomplete results as clean.
@@ -29,6 +30,7 @@
 - Fix GitHub lookups for renamed repositories, repository names that contain dots, and `owner/repo` overrides.
 - `pr` uses the default branch of `origin` unless `github.base_branch` is set, and returns to the branch you were on, also after a failure.
 - `pr` no longer fails when the repository does not have the configured labels, lists only gems that were actually removed, names the gem in the title, and goes on with the other gems when one of them fails with `--per-gem`.
+- Fix `bundle install` running for the default Gemfile when `--gemfile` names another one.
 - Fix the GitHub API fallback of `pr` when `gh` is not installed.
 - Fix removal of entries written as `gem("name")`.
 - Unknown commands, missing or malformed config files, and a missing Gemfile are reported as errors. Unknown settings are reported as warnings.

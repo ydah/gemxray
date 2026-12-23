@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "bundler"
 require "open3"
 
 module GemXray
@@ -63,7 +64,10 @@ module GemXray
       end
 
       def bundle_install!
-        stdout, stderr, status = Open3.capture3("bundle", "install", chdir: project_root)
+        # Under "bundle exec", the environment points at the bundle that runs gemxray.
+        stdout, stderr, status = Bundler.with_unbundled_env do
+          Open3.capture3({ "BUNDLE_GEMFILE" => gemfile_path }, "bundle", "install", chdir: project_root)
+        end
         return stdout if status.success?
 
         raise Error, "bundle install failed: #{stderr.strip.empty? ? stdout.strip : stderr.strip}"
