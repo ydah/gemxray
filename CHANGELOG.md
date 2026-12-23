@@ -5,6 +5,7 @@
 - `clean --auto-fix` no longer removes gems that work without being named in the code: those that add validators or helpers to Rails, register with or configure another library, or are picked up by ExecJS or MultiJSON. `unused` now reports them as `warning` instead of `danger`.
 - `unused` finds commands in shell scripts at the top of the project, such as `docker_start.sh`.
 - `unused` recognizes more ways to use a gem: `.scss`, `.sass`, `.coffee`, and `.eco` files, commands that Ruby code or Rake tasks run through `bundle exec`, and declarations such as `acts_as_paranoid` and `expose`.
+- `clean` and `pr` also remove the comment above an entry when it described nothing else.
 - `clean --dry-run` ends with `Would remove:` instead of `Removed:`.
 
 ## 0.5.0 (2026-12-24)

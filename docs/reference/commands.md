@@ -31,6 +31,8 @@ All [shared options](#shared-options) work too.
 
 Removes entries from the Gemfile. It considers only `unused`, `redundant`, and `version` findings, because the other analyzers describe gems that you still use.
 
+A comment above an entry goes with it, unless the comment also describes entries that stay. Blocks that become empty go too.
+
 ```console
 $ gemxray clean
 $ gemxray clean --dry-run

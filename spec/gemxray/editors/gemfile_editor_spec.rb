@@ -118,6 +118,53 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "removes comments that described only the removed entries" do
+    gemfile = <<~RUBY
+      source "https://rubygems.org"
+
+      # Networking
+      # for old Rubies
+      gem "gone_a"
+      gem "gone_b"
+
+      # Tools
+      gem "gone_c"
+      gem "kept_a"
+      # Only for gone_d
+      gem "gone_d"
+
+      # gem "disabled"
+      gem "gone_e"
+
+      group :test do
+        # Browser
+        gem "gone_f"
+      end
+
+      # rubocop:disable Bundler/OrderedGems
+      gem "gone_g"
+    RUBY
+    with_project("Gemfile" => gemfile) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      results = GemXray::GemfileParser.new(path).parse.select { |entry| entry.name.start_with?("gone") }.map do |entry|
+        GemXray::Result.new(gem_name: entry.name, gemfile_line: entry.line_number, gemfile_end_line: entry.end_line, reasons: [], severity: :danger)
+      end
+
+      described_class.new(path).apply(results, dry_run: false, comment: false, backup: false)
+
+      expect(File.read(path)).to eq(<<~RUBY)
+        source "https://rubygems.org"
+
+        # Tools
+        gem "kept_a"
+
+        # gem "disabled"
+
+        # rubocop:disable Bundler/OrderedGems
+      RUBY
+    end
+  end
+
   it "runs bundle install for the edited file and outside of the current bundle" do
     allow(Open3).to receive(:capture3) do |environment, *command, **options|
       expect(environment).to eq("BUNDLE_GEMFILE" => "/project/Gemfile.next")
