@@ -49,7 +49,8 @@ module GemXray
       "selenium-webdriver" => %w[driven_by],
       "uglifier" => %w[uglifier]
     }.freeze
-    ALIAS_PATTERN = /\b(?:#{Regexp.union(MENTION_ALIASES.values.flatten.uniq).source})\b/.freeze
+    # Checking for each text first is faster than one pattern with all of them, because few files contain any.
+    ALIAS_PATTERNS = MENTION_ALIASES.values.flatten.uniq.to_h { |name| [name, /\b#{Regexp.escape(name)}\b/] }.freeze
     # Gems that compile the files with these extensions.
     ASSET_GEMS = {
       ".coffee" => %w[coffee-rails coffee-script],
@@ -267,8 +268,12 @@ module GemXray
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq,
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
-        mentions: content.scan(ALIAS_PATTERN).uniq + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
+        mentions: aliases_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
       }
+    end
+
+    def aliases_in(content)
+      ALIAS_PATTERNS.filter_map { |name, pattern| name if content.include?(name) && content.match?(pattern) }
     end
 
     def scan_mentions(path)
