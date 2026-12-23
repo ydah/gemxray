@@ -4,6 +4,8 @@ require "optparse"
 
 module GemXray
   class CLI
+    include Concurrent
+
     HelpRequested = Class.new(StandardError)
     COMMANDS = %w[scan clean pr licenses init version help].freeze
 
@@ -131,11 +133,18 @@ module GemXray
     def run_list_licenses(argv)
       options = parse_list_licenses_options(argv)
       config = Config.load(options)
-      gems = GemfileParser.new(config.gemfile_path).parse
-      fetcher = LicenseFetcher.new(http: HttpClient.new(cache_ttl: config.cache_ttl))
+      gemfile_parser = GemfileParser.new(config.gemfile_path)
+      http = HttpClient.new(cache_ttl: config.cache_ttl)
+      fetcher = LicenseFetcher.new(http: http)
 
-      entries = gems.map { |gem_entry| fetcher.fetch(gem_entry.name, version: gem_entry.version) }
-                    .sort_by(&:name)
+      entries = concurrent_filter_map(gemfile_parser.parse) do |gem_entry|
+        fetcher.fetch(
+          gem_entry.name,
+          version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version,
+          published: gemfile_parser.from_rubygems_org?(gem_entry)
+        )
+      end.sort_by(&:name)
+      [*gemfile_parser.warnings, *http.failure_messages].each { |warning| err.puts("Warning: #{warning}") }
 
       case config.format
       when "json"
@@ -146,6 +155,8 @@ module GemXray
         render_license_table(entries)
       end
       0
+    ensure
+      http&.close
     end
 
     def run_init(argv)
@@ -219,6 +230,7 @@ module GemXray
         parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format") { |value| options[:format] = value }
         parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
         parser.on("--config PATH", "path to .gemxray.yml") { |value| options[:config_path] = value }
+        parser.on("--no-cache", "ignore cached responses") { options[:cache_ttl] = 0 }
         parser.on("-h", "--help", "show help") do
           out.puts(parser)
           raise HelpRequested
@@ -301,7 +313,7 @@ module GemXray
           scan            Analyze Gemfile and report dependency findings
           clean           Interactively remove reported gems from Gemfile
           pr              Create a cleanup branch, commit, and open a GitHub PR
-          licenses   List licenses for all gems in the Gemfile
+          licenses        List licenses for all gems in the Gemfile
           init            Generate .gemxray.yml
           version         Print gemxray version
       TEXT

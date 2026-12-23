@@ -18,6 +18,13 @@ RSpec.describe GemXray::RepositoryFinder do
     expect(find(http: http)).to eq("owner/repo.rb")
   end
 
+  it "does not look up gems from other sources on RubyGems.org" do
+    http = FakeHttp.new(api_url => { "source_code_uri" => "https://github.com/someone/else" })
+
+    expect(described_class.new(http: http).find("my_gem", published: false)).to be_nil
+    expect(http.requests).to be_empty
+  end
+
   it "uses the installed gem before asking RubyGems.org" do
     spec = instance_double(Gem::Specification, homepage: "https://example.com",
                                                metadata: { "source_code_uri" => "https://github.com/local/gem" })

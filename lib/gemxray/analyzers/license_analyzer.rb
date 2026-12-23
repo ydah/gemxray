@@ -12,7 +12,11 @@ module GemXray
         concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
-          info = fetcher.fetch(gem_entry.name, version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version)
+          info = fetcher.fetch(
+            gem_entry.name,
+            version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version,
+            published: gemfile_parser.from_rubygems_org?(gem_entry)
+          )
 
           if info.licenses.empty?
             build_result(

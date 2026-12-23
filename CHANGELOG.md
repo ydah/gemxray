@@ -19,6 +19,8 @@
 - Fix `version` recommending the removal of bundled gems, which Bundler only loads when the Gemfile lists them. The gem lists now ship with gemxray, so no download is needed.
 - `version` knows more gems whose features are built into Rails.
 - Fix `redundant` relying on parents that are installed only in other groups, and ignoring entries with several version constraints.
+- `licenses` looks gems up concurrently, reports the license of the locked version instead of the latest one, and warns about failed lookups.
+- Gems from private sources are no longer looked up on RubyGems.org for licenses and repositories, where the same name may belong to another gem.
 - Fix GitHub lookups for renamed repositories, repository names that contain dots, and `owner/repo` overrides.
 - Fix the GitHub API fallback of `pr` when `gh` is not installed.
 - Fix removal of entries written as `gem("name")`.

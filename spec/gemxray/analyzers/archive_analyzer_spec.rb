@@ -26,7 +26,7 @@ RSpec.describe GemXray::Analyzers::ArchiveAnalyzer do
   end
 
   def build_analyzer(config:)
-    parser = instance_double(GemXray::GemfileParser)
+    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true)
     described_class.new(config: config, gemfile_parser: parser)
   end
 

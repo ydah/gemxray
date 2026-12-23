@@ -94,7 +94,7 @@ bundle exec gemxray pr --per-gem --no-bundle
 <tr>
 <td><code>licenses</code></td>
 <td>List licenses for all gems in the Gemfile.</td>
-<td><code>--format</code>, <code>--gemfile</code>, <code>--config</code></td>
+<td><code>--format</code>, <code>--gemfile</code>, <code>--config</code>, <code>--no-cache</code></td>
 </tr>
 <tr>
 <td><code>init</code></td>
@@ -198,7 +198,7 @@ bundle exec gemxray pr --only unused --severity danger
 <p><code>licenses</code> shows the license of every gem declared in the Gemfile.</p>
 <p>Behavior:</p>
 <ul>
-<li>It parses the Gemfile and fetches license metadata for each gem, first from the locally installed gemspec and then from the RubyGems API as a fallback.</li>
+<li>It parses the Gemfile and fetches license metadata for each gem, first from the locally installed gemspec and then from the RubyGems API as a fallback. It shows the version in <code>Gemfile.lock</code>, and does not look up gems from other sources on RubyGems.org.</li>
 <li>With <code>--format terminal</code> (default), it prints a human-readable table with gem name, version, and license(s).</li>
 <li>With <code>--format json</code> or <code>--format yaml</code>, it prints machine-readable output including source and homepage.</li>
 <li>Gems with no license metadata are shown as <code>(unknown)</code>.</li>

@@ -5,13 +5,14 @@ module GemXray
     GemLicenseInfo = Struct.new(:name, :version, :licenses, :source, :homepage, keyword_init: true)
 
     RUBYGEMS_API = "https://rubygems.org/api/v1/gems/"
+    RUBYGEMS_VERSION_API = "https://rubygems.org/api/v2/rubygems/%<name>s/versions/%<version>s.json"
 
     def initialize(http: HttpClient.new)
       @http = http
     end
 
-    def fetch(gem_name, version: nil)
-      from_local_spec(gem_name, version) || from_rubygems_api(gem_name) ||
+    def fetch(gem_name, version: nil, published: true)
+      from_local_spec(gem_name, version) || (from_rubygems_api(gem_name, version) if published) ||
         GemLicenseInfo.new(name: gem_name, version: version&.to_s, licenses: [], source: :unknown, homepage: nil)
     end
 
@@ -39,8 +40,12 @@ module GemXray
       nil
     end
 
-    def from_rubygems_api(gem_name)
-      data = @http.get("#{RUBYGEMS_API}#{gem_name}.json").json
+    # The latest release may have another license, so it only stands in when the exact version is unknown.
+    def from_rubygems_api(gem_name, version)
+      if version && Gem::Version.correct?(version.to_s)
+        data = @http.get(format(RUBYGEMS_VERSION_API, name: gem_name, version: version)).json
+      end
+      data ||= @http.get("#{RUBYGEMS_API}#{gem_name}.json").json
       return unless data
 
       GemLicenseInfo.new(

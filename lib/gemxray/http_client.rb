@@ -58,6 +58,13 @@ module GemXray
       @mutex.synchronize { @failures.dup }
     end
 
+    def failure_messages
+      failures.map do |(host, reason), count|
+        hint = "; set GITHUB_TOKEN to raise the limit" if [host, reason] == GITHUB_RATE_LIMIT
+        "results may be incomplete, failed lookups on #{host}: #{count} (#{reason}#{hint})"
+      end
+    end
+
     def close
       @mutex.synchronize do
         @connections.each_value { |pool| pool.each { |connection| connection.finish if connection.started? } }

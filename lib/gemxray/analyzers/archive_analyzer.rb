@@ -12,7 +12,7 @@ module GemXray
         concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
-          owner_repo = finder.find(gem_entry.name)
+          owner_repo = finder.find(gem_entry.name, published: gemfile_parser.from_rubygems_org?(gem_entry))
           next unless owner_repo
 
           result = checker.check(owner_repo)

@@ -12,8 +12,9 @@ module GemXray
       @http = http
     end
 
-    def find(gem_name)
-      from_overrides(gem_name) || from_local_spec(gem_name) || from_rubygems_api(gem_name)
+    # A gem from another source must not be looked up on RubyGems.org, where the same name may be someone else's gem.
+    def find(gem_name, published: true)
+      from_overrides(gem_name) || from_local_spec(gem_name) || (from_rubygems_api(gem_name) if published)
     end
 
     private

@@ -3,14 +3,14 @@
 module GemXray
   module Analyzers
     class Base
+      include Concurrent
+
       AUTOLOADED_GEMS = %w[
         bootsnap devise sidekiq sidekiq-cron delayed_job_active_record good_job
         letter_opener_web rack-mini-profiler spring sprockets-rails turbo-rails
         stimulus-rails importmap-rails propshaft web-console solid_queue
         solid_cache solid_cable tzinfo-data
       ].freeze
-
-      CONCURRENCY = 8
 
       # Reasons why the results may be incomplete.
       attr_reader :warnings
@@ -35,24 +35,6 @@ module GemXray
 
       def skipped?(gem_entry)
         config.whitelisted?(gem_entry.name) || config.ignore_gem?(gem_entry.name)
-      end
-
-      # Lookups mostly wait for the network, so they overlap while the results keep the order of +items+.
-      def concurrent_filter_map(items)
-        queue = Queue.new
-        items.each_with_index { |item, index| queue << [item, index] }
-        queue.close
-        results = Array.new(items.length)
-        workers = Array.new([CONCURRENCY, items.length].min) do
-          Thread.new do
-            Thread.current.report_on_exception = false
-            while (item, index = queue.pop)
-              results[index] = yield item
-            end
-          end
-        end
-        workers.each(&:join)
-        results.compact
       end
 
       def exact_version(value)

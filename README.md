@@ -122,7 +122,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 | `scan` | Analyze the Gemfile and print findings. | `--format`, `--only`, `--severity`, `--ci`, `--fail-on`, `--gemfile`, `--config` |
 | `clean` | Remove selected gems from `Gemfile`. | `--dry-run`, `--auto-fix`, `--comment`, `--[no-]bundle` |
 | `pr` | Create a branch, commit the cleanup, and open a GitHub PR. | `--per-gem`, `--[no-]bundle`, `--comment` |
-| `licenses` | List licenses for all gems in the Gemfile. | `--format`, `--gemfile`, `--config` |
+| `licenses` | List licenses for all gems in the Gemfile. | `--format`, `--gemfile`, `--config`, `--no-cache` |
 | `init` | Write a starter `.gemxray.yml`. | `--force` |
 | `version` | Print the installed gemxray version. | none |
 | `help` | Print top-level help. | none |
@@ -227,7 +227,7 @@ bundle exec gemxray pr --only unused --severity danger
 
 Behavior:
 
-- It parses the Gemfile and fetches license metadata for each gem, first from the locally installed gemspec and then from the RubyGems API as a fallback.
+- It parses the Gemfile and fetches license metadata for each gem, first from the locally installed gemspec and then from the RubyGems API as a fallback. It shows the version in `Gemfile.lock`, and does not look up gems from other sources on RubyGems.org.
 - With `--format terminal` (default), it prints a human-readable table with gem name, version, and license(s).
 - With `--format json` or `--format yaml`, it prints machine-readable output including source and homepage.
 - Gems with no license metadata are shown as `(unknown)`.

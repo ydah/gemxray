@@ -43,7 +43,7 @@ module GemXray
         rails_version: gemfile_parser.rails_version(gems),
         scanned_at: Time.now.iso8601,
         results: sorted,
-        warnings: config.warnings + gemfile_parser.warnings + analyzers.flat_map(&:warnings) + failure_warnings(http)
+        warnings: config.warnings + gemfile_parser.warnings + analyzers.flat_map(&:warnings) + http.failure_messages
       )
     ensure
       http&.close
@@ -52,13 +52,6 @@ module GemXray
     private
 
     attr_reader :config, :gemfile_parser
-
-    def failure_warnings(http)
-      http.failures.map do |(host, reason), count|
-        hint = "; set GITHUB_TOKEN to raise the limit" if [host, reason] == HttpClient::GITHUB_RATE_LIMIT
-        "results may be incomplete, failed lookups on #{host}: #{count} (#{reason}#{hint})"
-      end
-    end
 
     def build_analyzers(http)
       selected = selected_analyzers
