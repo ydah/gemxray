@@ -84,6 +84,15 @@ module GemXray
         spec.source.remotes.all? { |remote| remote.host.to_s.match?(/(?:\A|\.)rubygems\.org\z/) }
     end
 
+    # Where to read the gemspec of a gem that is installed from GitHub instead of a release.
+    def gemspec_url(gem_name)
+      source = locked_specs[gem_name]&.source
+      return unless source.is_a?(Bundler::Source::Git)
+
+      owner_repo = source.uri[RepositoryFinder::GITHUB_URL_PATTERN, 1]&.delete_suffix(".git")
+      "https://raw.githubusercontent.com/#{owner_repo}/#{source.options['revision']}/#{gem_name}.gemspec" if owner_repo
+    end
+
     # Whether the code of the gem is part of a local directory instead of a release.
     def local?(gem_entry)
       source = locked_specs[gem_entry.name]&.source

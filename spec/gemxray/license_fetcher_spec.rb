@@ -45,6 +45,19 @@ RSpec.describe GemXray::LicenseFetcher do
     expect(http.requests).to be_empty
   end
 
+  it "reads the gemspec of a gem that comes from GitHub" do
+    url = "https://raw.githubusercontent.com/example/some_gem/abc/some_gem.gemspec"
+    licenses = lambda do |line|
+      http = FakeHttp.new(url => "Gem::Specification.new do |s|\n  # s.license = 'WTFPL'\n  #{line}\nend\n")
+      described_class.new(http: http).fetch("some_gem", version: "2.0", published: false, gemspec_url: url).licenses
+    end
+
+    expect(licenses.call(%(s.license     = "MIT"))).to eq(["MIT"])
+    expect(licenses.call(%(spec.licenses = ['MIT', "Ruby"]))).to eq(%w[MIT Ruby])
+    expect(licenses.call(%q(s.licenses = %w(LGPL-2.1+ MIT)))).to eq(%w[LGPL-2.1+ MIT])
+    expect(licenses.call(%(s.name = "some_gem"))).to eq([])
+  end
+
   it "reports an unknown license when nothing is found" do
     result = described_class.new(http: FakeHttp.new).fetch("some_gem")
 

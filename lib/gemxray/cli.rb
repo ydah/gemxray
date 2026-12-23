@@ -160,7 +160,8 @@ module GemXray
         fetcher.fetch(
           gem_entry.name,
           version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version,
-          published: gemfile_parser.from_rubygems_org?(gem_entry)
+          published: gemfile_parser.from_rubygems_org?(gem_entry),
+          gemspec_url: gemfile_parser.gemspec_url(gem_entry.name)
         )
       end.sort_by(&:name)
       [*gemfile_parser.warnings, *http.failure_messages].each { |warning| err.puts("Warning: #{warning}") }

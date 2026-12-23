@@ -147,4 +147,40 @@ RSpec.describe GemXray::GemfileParser do
       expect(entries.first).to have_attributes(line_number: 5, untaken_lines: [[3, 3]], autorequire: "current")
     end
   end
+
+  it "knows where the gemspec of a gem from GitHub is" do
+    lockfile = <<~LOCK
+      GIT
+        remote: https://github.com/example/forked.git
+        revision: abc123
+        branch: main
+        specs:
+          forked (1.0)
+
+      GIT
+        remote: https://git.example.com/example/internal.git
+        revision: def456
+        specs:
+          internal (1.0)
+
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          rack (3.0.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        forked!
+        internal!
+        rack
+    LOCK
+    with_project("Gemfile" => "", "Gemfile.lock" => lockfile) do |dir|
+      parser = described_class.new(File.join(dir, "Gemfile"))
+
+      expect(parser.gemspec_url("forked")).to eq("https://raw.githubusercontent.com/example/forked/abc123/forked.gemspec")
+      expect(%w[internal rack unknown].map { |name| parser.gemspec_url(name) }).to all(be_nil)
+    end
+  end
 end

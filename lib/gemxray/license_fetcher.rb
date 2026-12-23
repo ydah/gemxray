@@ -6,13 +6,15 @@ module GemXray
 
     RUBYGEMS_API = "https://rubygems.org/api/v1/gems/"
     RUBYGEMS_VERSION_API = "https://rubygems.org/api/v2/rubygems/%<name>s/versions/%<version>s.json"
+    GEMSPEC_LICENSE_PATTERN = /^[^#\n]*\.licenses?\s*=\s*(.+)$/.freeze
 
     def initialize(http: HttpClient.new)
       @http = http
     end
 
-    def fetch(gem_name, version: nil, published: true)
+    def fetch(gem_name, version: nil, published: true, gemspec_url: nil)
       from_local_spec(gem_name, version) || (from_rubygems_api(gem_name, version) if published) ||
+        (from_gemspec(gem_name, version, gemspec_url) if gemspec_url) ||
         GemLicenseInfo.new(name: gem_name, version: version&.to_s, licenses: [], source: :unknown, homepage: nil)
     end
 
@@ -54,6 +56,22 @@ module GemXray
         licenses: normalize_licenses(data["licenses"]),
         source: :rubygems,
         homepage: data["homepage_uri"] || data["project_uri"]
+      )
+    end
+
+    # The gemspec is code from elsewhere, so it is only read and never run.
+    def from_gemspec(gem_name, version, url)
+      response = @http.get(url)
+      return unless response.success?
+
+      value = response.body.dup.force_encoding("utf-8").scrub[GEMSPEC_LICENSE_PATTERN, 1].to_s
+      words = value[/\A%w[\[({](.*?)[\])}]/, 1]
+      GemLicenseInfo.new(
+        name: gem_name,
+        version: version&.to_s,
+        licenses: words ? words.split : value.scan(/["']([^"']+)["']/).flatten,
+        source: :github,
+        homepage: nil
       )
     end
 

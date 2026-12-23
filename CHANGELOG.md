@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `license` and `licenses` read the license of a gem that is installed from GitHub out of its gemspec, instead of calling it unknown.
+
 ## 0.5.2 (2026-12-24)
 
 - `unused` no longer reports `danger` for gems that Sprockets, Tilt, or MultiXML load by themselves, such as `babel-transpiler` and `redcarpet`. It also recognizes the gems that compile `.es6` and `.ejs` files.
