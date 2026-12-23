@@ -183,6 +183,10 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
 
         expect(result).to have_attributes(gem_name: "toml-parser", severity: :warning)
         expect(result.reasons.first.detail).to include("settings requires it without declaring the dependency")
+
+        snapshot = build_snapshot(dependency_names: Set.new(["settings"]))
+        result = build_analyzer(config: build_config(dir), snapshot: snapshot).analyze([build_gem_entry(name: "toml-parser")]).first
+        expect(result.reasons.first.detail).to include("settings requires it")
       end
     end
 

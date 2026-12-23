@@ -54,14 +54,19 @@ module GemXray
         "#{requirers.first} requires it without declaring the dependency" if requirers.any?
       end
 
-      # Maps each required feature to the gems that require it. All gems are inspected once, and only when needed.
+      # Maps each required feature to the gems that require it, including dependencies of gemspecs in the project.
+      # All gems are inspected once, and only when needed.
       def requirers_among(gems)
         @requirers_lock.synchronize do
-          @requirers ||= concurrent_filter_map(gems) do |gem_entry|
-            features = gem_metadata_resolver.requires_of(gem_entry.name, version_requirement: metadata_version(gem_entry))
-            features&.map { |feature| [feature, gem_entry.name] }
+          @requirers ||= concurrent_filter_map(possible_requirers(gems).to_a) do |name, version|
+            gem_metadata_resolver.requires_of(name, version_requirement: version)&.map { |feature| [feature, name] }
           end.flatten(1).group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
         end
+      end
+
+      def possible_requirers(gems)
+        code_snapshot.dependency_names.to_h { |name| [name, gemfile_parser.resolved_version(name)&.to_s] }
+                     .merge(gems.to_h { |gem_entry| [gem_entry.name, metadata_version(gem_entry)] })
       end
 
       def detail_for(gem_entry, blind_spot)
