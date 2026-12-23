@@ -64,7 +64,7 @@ module GemXray
     def run_scan(argv)
       config = Config.load(parse_scan_options(argv))
       report = Scanner.new(config).run
-      out.puts(formatter_for(config.format).render(report))
+      out.puts(formatter_for(config).render(report))
       print_warnings(report)
       config.ci_failure?(report.results) ? 1 : 0
     end
@@ -229,7 +229,7 @@ module GemXray
     end
 
     def common_options(parser, options)
-      parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format") { |value| options[:format] = value }
+      parser.on("-f", "--format FORMAT", %w[terminal json yaml github], "output format") { |value| options[:format] = value }
       parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
       parser.on("--only LIST", "comma separated analyzers (unused,redundant,version,license,archive,security,deprecated,unmaintained)") do |value|
         options[:only] = value.split(",")
@@ -249,13 +249,14 @@ module GemXray
       end
     end
 
-    def formatter_for(format)
-      case format
+    def formatter_for(config)
+      case config.format
       when "terminal" then Formatters::Terminal.new
       when "json" then Formatters::Json.new
       when "yaml" then Formatters::Yaml.new
+      when "github" then Formatters::Github.new(gemfile_path: config.gemfile_path)
       else
-        raise Error, "unknown format: #{format}"
+        raise Error, "unknown format: #{config.format}"
       end
     end
 

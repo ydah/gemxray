@@ -1,0 +1,46 @@
+# frozen_string_literal: true
+
+module GemXray
+  module Formatters
+    # GitHub Actions workflow commands, which show findings as annotations on the Gemfile.
+    # https://docs.github.com/actions/reference/workflow-commands-for-github-actions
+    class Github
+      LEVELS = { danger: "error", warning: "warning", info: "notice" }.freeze
+
+      def initialize(gemfile_path:)
+        @gemfile_path = gemfile_path
+      end
+
+      def render(report)
+        return "No issues found." if report.results.empty?
+
+        report.results.map { |result| annotation(result) }.join("\n")
+      end
+
+      private
+
+      def annotation(result)
+        properties = { file: relative_path, line: result.gemfile_line, endLine: result.gemfile_end_line,
+                       title: "#{result.gem_name} (#{result.type_label})" }.compact
+        message = [*result.reasons.map(&:detail), result.suggestion].join("\n")
+        attributes = properties.map { |key, value| "#{key}=#{escape_property(value)}" }.join(",")
+
+        "::#{LEVELS.fetch(result.severity)} #{attributes}::#{escape(message)}"
+      end
+
+      # Annotations are matched against paths relative to the repository root.
+      def relative_path
+        root = ENV["GITHUB_WORKSPACE"].to_s.empty? ? Dir.pwd : ENV["GITHUB_WORKSPACE"]
+        @gemfile_path.delete_prefix("#{root}/")
+      end
+
+      def escape(value)
+        value.to_s.gsub("%", "%25").gsub("\r", "%0D").gsub("\n", "%0A")
+      end
+
+      def escape_property(value)
+        escape(value).gsub(":", "%3A").gsub(",", "%2C")
+      end
+    end
+  end
+end
