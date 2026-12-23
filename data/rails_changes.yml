@@ -1,6 +1,35 @@
 versions:
+  "4.2":
+    removals:
+      - gem: foreigner
+        reason: "migrations support add_foreign_key and remove_foreign_key natively"
+        source: "https://guides.rubyonrails.org/4_2_release_notes.html"
+  "5.0":
+    removals:
+      - gem: rails-api
+        reason: "API-only applications are built in (config.api_only)"
+        source: "https://guides.rubyonrails.org/5_0_release_notes.html"
+      - gem: rails_12factor
+        reason: "RAILS_LOG_TO_STDOUT and config.public_file_server cover what this gem configures"
+        source: "https://guides.rubyonrails.org/5_0_release_notes.html"
+      - gem: where-or
+        reason: "ActiveRecord::Relation#or is built in"
+        source: "https://guides.rubyonrails.org/5_0_release_notes.html"
   "6.0":
     removals:
       - gem: zeitwerk
         reason: "Rails 6 enables Zeitwerk mode by default, so an explicit gem entry is usually unnecessary"
         source: "https://guides.rubyonrails.org/upgrading_ruby_on_rails.html"
+  "7.0":
+    removals:
+      - gem: activerecord-postgres_enum
+        reason: "migrations support PostgreSQL enums natively through create_enum and t.enum"
+        source: "https://github.com/rails/rails/blob/7-0-stable/activerecord/CHANGELOG.md"
+      - gem: marginalia
+        reason: "ActiveRecord::QueryLogs annotates queries natively"
+        source: "https://github.com/rails/rails/blob/7-0-stable/activerecord/CHANGELOG.md"
+  "7.1":
+    removals:
+      - gem: composite_primary_keys
+        reason: "Active Record supports composite primary keys natively"
+        source: "https://guides.rubyonrails.org/7_1_release_notes.html"

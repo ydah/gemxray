@@ -26,11 +26,8 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
     parser
   end
 
-  def stub_stdgems(default_gems: [], bundled_gems: [])
-    client = instance_double(GemXray::StdgemsClient)
-    allow(client).to receive(:default_gems_for).and_return(default_gems)
-    allow(client).to receive(:bundled_gems_for).and_return(bundled_gems)
-    client
+  def stub_stdgems(default_gems: [])
+    instance_double(GemXray::StdgemsClient, lasting_default_gems_for: default_gems)
   end
 
   describe "#analyze" do
@@ -81,11 +78,11 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
-    it "reports unpinned bundled gems as version_redundant" do
+    it "keeps bundled gems because Bundler only loads them from the Gemfile" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir)
         parser = stub_parser
-        stdgems = stub_stdgems(bundled_gems: %w[minitest])
+        stdgems = GemXray::StdgemsClient.new
         knowledge = instance_double(GemXray::RailsKnowledge)
         allow(knowledge).to receive(:find_removal).and_return(nil)
 
@@ -99,8 +96,7 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
         gems = [build_gem_entry(name: "minitest")]
         results = analyzer.analyze(gems)
 
-        expect(results.length).to eq(1)
-        expect(results.first.reasons.first.detail).to include("bundled gem")
+        expect(results).to be_empty
       end
     end
 

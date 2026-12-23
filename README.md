@@ -21,7 +21,7 @@ GemXray combines eight analyzers to find issues in your Gemfile and lockfile:
 | --- | --- | --- |
 | `unused` | No `require`, constant, executable, config file mention, gemspec dependency, or Rails autoload signal was found. | On |
 | `redundant` | Another top-level gem installed in the same groups already brings the gem in through `Gemfile.lock`. | On |
-| `version` | The gem is already covered by your Ruby or Rails version (default/bundled gem). | On |
+| `version` | The gem is a default gem of your Ruby version, or your Rails version already provides its features. | On |
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |
 | `security` | A locked gem version matches a known ruby-advisory-db vulnerability. | On |

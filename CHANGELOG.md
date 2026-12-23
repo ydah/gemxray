@@ -13,6 +13,8 @@
 - `clean --auto-fix` only removes a gem when the removal finding itself is `danger`.
 - Fix `unused` reporting gems that are used through namespaced constants, executables, config files, database adapters, or files whose names differ from the gem name.
 - `unused` reports gems that cannot be inspected, extend other code, or plug into another gem as `warning` instead of `danger`.
+- Fix `version` recommending the removal of bundled gems, which Bundler only loads when the Gemfile lists them. The gem lists now ship with gemxray, so no download is needed.
+- `version` knows more gems whose features are built into Rails.
 - Fix `redundant` relying on parents that are installed only in other groups, and ignoring entries with several version constraints.
 - Fix GitHub lookups for renamed repositories, repository names that contain dots, and `owner/repo` overrides.
 - Fix the GitHub API fallback of `pr` when `gh` is not installed.

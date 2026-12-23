@@ -33,7 +33,7 @@ RSpec.describe GemXray do
 
       expect(net_imap).not_to be_nil
       expect(net_imap.severity).to eq(:danger)
-      expect(net_imap.reason_types).to include(:unused, :redundant, :version_redundant)
+      expect(net_imap.reason_types).to include(:unused, :redundant)
 
       expect(awesome_print).not_to be_nil
       expect(awesome_print.severity).to eq(:warning)
