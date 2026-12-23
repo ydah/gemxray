@@ -57,7 +57,7 @@ module GemXray
     attr_reader :config, :gemfile_parser
 
     def build_analyzers(selected, http)
-      code_snapshot = CodeScanner.new(config).scan if selected.intersect?(%i[unused missing])
+      code_snapshot = CodeScanner.new(config).scan if selected.intersect?(%i[unused redundant missing])
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new
       rails_knowledge = RailsKnowledge.new

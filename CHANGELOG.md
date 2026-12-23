@@ -23,6 +23,7 @@
 - `licenses` looks gems up concurrently, reports the license of the locked version instead of the latest one, and warns about failed lookups.
 - Gems from private sources are no longer looked up on RubyGems.org for licenses and repositories, where the same name may belong to another gem.
 - Fix `clean` and `pr` removing a redundant gem together with the gem that brings it in.
+- `redundant` points out gems that the code uses but that nothing seems to load once the Gemfile entry, and with it `Bundler.require`, is gone.
 - `clean` shows the findings before it asks, and removes blocks that become empty.
 - Fix GitHub lookups for renamed repositories, repository names that contain dots, and `owner/repo` overrides.
 - Fix the GitHub API fallback of `pr` when `gh` is not installed.

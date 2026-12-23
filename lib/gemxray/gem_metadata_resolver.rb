@@ -18,7 +18,7 @@ module GemXray
       ActionCable ActionController ActionDispatch ActionMailer ActionPack ActionText ActionView ActiveJob ActiveModel
       ActiveRecord ActiveStorage ActiveSupport Rack Rails
     ].freeze
-    Profile = Struct.new(:require_paths, :executables, :constants, :railtie, :extends_others, keyword_init: true)
+    Profile = Struct.new(:require_paths, :requires, :executables, :constants, :railtie, :extends_others, keyword_init: true)
     RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, keyword_init: true)
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
@@ -40,6 +40,11 @@ module GemXray
     # The paths that can be passed to +require+ once the gem is loaded.
     def require_paths_for(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.require_paths || []
+    end
+
+    # What the code of the gem itself requires, or nil when the gem could not be inspected.
+    def requires_of(gem_name, version_requirement: nil)
+      profile_for(gem_name, version_requirement)&.requires
     end
 
     def executables_for(gem_name, version_requirement: nil)
@@ -85,6 +90,7 @@ module GemXray
 
       Profile.new(
         require_paths: files.map { |_root, path| path.delete_suffix(".rb") },
+        requires: contents.flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
         executables: Array(source.executables),
         constants: constants,
         railtie: contents.any? { |content| content.match?(RAILTIE_PATTERN) },

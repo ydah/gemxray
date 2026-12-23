@@ -66,4 +66,22 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(redundant_names.call(%(gem "rack", group: :test\ngem "rack-test", group: :test\n))).to eq(["rack"])
     expect(redundant_names.call(%(gem "rack", group: :test\ngem "rack-test"\n))).to eq(["rack"])
   end
+
+  it "warns when only Bundler.require loads the gem" do
+    detail = lambda do |entry, code, parent_code|
+      stub_installed_gems({ "actionmailer" => { "action_mailer.rb" => parent_code } }, [], "7.1.3")
+      with_project(sample_project_files.merge("lib/mailer.rb" => code)) do |dir|
+        path = File.join(dir, "Gemfile")
+        File.write(path, File.read(path).sub('gem "mail"', entry))
+        results = GemXray::Scanner.new(build_config(dir, only: ["redundant"])).run.results
+        results.find { |result| result.gem_name == "mail" }.reasons.first.detail
+      end
+    end
+    hint = "actionmailer does not seem to load it"
+
+    expect(detail.call('gem "mail"', "Mail::Message.new", "module ActionMailer; end")).to include(hint)
+    expect(detail.call('gem "mail"', "Mail::Message.new", %(require "mail"\n))).not_to include(hint)
+    expect(detail.call('gem "mail"', %(require "mail"\nMail::Message.new), "")).not_to include(hint)
+    expect(detail.call('gem "mail", require: false', "Mail::Message.new", "")).not_to include(hint)
+  end
 end

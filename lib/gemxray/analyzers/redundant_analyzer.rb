@@ -17,6 +17,9 @@ module GemXray
 
           detail = "already installed as a dependency of #{path[:gems].first}"
           detail = "#{detail} (#{path[:gems].join(' -> ')})" if path[:gems].length > 2
+          if relies_on_auto_require?(gem_entry, path[:gems][-2])
+            detail = "#{detail}; #{path[:gems][-2]} does not seem to load it, so add a require if you remove the entry"
+          end
 
           result = build_result(
             gem_entry: gem_entry,
@@ -39,6 +42,27 @@ module GemXray
       end
 
       private
+
+      # Bundler.require only loads gems that the Gemfile lists itself.
+      def relies_on_auto_require?(gem_entry, parent_name)
+        candidates = require_candidates(gem_entry)
+        return false if code_snapshot.nil? || candidates.empty? || code_snapshot.require_used?(candidates)
+
+        version = metadata_version(gem_entry)
+        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: version)
+        code_snapshot.constant_used?(constants) && !loaded_by?(parent_name, gem_entry, version)
+      end
+
+      def loaded_by?(parent_name, gem_entry, version)
+        features = require_candidates(gem_entry) +
+                   gem_metadata_resolver.require_paths_for(gem_entry.name, version_requirement: version)
+        siblings = gemfile_parser.dependency_tree.fetch(parent_name, []).map(&:name) - [gem_entry.name]
+        # Without the source of the parent there is nothing to warn about.
+        [parent_name, *siblings].any? do |name|
+          loaded = gem_metadata_resolver.requires_of(name, version_requirement: gemfile_parser.resolved_version(name)&.to_s)
+          loaded.nil? ? name == parent_name : loaded.intersect?(features)
+        end
+      end
 
       # A parent in :test does not provide the gem when only the default group is installed.
       def installed_with?(parent, gem_entry)
