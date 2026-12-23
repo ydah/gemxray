@@ -12,6 +12,7 @@ module GemXray
     CONSTANT_PATTERN = /\n([ \t]*+)(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
     EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|\b[A-Z][\w:]*\.(?:include|prepend|extend|class_eval)\b/.freeze
+    REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_authenticator|register\w*)\b/.freeze
     METHOD_DEFINITION_PATTERN = /\bdef (?:self\.)?([a-z][a-z0-9]*_\w+)/.freeze
     MAX_FILES = 500
     MAX_FAILURES = 3
@@ -119,8 +120,15 @@ module GemXray
         method_names: contents.flat_map { |content| content.scan(METHOD_DEFINITION_PATTERN).flatten }.uniq,
         railtie: contents.any? { |content| content.match?(RAILTIE_PATTERN) },
         extends_others: shared.any? { |name| constants.none? { |constant| constant.start_with?("#{name}::") } } ||
-                         contents.any? { |content| content.match?(EXTENSION_PATTERN) }
+                         contents.any? { |content| content.match?(EXTENSION_PATTERN) } ||
+                         registers_elsewhere?(contents, constants)
       )
+    end
+
+    # A gem that adds itself to the registry of another library is used under the name it registers.
+    def registers_elsewhere?(contents, constants)
+      own = constants.flat_map { |name| [name, name.split("::").last] }
+      contents.any? { |content| (content.scan(REGISTRATION_PATTERN).flatten - own).any? }
     end
 
     def installed_spec_for(gem_name, version_requirement)

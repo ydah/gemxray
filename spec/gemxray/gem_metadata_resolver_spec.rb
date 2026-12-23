@@ -146,11 +146,14 @@ RSpec.describe GemXray::GemMetadataResolver do
     stub_installed_gems(
       "native_patch" => { "native_patch.rb" => %(require "native_patch/native_patch"\n) },
       "grouping" => { "grouping.rb" => "module Grouping\nend\nmodule Enumerable\n  def group_nicely; end\nend\n" },
-      "hooked" => { "hooked.rb" => "module Hooked\nend\nActiveSupport.on_load(:active_record) { extend Hooked }\n" }
+      "hooked" => { "hooked.rb" => "module Hooked\nend\nActiveSupport.on_load(:active_record) { extend Hooked }\n" },
+      "login" => { "login.rb" => %(class Login\nend\nNet::IMAP.add_authenticator("LOGIN2", Login)\n) },
+      "registry" => { "registry.rb" => "class Registry\nend\nRegistry.register(:default)\n" }
     )
     resolver = described_class.new
 
-    expect(%w[native_patch grouping hooked].map { |name| resolver.usage_blind_spot(name) }).to all(include("extends other code"))
+    expect(%w[native_patch grouping hooked login].map { |name| resolver.usage_blind_spot(name) }).to all(include("extends other code"))
+    expect(resolver.usage_blind_spot("registry")).to be_nil
     expect(resolver.usage_blind_spot("private_gem")).to include("could not be inspected")
   end
 
