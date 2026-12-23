@@ -16,9 +16,13 @@ module GemXray
       gems_for("bundled", version)
     end
 
-    # Default gems turn into bundled gems over time, and from then on the Gemfile has to list them.
+    def dropped_gems_for(version)
+      gems_for("dropped", version)
+    end
+
+    # Default gems turn into bundled gems or disappear over time, and from then on the Gemfile has to list them.
     def lasting_default_gems_for(version)
-      default_gems_for(version) - data.fetch("bundled").values.flatten
+      default_gems_for(version) - data.fetch_values("bundled", "dropped").flat_map(&:values).flatten
     end
 
     # Gems that ship with some Ruby and that other gems therefore require without declaring them.

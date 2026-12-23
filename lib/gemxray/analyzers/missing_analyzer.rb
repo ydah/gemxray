@@ -4,25 +4,44 @@ module GemXray
   module Analyzers
     # Under Bundler, requiring a bundled gem that is not part of the bundle raises LoadError.
     class MissingAnalyzer < Base
+      # Ruby 4.0 still has cgi/escape, so only the rest of the library needs the gem.
+      FULL_CGI_PATTERN = /^[^#\n]*?(?<![\w:])(CGI(?:\.(?:new|parse|parse_multipart|pretty|rfc1123_date)|::(?:Cookie|Session|Html\w*))\b)/.freeze
+
       def analyze(_gems)
         locked = gemfile_parser.locked_versions
         return [] if locked.empty?
 
         ruby_version = gemfile_parser.ruby_version
-        (stdgems_client.bundled_gems_for(ruby_version) - locked.keys).filter_map do |name|
-          next if config.whitelisted?(name) || config.ignore_gem?(name)
-
+        bundled = missing_among(stdgems_client.bundled_gems_for(ruby_version), locked).filter_map do |name|
           feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq)
-          build_missing_result(name, ruby_version, feature, path) if feature
+          build_missing_result(name, path, "requires \"#{feature}\", which Ruby #{ruby_version} only bundles as a gem") if feature
         end
+        dropped = missing_among(stdgems_client.dropped_gems_for(ruby_version) & ["cgi"], locked).filter_map do |name|
+          usage, path = full_cgi_usage
+          build_missing_result(name, path, "uses #{usage}, which Ruby #{ruby_version} no longer includes") if usage
+        end
+        bundled + dropped
       end
 
       private
 
-      def build_missing_result(name, ruby_version, feature, path)
+      def missing_among(names, locked)
+        (names - locked.keys).reject { |name| config.whitelisted?(name) || config.ignore_gem?(name) }
+      end
+
+      def full_cgi_usage
+        return unless code_snapshot.constants.any? { |name| name.start_with?("CGI") }
+
+        code_snapshot.files.each do |path|
+          usage = File.read(path, encoding: "utf-8").scrub[FULL_CGI_PATTERN, 1]
+          return [usage, path] if usage
+        end
+        nil
+      end
+
+      def build_missing_result(name, path, problem)
         location = path.delete_prefix("#{config.project_root}/")
-        detail = "#{location} requires \"#{feature}\", which Ruby #{ruby_version} only bundles as a gem " \
-                 "and #{File.basename(config.lockfile_path)} does not contain"
+        detail = "#{location} #{problem} and #{File.basename(config.lockfile_path)} does not contain"
         Result.new(
           gem_name: name,
           suggestion: "Consider adding gem \"#{name}\" to Gemfile",

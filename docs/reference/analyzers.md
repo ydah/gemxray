@@ -77,6 +77,8 @@ Reports a `require` that will fail. Over time, Ruby turns parts of its standard 
   → Consider adding gem "csv" to Gemfile
 ```
 
+It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 dropped. Methods such as `CGI.escape` still work without the gem.
+
 **Severity.** `warning`.
 
 **What to do.** Add the gem to your Gemfile. This analyzer needs a lockfile.

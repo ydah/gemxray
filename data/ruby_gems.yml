@@ -451,3 +451,10 @@ bundled:
     - test-unit
     - typeprof
     - win32ole
+# Default gems that are gone, neither bundled nor part of the core.
+dropped:
+  "3.3":
+    - readline-ext
+  "4.0":
+    - cgi
+    - readline-ext

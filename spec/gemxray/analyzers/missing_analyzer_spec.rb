@@ -59,6 +59,20 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan({ "extra/tool.rb" => %(#!/usr/bin/env ruby\nrequire "getoptlong"\n) })).to be_empty
   end
 
+  it "reports code that needs the part of cgi that Ruby 4.0 dropped" do
+    code = { "lib/query.rb" => %(module Query\n  def self.read(text) = CGI.parse(text)\nend\n) }
+
+    result = scan(code, ruby_version: "4.0").first
+    expect(result).to have_attributes(gem_name: "cgi", severity: :warning)
+    expect(result.reasons.first.detail).to eq("lib/query.rb uses CGI.parse, which Ruby 4.0 no longer includes and Gemfile.lock does not contain")
+
+    expect(scan(code)).to be_empty
+    expect(scan(code.merge("Gemfile.lock" => lockfile("cgi (0.5.0)")), ruby_version: "4.0")).to be_empty
+    expect(scan(code, ruby_version: "4.0", whitelist: ["cgi"])).to be_empty
+    escape = { "lib/query.rb" => %(require "cgi"\n# CGI.parse(text)\nCGI.escape("a")\nCGI.parser\nMyCGI.parse\n) }
+    expect(scan(escape, ruby_version: "4.0")).to be_empty
+  end
+
   it "stays silent without a lockfile" do
     with_project("Gemfile" => "", "lib/export.rb" => %(require "csv"\n)) do |dir|
       expect(GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results).to be_empty
