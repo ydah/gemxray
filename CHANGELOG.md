@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 (2026-12-24)
 
 - `unused` no longer reports `danger` for gems that Sprockets, Tilt, or MultiXML load by themselves, such as `babel-transpiler` and `redcarpet`. It also recognizes the gems that compile `.es6` and `.ejs` files.
 - `version` no longer calls `cgi` unnecessary. Ruby 4.0 dropped most of it.
