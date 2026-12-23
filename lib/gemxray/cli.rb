@@ -114,7 +114,7 @@ module GemXray
     def print_outcome(candidates, outcome, config)
       out.puts("Candidates: #{candidates.map(&:gem_name).join(', ')}")
       out.puts(outcome.preview) if config.dry_run? && !outcome.preview.to_s.empty?
-      out.puts("Removed: #{outcome.removed.join(', ')}") unless outcome.removed.empty?
+      out.puts("#{config.dry_run? ? 'Would remove' : 'Removed'}: #{outcome.removed.join(', ')}") unless outcome.removed.empty?
       out.puts("Skipped: #{outcome.skipped.join(', ')}") unless outcome.skipped.empty?
     end
 
