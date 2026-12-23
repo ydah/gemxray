@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "time"
+
 module GemXray
   class RepositoryFinder
     RUBYGEMS_API = "https://rubygems.org/api/v1/gems/"
@@ -15,6 +17,14 @@ module GemXray
     # A gem from another source must not be looked up on RubyGems.org, where the same name may be someone else's gem.
     def find(gem_name, published: true)
       from_overrides(gem_name) || from_local_spec(gem_name) || (from_rubygems_api(gem_name) if published)
+    end
+
+    def last_release_at(gem_name, published: true)
+      response = @http.get("#{DeprecatedGemFetcher::COMPACT_INDEX}#{gem_name}") if published
+      return unless response&.success?
+
+      latest = response.body.scan(/\bcreated_at:([\dT:Z-]+)/).flatten.max
+      Time.parse(latest) if latest
     end
 
     private

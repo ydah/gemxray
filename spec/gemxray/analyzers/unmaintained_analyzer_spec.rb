@@ -13,7 +13,7 @@ RSpec.describe GemXray::Analyzers::UnmaintainedAnalyzer do
   def stub_finder(owner_repo)
     finder = instance_double(GemXray::RepositoryFinder)
     allow(GemXray::RepositoryFinder).to receive(:new).and_return(finder)
-    allow(finder).to receive(:find).and_return(owner_repo)
+    allow(finder).to receive_messages(find: owner_repo, last_release_at: nil)
     finder
   end
 
@@ -57,6 +57,24 @@ RSpec.describe GemXray::Analyzers::UnmaintainedAnalyzer do
         expect(results.first.reasons.first.type).to eq(:unmaintained)
         expect(results.first.severity).to eq(:warning)
         expect(results.first.reasons.first.detail).to include("last activity was 2021-01-01")
+      end
+    end
+
+    it "spares requests to GitHub for gems with a recent release when there is no token" do
+      with_project("Gemfile" => "") do |dir|
+        config = build_config(dir, unmaintained: { enabled: true })
+        finder = stub_finder("owner/repo")
+        checker = stub_checker(pushed_at: "2020-01-01T00:00:00Z")
+        allow(finder).to receive(:last_release_at).with("fresh", published: true).and_return(Time.now - 86_400)
+        allow(finder).to receive(:last_release_at).with("stale", published: true).and_return(Time.utc(2020))
+        gems = %w[fresh stale].map { |name| build_gem_entry(name: name) }
+
+        allow(config).to receive(:unmaintained_github_token).and_return(nil)
+        expect(build_analyzer(config: config).analyze(gems).map(&:gem_name)).to eq(["stale"])
+        expect(checker).to have_received(:check).once
+
+        allow(config).to receive(:unmaintained_github_token).and_return("token")
+        expect(build_analyzer(config: config).analyze(gems).map(&:gem_name)).to eq(%w[fresh stale])
       end
     end
 

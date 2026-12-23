@@ -360,7 +360,8 @@ module GemXray
 
     def github_token(section)
       name = section.fetch(:github_token_env, "GITHUB_TOKEN")
-      ENV[name] || (ENV["GH_TOKEN"] if name == "GITHUB_TOKEN")
+      names = name == "GITHUB_TOKEN" ? [name, "GH_TOKEN"] : [name]
+      ENV.values_at(*names).find { |token| !token.to_s.empty? }
     end
 
     def normalize_ruby_version(value)

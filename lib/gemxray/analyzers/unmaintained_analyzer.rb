@@ -5,13 +5,18 @@ module GemXray
     class UnmaintainedAnalyzer < Base
       def analyze(gems)
         finder = RepositoryFinder.new(overrides: config.unmaintained_overrides, http: http)
-        checker = UnmaintainedChecker.new(token: config.unmaintained_github_token, http: http)
+        token = config.unmaintained_github_token
+        checker = UnmaintainedChecker.new(token: token, http: http)
         threshold = Time.now - config.unmaintained_threshold_days * 86_400
 
         concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
-          owner_repo = finder.find(gem_entry.name, published: gemfile_parser.from_rubygems_org?(gem_entry))
+          published = gemfile_parser.from_rubygems_org?(gem_entry)
+          # GitHub allows few requests without a token, and a recent release proves activity as well.
+          next if token.nil? && finder.last_release_at(gem_entry.name, published: published)&.>(threshold)
+
+          owner_repo = finder.find(gem_entry.name, published: published)
           next unless owner_repo
 
           activity = checker.check(owner_repo, threshold: threshold)

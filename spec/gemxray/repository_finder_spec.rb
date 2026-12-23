@@ -39,4 +39,17 @@ RSpec.describe GemXray::RepositoryFinder do
     expect(find(http: FakeHttp.new(api_url => { "homepage_uri" => "https://example.com" }))).to be_nil
     expect(find).to be_nil
   end
+
+  it "knows when any version was released last" do
+    http = FakeHttp.new("https://index.rubygems.org/info/some_gem" => <<~INDEX)
+      ---
+      2.0.0 rack:>= 1|checksum:abc,created_at:2026-01-02T03:04:05Z
+      1.9.1 |checksum:def,created_at:2026-05-01T00:00:00Z
+    INDEX
+    finder = described_class.new(http: http)
+
+    expect(finder.last_release_at("some_gem")).to eq(Time.utc(2026, 5, 1))
+    expect(finder.last_release_at("other_gem")).to be_nil
+    expect(finder.last_release_at("some_gem", published: false)).to be_nil
+  end
 end

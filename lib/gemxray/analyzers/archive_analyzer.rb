@@ -9,9 +9,10 @@ module GemXray
         finder = RepositoryFinder.new(overrides: overrides, http: http)
         checker = ArchiveChecker.new(token: token, http: http)
 
-        concurrent_filter_map(gems) do |gem_entry|
-          next if skipped?(gem_entry)
+        candidates = gems.reject { |gem_entry| skipped?(gem_entry) }
+        candidates = oldest_releases_first(candidates, finder) unless token
 
+        concurrent_filter_map(candidates) do |gem_entry|
           owner_repo = finder.find(gem_entry.name, published: gemfile_parser.from_rubygems_org?(gem_entry))
           next unless owner_repo
 
@@ -25,6 +26,16 @@ module GemXray
             detail: "source repository is archived: #{owner_repo}"
           )
         end
+      end
+
+      private
+
+      # Without a token GitHub soon refuses requests, so they go to the gems that are most likely archived.
+      def oldest_releases_first(gems, finder)
+        concurrent_filter_map(gems) do |gem_entry|
+          published = gemfile_parser.from_rubygems_org?(gem_entry)
+          [gem_entry, finder.last_release_at(gem_entry.name, published: published) || Time.at(0)]
+        end.sort_by(&:last).map(&:first)
       end
     end
   end

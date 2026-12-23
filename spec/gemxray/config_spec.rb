@@ -332,6 +332,11 @@ RSpec.describe GemXray::Config do
 
       expect(described_class.load.archive_github_token).to eq("from-gh")
       expect(custom.archive_github_token).to be_nil
+
+      ENV["GITHUB_TOKEN"] = ""
+      expect(described_class.load.archive_github_token).to eq("from-gh")
+      ENV["GH_TOKEN"] = ""
+      expect(described_class.load.archive_github_token).to be_nil
     end
   end
 
