@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `unused` no longer reports `danger` for gems that Sprockets, Tilt, or MultiXML load by themselves, such as `babel-transpiler` and `redcarpet`. It also recognizes the gems that compile `.es6` and `.ejs` files.
+
 ## 0.5.1 (2026-12-24)
 
 - `clean --auto-fix` no longer removes gems that work without being named in the code: those that add validators or helpers to Rails, register with or configure another library, or are picked up by ExecJS or MultiJSON. `unused` now reports them as `warning` instead of `danger`.

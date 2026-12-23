@@ -12,8 +12,20 @@ module GemXray
       # Plugins of these tools are loaded by the tool itself.
       DEV_TOOL_FAMILIES = /\A(?:capistrano|danger|guard|pronto|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
 
-      # Libraries that try to load these gems and work without them.
-      OPTIONAL_BACKENDS = { "mini_racer" => "execjs", "therubyracer" => "execjs", "oj" => "multi_json", "yajl-ruby" => "multi_json" }.freeze
+      # Gems that these libraries load by themselves, without depending on them.
+      OPTIONAL_BACKENDS = {
+        "execjs" => %w[duktape mini_racer therubyracer therubyrhino],
+        "multi_json" => %w[fast_jsonparser oj yajl-ruby],
+        "multi_xml" => %w[libxml-ruby nokogiri oga ox],
+        "sprockets" => %w[
+          babel-transpiler closure-compiler coffee-script eco ejs jsminc sass sassc uglifier yui-compressor zopfli
+        ],
+        "tilt" => %w[
+          RedCloth asciidoctor babel-transpiler builder coffee-script commonmarker csv erubi haml herb kramdown liquid
+          livescript markaby nokogiri org-ruby pandoc-ruby prawn radius rdiscount rdoc redcarpet sass sass-embedded sassc slim
+          typescript-node yajl-ruby
+        ]
+      }.freeze
 
       def initialize(**)
         super
@@ -43,8 +55,8 @@ module GemXray
         host = gems.find { |other| gem_entry.name.start_with?("#{other.name}-", "#{other.name}_") }
         return "it looks like a plugin of #{host.name}" if host
 
-        library = OPTIONAL_BACKENDS[gem_entry.name]
-        return "#{library} uses it when it is installed" if library && gemfile_parser.resolved_version(library)
+        library, = OPTIONAL_BACKENDS.find { |name, backends| backends.include?(gem_entry.name) && gemfile_parser.resolved_version(name) }
+        return "#{library} uses it when it is installed" if library
 
         undeclared_need(gem_entry, gems) ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))

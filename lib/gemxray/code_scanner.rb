@@ -55,6 +55,8 @@ module GemXray
     ASSET_GEMS = {
       ".coffee" => %w[coffee-rails coffee-script],
       ".eco" => %w[eco],
+      ".ejs" => %w[ejs],
+      ".es6" => %w[babel-transpiler],
       ".sass" => %w[sass-rails sassc-rails],
       ".scss" => %w[sass-rails sassc-rails]
     }.freeze
