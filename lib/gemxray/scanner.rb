@@ -12,9 +12,12 @@ module GemXray
       deprecated: GemXray::Analyzers::DeprecatedAnalyzer,
       unmaintained: GemXray::Analyzers::UnmaintainedAnalyzer
     }.freeze
+    # The analyzers behind Result::CLEANUP_REASON_TYPES. None of them needs a lookup per gem on GitHub or RubyGems.
+    CLEANUP_ANALYZERS = %i[unused redundant version].freeze
 
-    def initialize(config)
+    def initialize(config, cleanup_only: false)
       @config = config
+      @cleanup_only = cleanup_only
       @gemfile_parser = GemfileParser.new(config.gemfile_path)
     end
 
@@ -58,6 +61,7 @@ module GemXray
 
     def build_analyzers(http)
       selected = config.only || enabled_analyzers
+      selected &= CLEANUP_ANALYZERS if @cleanup_only
       code_snapshot = CodeScanner.new(config).scan if selected.include?(:unused)
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new

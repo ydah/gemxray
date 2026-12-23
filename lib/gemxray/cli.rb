@@ -75,7 +75,7 @@ module GemXray
     def run_clean(argv)
       options = parse_clean_options(argv)
       config = Config.load(options)
-      report = Scanner.new(config).run
+      report = Scanner.new(config, cleanup_only: true).run
       cleanup_results = report.results.select(&:cleanup_candidate?)
       candidates = config.auto_fix? ? cleanup_results.select(&:auto_removable?) : interactive_selection(cleanup_results)
 
@@ -99,7 +99,7 @@ module GemXray
     def run_pr(argv)
       options = parse_pr_options(argv)
       config = Config.load(options)
-      report = Scanner.new(config).run
+      report = Scanner.new(config, cleanup_only: true).run
       cleanup_results = report.results.select(&:cleanup_candidate?)
       raise Error, "no PR candidates were found" if cleanup_results.empty?
 

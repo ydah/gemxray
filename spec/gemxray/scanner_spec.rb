@@ -112,6 +112,16 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "only runs removal analyzers for a cleanup" do
+      with_project(sample_project_files) do |dir|
+        report = described_class.new(build_config(dir), cleanup_only: true).run
+
+        expect(report.results.flat_map(&:reason_types).uniq - GemXray::Result::CLEANUP_REASON_TYPES).to be_empty
+        expect(report.results).not_to be_empty
+        expect(GemXray::SecurityAdvisoryFetcher).not_to have_received(:new)
+      end
+    end
+
     it "warns instead of staying silent when advisories are unavailable" do
       fetcher = instance_double(GemXray::SecurityAdvisoryFetcher)
       allow(fetcher).to receive(:fetch).and_raise(GemXray::SecurityAdvisoryFetcher::UnavailableError, "nothing was checked")
