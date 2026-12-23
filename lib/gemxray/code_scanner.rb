@@ -25,9 +25,12 @@ module GemXray
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {
+      "babosa" => %w[to_slug],
       "bcrypt" => %w[has_secure_password BCrypt],
       "capybara" => %w[driven_by],
+      "daemons" => %w[daemonize],
       "dalli" => %w[mem_cache_store],
+      "decent_exposure" => %w[expose],
       "fog-aws" => %w[fog_credentials fog_provider],
       "google-cloud-storage" => %w[GCS],
       "aws-sdk-s3" => %w[S3],
@@ -35,14 +38,26 @@ module GemXray
       "hiredis-client" => %w[hiredis],
       "image_processing" => %w[has_one_attached has_many_attached],
       "maxminddb" => %w[geoip2],
+      "mini_magick" => %w[has_one_attached has_many_attached],
       "omniauth" => %w[omniauthable],
+      "paranoia" => %w[acts_as_paranoid],
       "pg" => %w[postgresql postgis],
+      "ptools" => %w[File.which],
       "redis" => %w[redis_cache_store],
+      "rspec_junit_formatter" => %w[RspecJunitFormatter],
       "ruby-vips" => %w[vips],
       "selenium-webdriver" => %w[driven_by],
       "uglifier" => %w[uglifier]
     }.freeze
     ALIAS_PATTERN = /\b(?:#{Regexp.union(MENTION_ALIASES.values.flatten.uniq).source})\b/.freeze
+    # Gems that compile the files with these extensions.
+    ASSET_GEMS = {
+      ".coffee" => %w[coffee-rails coffee-script],
+      ".eco" => %w[eco],
+      ".sass" => %w[sass-rails sassc-rails],
+      ".scss" => %w[sass-rails sassc-rails]
+    }.freeze
+    BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
     REQUIRE_PATTERN = /
@@ -130,6 +145,7 @@ module GemXray
 
     def initialize(config)
       @config = config
+      @asset_gems = Set.new
     end
 
     def scan
@@ -140,7 +156,7 @@ module GemXray
         requires: collect(payloads, :requires),
         constants: collect(payloads, :constants),
         dependency_names: collect(payloads, :dependency_names),
-        mentions: collect(payloads, :mentions).merge(mention_files.flat_map { |path| scan_mentions(path) }),
+        mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) }),
         method_names: collect(payloads, :method_names),
         files: files,
         require_locations: require_locations(payloads)
@@ -204,7 +220,13 @@ module GemXray
     def source_files_in(directory)
       Dir.children(directory).sort.flat_map do |name|
         path = "#{directory}/#{name}"
-        next [path] if SCAN_EXTENSIONS.include?(File.extname(name))
+        extension = File.extname(name)
+        next [path] if SCAN_EXTENSIONS.include?(extension)
+
+        if ASSET_GEMS.key?(extension)
+          @asset_gems.merge(ASSET_GEMS.fetch(extension))
+          next []
+        end
         next [] if pruned?(path) || !File.directory?(path) || File.symlink?(path)
 
         source_files_in(path)
@@ -245,7 +267,7 @@ module GemXray
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq,
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
-        mentions: content.scan(ALIAS_PATTERN).uniq << extension.delete_prefix(".")
+        mentions: content.scan(ALIAS_PATTERN).uniq + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
       }
     end
 

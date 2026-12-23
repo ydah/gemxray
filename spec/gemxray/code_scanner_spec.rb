@@ -218,6 +218,25 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "recognizes gems by their declarations, their asset files, and commands run through Bundler" do
+      with_project(
+        "Gemfile" => "",
+        "app/models/user.rb" => "class User\n  acts_as_paranoid\nend\n",
+        "app/controllers/users_controller.rb" => "expose(:user)\nFile.which('unzip')\n'Title'.to_slug.normalize\n",
+        "app/assets/stylesheets/site.scss" => "a { b { color: red } }\n",
+        "app/assets/javascripts/list.jst.eco" => "<%= @name %>\n",
+        "lib/tasks/ci.rake" => %(sh "bundle exec erb-format app"\nsystem("bundle", "exec", "turbo_tests")\n# bundle exec unused_tool\n),
+        "bin/delayed_job" => "Delayed::Command.new(ARGV).daemonize\n",
+        ".circleci/config.yml" => "run: rspec --format RspecJunitFormatter\n"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+        used = %w[paranoia decent_exposure ptools babosa sass-rails eco erb-format turbo_tests daemons rspec_junit_formatter]
+
+        expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[coffee-rails unused_tool mini_magick].select { |name| snapshot.mentioned?(name) }).to eq([])
+      end
+    end
+
     it "does not count gemxray's own config as a mention" do
       with_project("Gemfile" => "", ".gemxray.yml" => "whitelist:\n  - puma\n") do |dir|
         expect(described_class.new(build_config(dir)).scan.mentioned?("puma")).to be(false)
