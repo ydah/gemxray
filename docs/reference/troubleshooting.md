@@ -1,0 +1,63 @@
+---
+title: Troubleshooting
+description: What to do about a warning, a slow scan, or a finding that looks wrong.
+order: 9
+---
+
+## A gem I use is reported as unused
+
+gemxray reads code without running it. It can miss a gem that is only used in one of these ways:
+
+- in code that Ruby builds at run time, for example with `const_get`
+- by a file in a directory that is left out, such as `vendor`
+- by a program outside the project
+
+If the code is in a directory that gemxray leaves out, add it to `scan_dirs`. Otherwise keep the gem with an override:
+
+```yaml
+overrides:
+  some_gem:
+    ignore: [unused]
+```
+
+If gemxray should have noticed, please [report it](https://github.com/ydah/gemxray/issues) with the name of the gem and the line that uses it.
+
+## Results may be incomplete
+
+When a request fails, gemxray continues and prints a warning to standard error. The most common reason is the request limit of GitHub, which is 60 per hour without a token.
+
+```console
+$ GITHUB_TOKEN=$(gh auth token) gemxray scan
+```
+
+The token needs no special permissions for public gems.
+
+## The scan is slow
+
+- The first scan downloads data. The next ones use the cache.
+- Install the gems of the project with `bundle install`. gemxray then reads them from disk.
+- Run fewer analyzers. `--only unused,redundant,version` needs no lookups on GitHub.
+
+## A result is out of date
+
+Downloaded data is kept for one day in `~/.gemxray/cache`. Get fresh data with:
+
+```console
+$ gemxray scan --no-cache
+```
+
+## The Gemfile could not be evaluated
+
+gemxray runs your Gemfile the way Bundler does. If that fails, for example because an environment variable is missing, it falls back to reading plain `gem` lines and prints a warning. Fix the error in the warning to get complete results.
+
+## The wrong Ruby version is used
+
+gemxray looks in the lockfile, then in `.ruby-version` and `.tool-versions`. If none of them names a version, it uses the Ruby that runs gemxray. Set `ruby_version` in the settings or pass `--ruby`.
+
+## pr stops with an error
+
+| Message | What to do |
+| --- | --- |
+| `git worktree must be clean before creating a cleanup PR` | Commit or stash your changes, including untracked files. |
+| `no PR candidates were found` | There is nothing to remove with the current filters. |
+| `set GH_TOKEN or GITHUB_TOKEN to use the GitHub API instead` | Log in with `gh auth login`, or set a token. |

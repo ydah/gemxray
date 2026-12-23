@@ -1,0 +1,144 @@
+---
+title: Analyzers
+description: What each analyzer looks for, how sure it is, and what to do about a finding.
+order: 4
+---
+
+All nine analyzers run by default. Choose some with `--only` or `--except`, or [turn them off](../configuration/#analyzer-settings) for a project.
+
+| Analyzer | Reports | Severity | Removed by `clean` |
+| --- | --- | --- | --- |
+| [`unused`](#unused) | Nothing in the project refers to the gem | danger, warning | Yes |
+| [`redundant`](#redundant) | Another gem in the Gemfile installs it | warning, info | Yes |
+| [`version`](#version) | Ruby or Rails already includes it | warning | Yes |
+| [`missing`](#missing) | Your code requires a gem that the lockfile lacks | warning | No |
+| [`security`](#security) | The locked version has a known vulnerability | danger | No |
+| [`license`](#license) | The license is unknown or not allowed | danger, warning | No |
+| [`deprecated`](#deprecated) | The version was yanked or the gem is deprecated | danger, warning | No |
+| [`archive`](#archive) | The GitHub repository is archived | warning | No |
+| [`unmaintained`](#unmaintained) | The GitHub repository has no recent activity | warning | No |
+
+## unused
+
+Reports a gem when nothing in the project shows that you use it.
+
+gemxray looks for:
+
+- a `require` of the gem or of a file in it
+- a constant that the gem defines, such as `Faraday`
+- a call to a method that is characteristic of the gem, such as a declaration in a model
+- the gem's name or its commands in files such as `config/*.yml`, `bin/*`, `Procfile`, `Dockerfile`, and CI workflows
+- a dependency in a gemspec of the project
+- a Railtie, which makes Rails load the gem
+
+Well-known development tools, such as rspec, rubocop, and their plugins, are never reported.
+
+**Severity.** A finding is `danger` when gemxray found no sign of use and no reason to doubt that. It is `warning` when the gem is in a development or test group, or when the gem may work without leaving a trace. The report then says "verify manually because", followed by the reason. For example, the gem may be a plugin of another gem, or another gem may need it without declaring it.
+
+**What to do.** Remove the entry and run your tests. If you need the gem, [silence the finding](../configuration/#silence-a-finding).
+
+## redundant
+
+Reports a gem that another entry in the Gemfile already installs as a dependency, in the same groups.
+
+```text
+[WARNING] nokogiri (redundant) Gemfile:9
+  └─ already installed as a dependency of rails (rails -> actionpack -> nokogiri)
+```
+
+**Severity.** `warning`, or `info` when the entry has a version requirement, because you may have pinned the version on purpose.
+
+**What to do.** Remove the entry if you don't care which version you get. Keep it if your code uses the gem directly and you want that to be visible.
+
+> Bundler only requires gems that the Gemfile lists. If your code relies on that, the report tells you to add a `require` when you remove the entry.
+
+The `redundant_depth` setting limits how far gemxray follows dependencies. This analyzer needs a lockfile.
+
+## version
+
+Reports an entry that your Ruby or Rails version makes unnecessary:
+
+- The gem is a default gem of your Ruby version, and the entry has no version requirement.
+- Your Rails version has the feature built in. For example, Rails 7.0 replaced most uses of marginalia with `ActiveRecord::QueryLogs`.
+
+**Severity.** `warning`.
+
+**What to do.** For a default gem, remove the entry unless you want a newer release than the one in Ruby. For a Rails feature, move your code to the built-in one first.
+
+gemxray takes the Ruby version from the lockfile, `.ruby-version`, or `.tool-versions`. Use `--ruby` to [check another version](../commands/#before-a-ruby-upgrade).
+
+## missing
+
+Reports a `require` that will fail. Over time, Ruby turns parts of its standard library into bundled gems, such as csv in Ruby 3.4. Under Bundler, you can only require those if the lockfile contains them.
+
+```text
+[WARNING] csv (missing)
+  └─ app/services/export.rb requires "csv", which Ruby 3.4.9 only bundles as a gem and Gemfile.lock does not contain
+  → Consider adding gem "csv" to Gemfile
+```
+
+**Severity.** `warning`.
+
+**What to do.** Add the gem to your Gemfile. This analyzer needs a lockfile.
+
+## security
+
+Compares every gem in the lockfile with the [Ruby Advisory Database](https://github.com/rubysec/ruby-advisory-db). It includes gems that you only have as dependencies of others.
+
+```text
+[DANGER] rubyzip (security-vulnerability) Gemfile:10
+  └─ rubyzip 3.7.1 is affected by GHSA-fmhr-2h97-2qjq (…); patched versions: >= 3.9.0
+  → Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities
+```
+
+**Severity.** `danger`.
+
+**What to do.** Update to the suggested version. For a gem that is not in your Gemfile, the report shows which entry installs it. If a vulnerability does not affect you, list its identifier in [`security.ignore`](../configuration/#security).
+
+## license
+
+Reports a gem without license information. When you list the licenses you accept, it also reports every gem with another license.
+
+```yaml
+license:
+  allowed:
+    - MIT
+    - Apache-2.0
+    - Ruby
+```
+
+Names are compared loosely, so "The MIT License" matches `MIT`. A gem with several licenses must have all of them on the list. Gems from a `path:` in the project are skipped.
+
+**Severity.** `danger` for a license that is not on the list. `warning` for an unknown license, or `danger` when `license.deny_unknown` is `true`.
+
+**What to do.** Check the license in the gem's repository. Then add it to the list, silence the finding, or replace the gem.
+
+## deprecated
+
+Reports a gem when one of these is true:
+
+- The locked version was yanked from RubyGems.org.
+- The message that the installed gem prints after installation says that it is deprecated.
+- The README on GitHub says "This gem is deprecated".
+
+**Severity.** `danger` for a yanked version, otherwise `warning`.
+
+**What to do.** Update a yanked version soon, because a fresh `bundle install` fails without it. For a deprecated gem, look for the replacement that its author suggests.
+
+## archive
+
+Reports a gem whose source repository on GitHub is archived. Such a gem gets no more fixes from that repository.
+
+**Severity.** `warning`.
+
+**What to do.** Look for a fork or an alternative. If the project moved, [tell gemxray where](../configuration/#archive).
+
+## unmaintained
+
+Reports a gem whose GitHub repository had no push and no release in the last 730 days.
+
+**Severity.** `warning`.
+
+**What to do.** Decide whether the gem is finished or abandoned. A small, stable gem may need no changes. Change the period with [`unmaintained.threshold_days`](../configuration/#unmaintained).
+
+`archive` and `unmaintained` find the repository through the links that the gem publishes. They skip gems that are not on GitHub.

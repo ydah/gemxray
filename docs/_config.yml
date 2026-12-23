@@ -1,0 +1,12 @@
+title: gemxray
+description: Find the gems your Gemfile no longer needs, and the ones that need attention.
+url: https://ydah.github.io
+baseurl: /gemxray
+permalink: pretty
+kramdown:
+  toc_levels: 2..3
+defaults:
+  - scope:
+      path: reference
+    values:
+      layout: reference

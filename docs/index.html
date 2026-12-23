@@ -1,48 +1,100 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Find unused gems | gemxray</title>
-  <meta name="description" content="A cli that highlights gems you can likely remove from a Ruby project&#x27;s Gemfile.">
-  <link rel="icon" href="./gem.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
-</head>
-<body>
-<header>
-  <nav aria-label="Project">
-    <a class="brand" href="./"><img src="./gem.svg" width="36" height="36" alt="">gemxray</a>
-    <a href="./reference/">Reference Guide</a><a href="https://github.com/ydah/gemxray">GitHub <span aria-hidden="true">↗</span></a>
-  </nav>
-</header>
-<main>
-  <div class="intro">
-    <h1>Find unused gems</h1>
-    <p>A cli that highlights gems you can likely remove from a Ruby project&#x27;s Gemfile.</p>
-    <div class="actions">
-      <a class="primary" href="#start">Get started <span aria-hidden="true">→</span></a>
-      <a href="./reference/">Reference Guide</a>
+---
+layout: default
+---
+<main id="content">
+  <section class="hero">
+    <img src="{{ '/gem.svg' | relative_url }}" width="128" height="128" alt="">
+    <h1>Find the gems <br>your Gemfile no longer needs.</h1>
+    <p>gemxray reads your code and your lockfile. It shows which gems you can remove, and which ones are vulnerable, archived, or unmaintained.</p>
+    <p class="actions"><a class="button" href="#get-started">Get started</a> <a href="{{ '/reference/' | relative_url }}">Reference Guide</a></p>
+    <figure class="film">
+      <ol>
+        <li><code>gem "rails", "~&gt; 8.0"</code></li>
+        <li><code>gem "puma"</code></li>
+        <li><code>gem "pg"</code></li>
+        <li><code>gem "faraday"</code></li>
+        <li class="warning"><code>gem "nokogiri"</code> <span>already installed by rails</span></li>
+        <li class="danger"><code>gem "rubyzip", "3.7.1"</code> <span>vulnerable, update to 3.9.0</span></li>
+        <li class="warning"><code>gem "rqrcode"</code> <span>no usage found, check by hand</span></li>
+        <li class="danger"><code>gem "rrule"</code> <span>no usage found</span></li>
+      </ol>
+      <figcaption>Findings from a small Rails app, the same one as in the steps below.</figcaption>
+    </figure>
+  </section>
+
+  <section class="steps" id="get-started">
+    <h2>Get started</h2>
+    <p>Install gemxray with Ruby 3.1 or later, then go to the directory of your Gemfile.</p>
+    <pre class="terminal"><code><kbd>gem install gemxray</kbd></code></pre>
+
+    <h3>Scan your project</h3>
+    <p>A scan only reads. Each finding names the gem, the line in the Gemfile, and the reason.</p>
+    <pre class="terminal" tabindex="0"><code><kbd>gemxray scan</kbd>
+<b class="danger">[DANGER]</b> rrule (unused + license-unknown) Gemfile:12
+  ├─ no require or constant reference was found in the scanned code
+  └─ no license information found
+
+<b class="warning">[WARNING]</b> csv (missing)
+  └─ app/services/export.rb requires "csv", which Ruby 3.4.9 only bundles as a gem and Gemfile.lock does not contain
+  → Consider adding gem "csv" to Gemfile
+
+<b class="warning">[WARNING]</b> nokogiri (unused + redundant) Gemfile:9
+  ├─ no require or constant reference was found in the scanned code; verify manually because the gem extends other code, which a scan cannot trace
+  └─ already installed as a dependency of rails (rails -&gt; actionpack -&gt; nokogiri)</code></pre>
+    <p class="note">Shortened. The full report also lists rubyzip and rqrcode.</p>
+
+    <h3>Remove what you don't need</h3>
+    <p><code>clean</code> asks about each gem, edits the Gemfile, and keeps a backup in <code>Gemfile.bak</code>.</p>
+    <pre class="terminal" tabindex="0"><code><kbd>gemxray clean</kbd>
+rrule (unused)
+  - no require or constant reference was found in the scanned code
+Remove rrule (danger)? [y/N]: <kbd class="answer">y</kbd>
+<i>…</i>
+Candidates: rrule, nokogiri, rqrcode
+Removed: nokogiri, rqrcode, rrule</code></pre>
+
+    <h3>Install, test, and scan again</h3>
+    <p>A scan cannot see everything that Ruby does at run time, so let your tests confirm the change before you commit it.</p>
+    <pre class="terminal" tabindex="0"><code><kbd>bundle install</kbd>
+<kbd>bundle exec rspec</kbd>
+<kbd>gemxray scan --only unused,redundant,version</kbd>
+No issues found.</code></pre>
+    <p class="more"><a href="{{ '/reference/getting-started/' | relative_url }}">Read the full walkthrough</a></p>
+  </section>
+
+  <section class="finds">
+    <h2>What it finds</h2>
+    <div>
+      <h3>Entries you can remove</h3>
+      <dl>
+        <dt><a href="{{ '/reference/analyzers/#unused' | relative_url }}">unused</a></dt><dd>Nothing in the project refers to the gem.</dd>
+        <dt><a href="{{ '/reference/analyzers/#redundant' | relative_url }}">redundant</a></dt><dd>Another gem in the Gemfile already installs it.</dd>
+        <dt><a href="{{ '/reference/analyzers/#version' | relative_url }}">version</a></dt><dd>Your Ruby or Rails version already includes it.</dd>
+      </dl>
     </div>
-  </div>
-  <div class="start" id="start">
-    <section>
-      <h2>Quick start</h2>
-      <p>Install from RubyGems with Ruby ≥ 3.1.0.</p>
-      <pre><code>gem install gemxray</code></pre>
-      <a href="https://github.com/ydah/gemxray#installation">Installation on GitHub</a>
-      <a href="https://rubygems.org/gems/gemxray">Releases on RubyGems</a>
-    </section>
-    <section class="example">
-      <h2>Example <small>Shell</small></h2>
-      <pre tabindex="0"><code>bundle exec gemxray scan</code></pre>
-      <a href="https://github.com/ydah/gemxray#quick-start">View example on main <span aria-hidden="true">↗</span></a>
-    </section>
-  </div>
+    <div>
+      <h3>Gems that need attention</h3>
+      <dl>
+        <dt><a href="{{ '/reference/analyzers/#missing' | relative_url }}">missing</a></dt><dd>Your code requires a gem that the lockfile lacks.</dd>
+        <dt><a href="{{ '/reference/analyzers/#security' | relative_url }}">security</a></dt><dd>The locked version has a known vulnerability.</dd>
+        <dt><a href="{{ '/reference/analyzers/#license' | relative_url }}">license</a></dt><dd>The license is unknown or not on your list.</dd>
+        <dt><a href="{{ '/reference/analyzers/#deprecated' | relative_url }}">deprecated</a></dt><dd>The version was yanked, or its author says to stop using it.</dd>
+        <dt><a href="{{ '/reference/analyzers/#archive' | relative_url }}">archive</a></dt><dd>The GitHub repository is archived.</dd>
+        <dt><a href="{{ '/reference/analyzers/#unmaintained' | relative_url }}">unmaintained</a></dt><dd>The repository has been quiet for two years.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="steps">
+    <h2>Keep it clean in CI</h2>
+    <p>Fail the build on serious findings, and show them on the Gemfile lines of a pull request.</p>
+    <pre class="terminal"><code><kbd>gemxray scan --format github --ci --fail-on danger</kbd></code></pre>
+    <p class="more"><a href="{{ '/reference/ci/' | relative_url }}">Set up GitHub Actions</a></p>
+  </section>
+
+  <section class="docs">
+    <h2>Reference Guide</h2>
+    <p>Every command, analyzer, and setting, with examples.</p>
+    <p><a class="button" href="{{ '/reference/' | relative_url }}">Open the guide</a></p>
+  </section>
 </main>
-<footer>
-  <a href="https://rubygems.org/gems/gemxray">RubyGems</a>
-  <a href="https://github.com/ydah/gemxray#readme">README</a>
-  <a href="https://github.com/ydah/gemxray/issues">Issues</a>
-</footer>
-</body>
-</html>

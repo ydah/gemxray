@@ -1,0 +1,67 @@
+---
+title: Continuous integration
+description: Run gemxray on every pull request, and choose what fails the build.
+order: 8
+---
+
+## GitHub Actions
+
+Save this as `.github/workflows/gemxray.yml`:
+
+{% raw %}
+```yaml
+name: gemxray
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 0 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - run: gem install gemxray
+      - run: gemxray scan --format github --ci --fail-on danger
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+```
+{% endraw %}
+
+- `--format github` shows each finding on its line in the Gemfile.
+- `--ci --fail-on danger` fails the job for serious findings only.
+- `GITHUB_TOKEN` lets the `archive` and `unmaintained` analyzers make enough requests to GitHub.
+- `bundler-cache: true` installs your gems. gemxray then reads them from disk instead of downloading them.
+- The weekly run finds new vulnerabilities even when nobody changes the Gemfile.
+
+Set `ruby-version` to the version of your project, or leave it out if you have a `.ruby-version` file.
+
+## Other CI services
+
+Only the exit status matters, so any service works:
+
+```console
+$ gem install gemxray
+$ gemxray scan --ci --fail-on danger
+```
+
+Status 1 means that there are findings, or that the command failed. See [Exit status](../commands/#exit-status).
+
+## Introduce it step by step
+
+An existing project often starts with many findings. To avoid a red build on day one:
+
+1. Run `gemxray scan` without `--ci`, and clean up what is easy.
+2. Fail the build for vulnerabilities only, with `--only security --ci`.
+3. Run all analyzers with `--fail-on danger`.
+4. Change to `--fail-on warning` when the report stays empty.
+
+Record the exceptions in [`.gemxray.yml`](../configuration/#silence-a-finding), so that everyone gets the same result.

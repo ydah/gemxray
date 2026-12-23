@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {%- assign description = page.description | default: site.description %}
+  {%- capture title %}{% if page.title %}{{ page.title }} | gemxray{% else %}gemxray: find the gems you no longer need{% endif %}{% endcapture %}
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ description | escape }}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description | escape }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  <link rel="icon" href="{{ '/gem.svg' | relative_url }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ '/style.css' | relative_url }}">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <a class="brand" href="{{ '/' | relative_url }}"><img src="{{ '/gem.svg' | relative_url }}" width="44" height="44" alt="">gemxray</a>
+  <nav aria-label="Site">
+    <a href="{{ '/#get-started' | relative_url }}">Get started</a>
+    <a href="{{ '/reference/' | relative_url }}">Reference Guide</a>
+    <a href="https://github.com/ydah/gemxray/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/ydah/gemxray">GitHub</a>
+  </nav>
+</header>
+{{ content }}
+<footer>
+  <p>gemxray is open source under the <a href="https://github.com/ydah/gemxray/blob/main/LICENSE.txt">MIT License</a>.</p>
+  <nav aria-label="Project">
+    <a href="https://rubygems.org/gems/gemxray">RubyGems</a>
+    <a href="https://github.com/ydah/gemxray/issues">Report an issue</a>
+  </nav>
+</footer>
+</body>
+</html>

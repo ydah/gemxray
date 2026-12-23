@@ -1,0 +1,161 @@
+---
+title: Commands
+description: Every command with its options, behavior, and exit status.
+order: 3
+---
+
+`gemxray` without a command runs `gemxray scan`. Add `--help` to a command to see its options.
+
+* TOC
+{:toc}
+
+## scan
+
+Analyzes the project and prints a report. It changes no files.
+
+```console
+$ gemxray scan
+$ gemxray scan --only unused --severity danger
+$ gemxray scan --format json --ci --fail-on danger
+```
+
+| Option | Description |
+| --- | --- |
+| `-f`, `--format FORMAT` | `terminal` (default), `json`, `yaml`, or `github`. See [Output formats](../output/). |
+| `--ci` | Exit with status 1 when a finding reaches the `--fail-on` level. |
+| `--fail-on LEVEL` | Lowest severity that fails a `--ci` run: `info`, `warning` (default), or `danger`. |
+
+All [shared options](#shared-options) work too.
+
+## clean
+
+Removes entries from the Gemfile. It considers only `unused`, `redundant`, and `version` findings, because the other analyzers describe gems that you still use.
+
+```console
+$ gemxray clean
+$ gemxray clean --dry-run
+$ gemxray clean --auto-fix --bundle
+```
+
+| Option | Description |
+| --- | --- |
+| `--dry-run` | Print the lines that would change. Write nothing. |
+| `--auto-fix` | Remove gems without asking, but only those with a `danger` cleanup finding. See [Severity and cleanup](../severity/#automatic-removal). |
+| `--comment` | Replace each entry with a comment that gives the reason. |
+| `--bundle`, `--no-bundle` | Run `bundle install` after the edit, or not. The default is not to run it. |
+
+All [shared options](#shared-options) work too.
+
+What to expect:
+
+- gemxray asks about each gem. Any answer other than `y` or `yes` keeps it.
+- The original file is saved as `Gemfile.bak`.
+- An entry that spans several lines is removed as a whole. A `group` or similar block that becomes empty goes with it.
+- Entries in files that the Gemfile loads with `eval_gemfile` are edited too, if the file is inside the project.
+- A redundant gem stays when you also remove the gem that installs it. gemxray prints `Kept:` with the reason.
+
+## pr
+
+Removes the reported entries on a new branch and opens a pull request on GitHub.
+
+```console
+$ gemxray pr
+$ gemxray pr --per-gem
+$ gemxray pr --only unused --severity danger
+```
+
+| Option | Description |
+| --- | --- |
+| `--per-gem` | Open one pull request for each gem. |
+| `--comment` | Replace each entry with a comment that gives the reason. |
+| `--bundle`, `--no-bundle` | Run `bundle install` and commit the lockfile, or not. The default is to run it. |
+
+All [shared options](#shared-options) work too.
+
+> `pr` does not ask before it removes a gem, and it includes `warning` and `info` findings. Run `gemxray clean --dry-run` with the same filters first, or limit the run with `--severity danger`.
+
+Before you start, commit or stash your changes. The command stops if the worktree is not clean.
+
+It then does the following:
+
+1. Switches to the base branch. This is `github.base_branch`, or the default branch of `origin`.
+2. Creates a branch such as `gemxray/cleanup-20260401`.
+3. Edits the Gemfile and commits it. With `--bundle`, it commits the updated lockfile separately.
+4. Pushes the branch and opens the pull request with the `gh` command.
+5. Returns to the branch you were on.
+
+If `gh` fails, gemxray uses the GitHub API with the token in `GH_TOKEN` or `GITHUB_TOKEN`. If a step fails before the push, gemxray deletes the new branch. Labels and reviewers come from the [`github` settings](../configuration/#github).
+
+## licenses
+
+Lists the version and license of every gem in the Gemfile.
+
+```console
+$ gemxray licenses
+Gem          Version  License(s)
+-----------  -------  --------------------
+faraday      2.17.0   MIT
+pg           1.7.1    BSD-2-Clause
+puma         8.2.0    BSD-3-Clause
+```
+
+A gem without license information shows `(unknown)`. To check licenses against a list, use the [`license` analyzer](../analyzers/#license).
+
+| Option | Description |
+| --- | --- |
+| `-f`, `--format FORMAT` | `terminal` (default), `json`, or `yaml`. The last two add the homepage and where the license was found. |
+| `-g`, `--gemfile PATH` | Gemfile to read. |
+| `--config PATH` | Settings file to use. |
+| `--no-cache` | Ignore cached responses. |
+
+## init
+
+Writes a starter `.gemxray.yml` to the current directory. It stops if the file exists.
+
+| Option | Description |
+| --- | --- |
+| `--force` | Overwrite an existing file. |
+
+Review the file before you commit it. Its values are examples, and [Configuration](../configuration/#starter-file) points out the ones to check.
+
+## version
+
+Prints the version of gemxray.
+
+## help
+
+Prints the list of commands. `--help` and `-h` do the same.
+
+## Shared options
+
+`scan`, `clean`, and `pr` accept these options. A filter also limits what `clean` and `pr` can remove.
+
+| Option | Description |
+| --- | --- |
+| `-g`, `--gemfile PATH` | Gemfile to analyze. Its directory becomes the project directory. The default is `Gemfile`, or `gems.rb` if there is no `Gemfile`. |
+| `--config PATH` | Settings file to use instead of `.gemxray.yml` in the current directory. |
+| `--only LIST` | Run only these [analyzers](../analyzers/), separated by commas. This also runs an analyzer that the settings turn off. |
+| `--except LIST` | Run all analyzers but these. |
+| `--severity LEVEL` | Leave out findings below `info`, `warning`, or `danger`. |
+| `--ruby VERSION` | Check against this Ruby version instead of the one that the project uses. |
+| `--no-cache` | Ignore cached responses and vulnerability data. |
+| `-h`, `--help` | Print the options of the command. |
+
+`clean` and `pr` also accept `--format`, `--ci`, and `--fail-on`, but these have no effect there.
+
+### Before a Ruby upgrade
+
+`--ruby` answers what a new Ruby version changes for your Gemfile:
+
+```console
+$ gemxray scan --only version,missing --ruby 4.0
+```
+
+`missing` lists the gems to add before you upgrade. `version` lists entries that the new version makes unnecessary.
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The command finished. Without `--ci`, this includes scans with findings. |
+| 1 | A `--ci` scan found something at or above the `--fail-on` level, or the command failed. Errors are printed to standard error. |

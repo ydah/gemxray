@@ -1,0 +1,81 @@
+---
+title: Output formats
+description: Choose a report for people, scripts, or pull requests.
+order: 7
+---
+
+Select a format with `--format` or the `format` setting.
+
+| Format | Use it for |
+| --- | --- |
+| `terminal` | Reading the report yourself. This is the default. |
+| `json` | Scripts and other tools. |
+| `yaml` | The same data as `json`, in YAML. |
+| `github` | Annotations in GitHub Actions. |
+
+The report goes to standard output. Warnings about the run itself, such as a failed request, go to standard error.
+
+## JSON and YAML
+
+```console
+$ gemxray scan --only security --format json
+```
+
+```json
+{
+  "version": "0.4.0",
+  "ruby_version": "3.4.9",
+  "rails_version": "8.1.4.1",
+  "scanned_at": "2026-12-23T23:28:22+09:00",
+  "results": [
+    {
+      "gem_name": "rubyzip",
+      "severity": "danger",
+      "reasons": [
+        {
+          "type": "security_vulnerability",
+          "detail": "rubyzip 3.7.1 is affected by GHSA-fmhr-2h97-2qjq (…); patched versions: >= 3.9.0"
+        }
+      ],
+      "gemfile_path": "/app/Gemfile",
+      "gemfile_line": 10,
+      "gemfile_group": null,
+      "suggestion": "Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities"
+    }
+  ],
+  "summary": { "total": 1, "danger": 1, "warning": 0, "info": 0 },
+  "warnings": []
+}
+```
+
+`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. `warnings` repeats what was printed to standard error.
+
+To list the names of all gems that need action:
+
+```console
+$ gemxray scan --format json | jq -r '.results[] | select(.severity == "danger") | .gem_name'
+```
+
+### Reason types
+
+| Type | Analyzer |
+| --- | --- |
+| `unused` | `unused` |
+| `redundant` | `redundant` |
+| `version_redundant` | `version` |
+| `missing` | `missing` |
+| `security_vulnerability` | `security` |
+| `license_unknown`, `license_violation` | `license` |
+| `deprecated_yanked`, `deprecated_post_install_message`, `deprecated_readme` | `deprecated` |
+| `archived` | `archive` |
+| `unmaintained` | `unmaintained` |
+
+## GitHub annotations
+
+`--format github` prints one [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per finding. GitHub shows it on the line of the Gemfile.
+
+```text
+::error file=Gemfile,line=12,endLine=12,title=rrule (unused)::no require or constant reference was found in the scanned code%0AConsider removing this entry from Gemfile
+```
+
+[Continuous integration](../ci/) has a complete workflow.

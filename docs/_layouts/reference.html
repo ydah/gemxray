@@ -1,0 +1,22 @@
+---
+layout: default
+---
+{%- assign chapters = site.pages | where: "layout", "reference" | sort: "order" %}
+<div class="guide">
+  <nav class="chapters" aria-label="Reference Guide">
+    {%- for chapter in chapters %}
+    <a href="{{ chapter.url | relative_url }}"{% if chapter.url == page.url %} aria-current="page"{% endif %}>{{ chapter.title }}</a>
+    {%- endfor %}
+  </nav>
+  <main id="content">
+    <h1>{{ page.title }}</h1>
+    <p class="lead">{{ page.description }}</p>
+    {{ content }}
+    {%- assign next_order = page.order | plus: 1 %}
+    {%- assign next = chapters | where: "order", next_order | first %}
+    <p class="pager">
+      {%- if next %}Next: <a href="{{ next.url | relative_url }}">{{ next.title }}</a>{% endif %}
+      <a class="edit" href="https://github.com/ydah/gemxray/edit/main/docs/{{ page.path }}">Edit this page</a>
+    </p>
+  </main>
+</div>

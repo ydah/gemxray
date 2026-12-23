@@ -15,7 +15,7 @@
 
 A CLI that highlights gems you can likely remove from a Ruby project's `Gemfile`, checks license compliance, detects archived, unmaintained, or deprecated dependencies, and reports vulnerable gems.
 
-GemXray combines eight analyzers to find issues in your Gemfile and lockfile:
+GemXray combines nine analyzers to find issues in your Gemfile and lockfile:
 
 | Analyzer | What it detects | Default |
 | --- | --- | --- |
