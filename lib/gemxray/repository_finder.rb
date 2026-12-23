@@ -1,55 +1,45 @@
 # frozen_string_literal: true
 
-require "json"
-require "net/http"
-require "uri"
-
 module GemXray
   class RepositoryFinder
     RUBYGEMS_API = "https://rubygems.org/api/v1/gems/"
-    GITHUB_PATTERN = %r{github\.com[/:]([^/]+/[^/.]+)}.freeze
+    GITHUB_URL_PATTERN = %r{github\.com[/:]([^/\s]+/[^/?#\s]+)}.freeze
+    OWNER_REPO_PATTERN = %r{\A[^/\s:]+/[^/\s]+\z}.freeze
+    URL_FIELDS = %w[source_code_uri homepage_uri changelog_uri bug_tracker_uri documentation_uri].freeze
 
-    def initialize(overrides: {})
-      @overrides = overrides
-      @cache = {}
+    def initialize(overrides: {}, http: HttpClient.new)
+      @overrides = overrides || {}
+      @http = http
     end
 
     def find(gem_name)
-      @cache[gem_name] ||= resolve(gem_name)
+      from_overrides(gem_name) || from_local_spec(gem_name) || from_rubygems_api(gem_name)
     end
 
     private
 
-    def resolve(gem_name)
-      from_overrides(gem_name) || from_rubygems_api(gem_name)
+    def from_overrides(gem_name)
+      value = (@overrides[gem_name.to_s] || @overrides[gem_name.to_sym]).to_s
+      extract_owner_repo([value]) || value[OWNER_REPO_PATTERN]
     end
 
-    def from_overrides(gem_name)
-      url = @overrides[gem_name.to_s] || @overrides[gem_name.to_sym]
-      extract_owner_repo(url) if url
+    # Bundled projects have their gems installed, which saves one API request per gem.
+    def from_local_spec(gem_name)
+      spec = Gem::Specification.find_all_by_name(gem_name).first
+      extract_owner_repo([*spec.metadata.values_at(*URL_FIELDS), spec.homepage]) if spec
     end
 
     def from_rubygems_api(gem_name)
-      uri = URI("#{RUBYGEMS_API}#{gem_name}.json")
-      response = Net::HTTP.get_response(uri)
-      return unless response.is_a?(Net::HTTPSuccess)
-
-      data = JSON.parse(response.body)
-      url_fields = %w[source_code_uri homepage_uri changelog_uri bug_tracker_uri documentation_uri]
-      url = url_fields.lazy.filter_map { |field| data[field] }.find { |u| u.match?(GITHUB_PATTERN) }
-      extract_owner_repo(url)
-    rescue StandardError
-      nil
+      data = @http.get("#{RUBYGEMS_API}#{gem_name}.json").json
+      extract_owner_repo(data.values_at(*URL_FIELDS)) if data
     end
 
-    def extract_owner_repo(url)
-      return unless url
-
-      match = url.to_s.match(GITHUB_PATTERN)
-      return unless match
-
-      repo = match[1].delete_suffix(".git")
-      repo.empty? ? nil : repo
+    def extract_owner_repo(urls)
+      urls.each do |url|
+        owner_repo = url.to_s[GITHUB_URL_PATTERN, 1]
+        return owner_repo.delete_suffix(".git") if owner_repo
+      end
+      nil
     end
   end
 end

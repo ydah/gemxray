@@ -6,8 +6,8 @@ module GemXray
       def analyze(gems)
         fetcher = SecurityAdvisoryFetcher.new(
           advisory_db_path: config.security_advisory_db_path,
-          cache_ttl: config.security_cache_ttl,
-          github_token: config.security_github_token
+          cache_ttl: config.cache_ttl,
+          http: http
         )
         locked_versions = gemfile_parser.locked_versions
 
@@ -22,6 +22,9 @@ module GemXray
 
           build_security_result(gem_entry, version, advisories)
         end
+      rescue SecurityAdvisoryFetcher::UnavailableError => e
+        warnings << e.message
+        []
       end
 
       private
@@ -47,16 +50,6 @@ module GemXray
           autorequire: gem_entry.autorequire,
           options: gem_entry.options
         )
-      end
-
-      def exact_version(value)
-        requirement = Gem::Requirement.new(value.to_s)
-        return unless requirement.requirements.one?
-
-        operator, version = requirement.requirements.first
-        version if operator == "="
-      rescue ArgumentError, Gem::Requirement::BadRequirementError
-        nil
       end
 
       def build_security_result(gem_entry, version, advisories)

@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
-require "json"
-require "net/http"
 require "time"
-require "uri"
 
 module GemXray
   class UnmaintainedChecker
@@ -28,77 +25,35 @@ module GemXray
       end
     end
 
-    def initialize(token:)
+    def initialize(token:, http: HttpClient.new)
       @token = token
+      @http = http
     end
 
-    def check(owner_repo)
-      repo_data, error = fetch_json(repo_uri(owner_repo))
-      return ActivityResult.new(owner_repo: owner_repo, error: error) unless repo_data
+    # Releases are only looked up when pushes alone do not prove activity since +threshold+.
+    def check(owner_repo, threshold: nil)
+      repository = get(owner_repo)
+      return failed(owner_repo, repository) unless repository.json
 
-      release_data, release_error = fetch_json(latest_release_uri(owner_repo))
-      latest_release_at = release_data && release_data["published_at"]
-      error = release_error unless release_error == "release not found"
+      activity = ActivityResult.new(owner_repo: owner_repo, pushed_at: repository.json["pushed_at"])
+      return activity if threshold && activity.last_activity_at && !activity.unmaintained?(threshold)
 
-      ActivityResult.new(
-        owner_repo: owner_repo,
-        pushed_at: repo_data["pushed_at"],
-        latest_release_at: latest_release_at,
-        error: error
-      )
+      release = get("#{owner_repo}/releases/latest")
+      return failed(owner_repo, release) unless release.json || release.not_found?
+
+      activity.latest_release_at = release.json["published_at"] if release.json
+      activity
     end
 
     private
 
-    attr_reader :token
-
-    def repo_uri(owner_repo)
-      URI("#{GITHUB_API}#{owner_repo}")
+    def get(path)
+      @http.get("#{GITHUB_API}#{path}", token: @token)
     end
 
-    def latest_release_uri(owner_repo)
-      URI("#{GITHUB_API}#{owner_repo}/releases/latest")
-    end
-
-    def fetch_json(uri)
-      response = request(uri)
-      handle_response(response, latest_release: latest_release_uri?(uri))
-    rescue StandardError => e
-      [nil, e.message]
-    end
-
-    def request(uri)
-      request = Net::HTTP::Get.new(uri)
-      request["Accept"] = "application/vnd.github+json"
-      request["Authorization"] = "Bearer #{token}" if token
-
-      Net::HTTP.start(uri.host, uri.port, use_ssl: true) do |http|
-        http.open_timeout = 10
-        http.read_timeout = 10
-        http.request(request)
-      end
-    end
-
-    def handle_response(response, latest_release:)
-      code = response.code.to_i
-      case code
-      when 200..299
-        [JSON.parse(response.body), nil]
-      when 404
-        [nil, latest_release ? "release not found" : "repository not found"]
-      when 401
-        [nil, "authentication failed"]
-      when 403
-        [nil, "rate limit exceeded or access denied"]
-      else
-        [nil, "unexpected response: #{code}"]
-      end
-    rescue JSON::ParserError => e
-      [nil, e.message]
-    end
-
-    def latest_release_uri?(uri)
-      uri.path.end_with?("/releases/latest")
+    def failed(owner_repo, response)
+      error = response.not_found? ? "repository not found" : response.error
+      ActivityResult.new(owner_repo: owner_repo, error: error || "invalid response")
     end
   end
 end

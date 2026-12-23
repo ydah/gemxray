@@ -31,7 +31,7 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
   end
 
   def build_analyzer(config:)
-    parser = instance_double(GemXray::GemfileParser)
+    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true)
     allow(parser).to receive(:resolved_version).and_return(Gem::Version.new("1.0.0"))
     described_class.new(config: config, gemfile_parser: parser)
   end

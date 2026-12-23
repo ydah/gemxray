@@ -23,6 +23,7 @@ module GemXray
       scan_dirs: [],
       overrides: {},
       redundant_depth: 2,
+      cache_ttl: 86_400,
       github: {
         base_branch: "main",
         labels: %w[dependencies cleanup],
@@ -41,9 +42,7 @@ module GemXray
       },
       security: {
         enabled: true,
-        advisory_db_path: nil,
-        github_token_env: "GITHUB_TOKEN",
-        cache_ttl: 86_400
+        advisory_db_path: nil
       },
       deprecated: {
         enabled: true,
@@ -102,8 +101,6 @@ module GemXray
       security:
         enabled: true
         advisory_db_path:
-        github_token_env: GITHUB_TOKEN
-        cache_ttl: 86400
 
       deprecated:
         enabled: true
@@ -116,7 +113,7 @@ module GemXray
         overrides: {}
     YAML
 
-    attr_reader :config_path, :gemfile_path, :format, :only, :severity_threshold, :whitelist,
+    attr_reader :config_path, :cache_ttl, :gemfile_path, :format, :only, :severity_threshold, :whitelist,
                 :scan_dirs, :overrides, :redundant_depth, :github, :ci_fail_threshold,
                 :license, :archive, :security, :deprecated, :unmaintained
 
@@ -171,6 +168,7 @@ module GemXray
       @scan_dirs = (DEFAULT_SCAN_DIRS + Array(options[:scan_dirs]).map(&:to_s)).uniq
       @overrides = options.fetch(:overrides, {})
       @redundant_depth = options.fetch(:redundant_depth).to_i
+      @cache_ttl = options.fetch(:cache_ttl).to_i
       @github = options.fetch(:github)
       @license = options.fetch(:license)
       @archive = options.fetch(:archive)
@@ -280,8 +278,7 @@ module GemXray
     end
 
     def archive_github_token
-      env_var = archive.fetch(:github_token_env, "GITHUB_TOKEN")
-      ENV[env_var]
+      github_token(archive)
     end
 
     def security_enabled?
@@ -290,15 +287,6 @@ module GemXray
 
     def security_advisory_db_path
       security.fetch(:advisory_db_path, nil)
-    end
-
-    def security_cache_ttl
-      security.fetch(:cache_ttl, 86_400).to_i
-    end
-
-    def security_github_token
-      env_var = security.fetch(:github_token_env, "GITHUB_TOKEN")
-      ENV[env_var]
     end
 
     def deprecated_enabled?
@@ -318,8 +306,7 @@ module GemXray
     end
 
     def unmaintained_github_token
-      env_var = unmaintained.fetch(:github_token_env, "GITHUB_TOKEN")
-      ENV[env_var]
+      github_token(unmaintained)
     end
 
     def unmaintained_overrides
@@ -327,6 +314,11 @@ module GemXray
     end
 
     private
+
+    def github_token(section)
+      name = section.fetch(:github_token_env, "GITHUB_TOKEN")
+      ENV[name] || (ENV["GH_TOKEN"] if name == "GITHUB_TOKEN")
+    end
 
     def normalize_only(value)
       items =

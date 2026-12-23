@@ -6,6 +6,25 @@ require "tmpdir"
 
 require "gemxray"
 
+# Answers from a { url => body or [code, body] } table and records what was asked.
+class FakeHttp
+  attr_reader :requests
+
+  def initialize(routes = {})
+    @routes = routes
+    @requests = []
+  end
+
+  def get(url, token: nil)
+    @requests << url
+    code, body = @routes.fetch(url, 404)
+    code, body = 200, code if code.is_a?(String) || code.is_a?(Hash)
+    body = JSON.generate(body) if body.is_a?(Hash)
+    error = "rate limit exceeded" if code == 403
+    GemXray::HttpClient::Response.new(code: code, body: body, error: error)
+  end
+end
+
 module ProjectFixtureHelper
   def with_project(files)
     Dir.mktmpdir("gemxray") do |dir|
@@ -195,6 +214,7 @@ at_exit { FileUtils.remove_entry(SPEC_HOME) }
 RSpec.configure do |config|
   # Examples must not depend on the network; those that need a response stub it themselves.
   config.before do
+    stub_const("GemXray::HttpClient::MIN_INTERVALS", {})
     offline = SocketError.new("network access is disabled in specs")
     allow(Net::HTTP).to receive(:start).and_raise(offline)
     allow(Net::HTTP).to receive(:get_response).and_raise(offline)

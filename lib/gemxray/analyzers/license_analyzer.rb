@@ -6,13 +6,13 @@ module GemXray
       def analyze(gems)
         allowed = config.license_allowed
         deny_unknown = config.license_deny_unknown?
-        fetcher = LicenseFetcher.new
+        fetcher = LicenseFetcher.new(http: http)
         matcher = LicenseMatcher.new
 
-        gems.filter_map do |gem_entry|
+        concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
-          info = fetcher.fetch(gem_entry.name, version: gem_entry.version)
+          info = fetcher.fetch(gem_entry.name, version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version)
 
           if info.licenses.empty?
             build_result(

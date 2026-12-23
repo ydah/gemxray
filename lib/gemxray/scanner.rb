@@ -20,7 +20,9 @@ module GemXray
 
     def run
       gems = gemfile_parser.parse
-      results = build_analyzers.flat_map { |analyzer| analyzer.analyze(gems) }
+      http = HttpClient.new(cache_ttl: config.cache_ttl)
+      analyzers = build_analyzers(http)
+      results = analyzers.flat_map { |analyzer| analyzer.analyze(gems) }
       merged_results = merge_results(results)
 
       merged_results.each do |result|
@@ -36,15 +38,25 @@ module GemXray
         ruby_version: gemfile_parser.ruby_version,
         rails_version: gemfile_parser.rails_version(gems),
         scanned_at: Time.now.iso8601,
-        results: sorted
+        results: sorted,
+        warnings: analyzers.flat_map(&:warnings) + failure_warnings(http)
       )
+    ensure
+      http&.close
     end
 
     private
 
     attr_reader :config, :gemfile_parser
 
-    def build_analyzers
+    def failure_warnings(http)
+      http.failures.map do |(host, reason), count|
+        hint = "; set GITHUB_TOKEN to raise the limit" if [host, reason] == HttpClient::GITHUB_RATE_LIMIT
+        "results may be incomplete, failed lookups on #{host}: #{count} (#{reason}#{hint})"
+      end
+    end
+
+    def build_analyzers(http)
       selected = config.only || enabled_analyzers
       code_snapshot = CodeScanner.new(config).scan if selected.include?(:unused)
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
@@ -60,7 +72,8 @@ module GemXray
           dependency_resolver: dependency_resolver,
           stdgems_client: stdgems_client,
           rails_knowledge: rails_knowledge,
-          gem_metadata_resolver: gem_metadata_resolver
+          gem_metadata_resolver: gem_metadata_resolver,
+          http: http
         )
       end
     end

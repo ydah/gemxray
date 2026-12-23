@@ -10,8 +10,13 @@ module GemXray
         solid_cache solid_cable tzinfo-data
       ].freeze
 
+      CONCURRENCY = 8
+
+      # Reasons why the results may be incomplete.
+      attr_reader :warnings
+
       def initialize(config:, gemfile_parser:, code_snapshot: nil, dependency_resolver: nil, stdgems_client: nil,
-                     rails_knowledge: nil, gem_metadata_resolver: GemMetadataResolver.new)
+                     rails_knowledge: nil, gem_metadata_resolver: GemMetadataResolver.new, http: HttpClient.new)
         @config = config
         @gemfile_parser = gemfile_parser
         @code_snapshot = code_snapshot
@@ -19,15 +24,46 @@ module GemXray
         @stdgems_client = stdgems_client
         @rails_knowledge = rails_knowledge
         @gem_metadata_resolver = gem_metadata_resolver
+        @http = http
+        @warnings = []
       end
 
       private
 
       attr_reader :config, :gemfile_parser, :code_snapshot, :dependency_resolver, :stdgems_client, :rails_knowledge,
-                  :gem_metadata_resolver
+                  :gem_metadata_resolver, :http
 
       def skipped?(gem_entry)
         config.whitelisted?(gem_entry.name) || config.ignore_gem?(gem_entry.name)
+      end
+
+      # Lookups mostly wait for the network, so they overlap while the results keep the order of +items+.
+      def concurrent_filter_map(items)
+        queue = Queue.new
+        items.each_with_index { |item, index| queue << [item, index] }
+        queue.close
+        results = Array.new(items.length)
+        workers = Array.new([CONCURRENCY, items.length].min) do
+          Thread.new do
+            Thread.current.report_on_exception = false
+            while (item, index = queue.pop)
+              results[index] = yield item
+            end
+          end
+        end
+        workers.each(&:join)
+        results.compact
+      end
+
+      def exact_version(value)
+        operator, version = Gem::Requirement.new(value.to_s).requirements.first
+        version if operator == "="
+      rescue Gem::Requirement::BadRequirementError
+        nil
+      end
+
+      def resolved_version_for(gem_entry)
+        gemfile_parser.resolved_version(gem_entry.name) || exact_version(gem_entry.version)
       end
 
       def build_result(gem_entry:, type:, severity:, detail:, suggestion: nil)

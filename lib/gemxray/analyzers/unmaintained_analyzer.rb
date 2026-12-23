@@ -4,17 +4,17 @@ module GemXray
   module Analyzers
     class UnmaintainedAnalyzer < Base
       def analyze(gems)
-        finder = RepositoryFinder.new(overrides: config.unmaintained_overrides)
-        checker = UnmaintainedChecker.new(token: config.unmaintained_github_token)
+        finder = RepositoryFinder.new(overrides: config.unmaintained_overrides, http: http)
+        checker = UnmaintainedChecker.new(token: config.unmaintained_github_token, http: http)
         threshold = Time.now - config.unmaintained_threshold_days * 86_400
 
-        gems.filter_map do |gem_entry|
+        concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
           owner_repo = finder.find(gem_entry.name)
           next unless owner_repo
 
-          activity = checker.check(owner_repo)
+          activity = checker.check(owner_repo, threshold: threshold)
           next if activity.error
           next unless activity.unmaintained?(threshold)
 

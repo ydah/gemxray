@@ -1,49 +1,39 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::LicenseFetcher do
-  describe "#fetch" do
-    it "returns license info from local spec" do
-      spec = instance_double(Gem::Specification, version: Gem::Version.new("1.0"), licenses: ["MIT"], homepage: "https://example.com")
-      allow(Gem::Specification).to receive(:find_all_by_name).and_return([spec])
-      allow(spec).to receive(:version).and_return(Gem::Version.new("1.0"))
+  let(:api_url) { "https://rubygems.org/api/v1/gems/some_gem.json" }
 
-      result = described_class.new.fetch("some_gem", version: "~> 1.0")
+  def stub_installed(version:, licenses:)
+    spec = instance_double(Gem::Specification, version: Gem::Version.new(version), licenses: licenses, homepage: nil)
+    allow(Gem::Specification).to receive_messages(find_all_by_name: [spec], find_by_name: spec)
+  end
 
-      expect(result.licenses).to eq(["MIT"])
-      expect(result.source).to eq(:local)
-    end
+  it "prefers the installed gem" do
+    stub_installed(version: "1.5", licenses: ["MIT"])
 
-    it "falls back to RubyGems API when local spec not found" do
-      allow(Gem::Specification).to receive(:find_by_name).and_raise(Gem::MissingSpecError)
-      stub_request = instance_double(Net::HTTPSuccess, body: '{"version":"2.0","licenses":["Apache-2.0"],"homepage_uri":"https://example.com"}')
-      allow(stub_request).to receive(:is_a?).with(Net::HTTPSuccess).and_return(true)
-      allow(Net::HTTP).to receive(:get_response).and_return(stub_request)
+    result = described_class.new(http: FakeHttp.new).fetch("some_gem", version: ">= 1.0, < 2")
 
-      result = described_class.new.fetch("remote_gem")
+    expect(result).to have_attributes(licenses: ["MIT"], source: :local, version: "1.5")
+  end
 
-      expect(result.licenses).to eq(["Apache-2.0"])
-      expect(result.source).to eq(:rubygems)
-    end
+  it "falls back to RubyGems.org when no installed version matches" do
+    stub_installed(version: "1.5", licenses: ["MIT"])
+    http = FakeHttp.new(api_url => { "version" => "2.0", "licenses" => ["Apache-2.0"] })
 
-    it "returns unknown source when all sources fail" do
-      allow(Gem::Specification).to receive(:find_by_name).and_raise(Gem::MissingSpecError)
-      stub_request = instance_double(Net::HTTPNotFound)
-      allow(stub_request).to receive(:is_a?).with(Net::HTTPSuccess).and_return(false)
-      allow(Net::HTTP).to receive(:get_response).and_return(stub_request)
+    result = described_class.new(http: http).fetch("some_gem", version: "2.0")
 
-      result = described_class.new.fetch("missing_gem")
+    expect(result).to have_attributes(licenses: ["Apache-2.0"], source: :rubygems)
+  end
 
-      expect(result.licenses).to eq([])
-      expect(result.source).to eq(:unknown)
-    end
+  it "reports an unknown license when nothing is found" do
+    result = described_class.new(http: FakeHttp.new).fetch("some_gem")
 
-    it "normalizes empty and nil licenses" do
-      spec = instance_double(Gem::Specification, version: Gem::Version.new("1.0"), licenses: [nil, "", "MIT"], homepage: nil)
-      allow(Gem::Specification).to receive(:find_by_name).and_return(spec)
+    expect(result).to have_attributes(licenses: [], source: :unknown)
+  end
 
-      result = described_class.new.fetch("some_gem")
+  it "drops blank licenses" do
+    stub_installed(version: "1.0", licenses: [nil, "", "MIT"])
 
-      expect(result.licenses).to eq(["MIT"])
-    end
+    expect(described_class.new(http: FakeHttp.new).fetch("some_gem").licenses).to eq(["MIT"])
   end
 end

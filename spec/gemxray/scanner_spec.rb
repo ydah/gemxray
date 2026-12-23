@@ -15,7 +15,7 @@ RSpec.describe GemXray::Scanner do
     )
     deprecated_fetcher = instance_double(GemXray::DeprecatedGemFetcher, fetch: deprecated_info)
     allow(GemXray::DeprecatedGemFetcher).to receive(:new).and_return(deprecated_fetcher)
-    unmaintained_analyzer = instance_double(GemXray::Analyzers::UnmaintainedAnalyzer, analyze: [])
+    unmaintained_analyzer = instance_double(GemXray::Analyzers::UnmaintainedAnalyzer, analyze: [], warnings: [])
     allow(GemXray::Analyzers::UnmaintainedAnalyzer).to receive(:new).and_return(unmaintained_analyzer)
   end
 
@@ -95,6 +95,33 @@ RSpec.describe GemXray::Scanner do
           names = group.map(&:gem_name)
           expect(names).to eq(names.sort)
         end
+      end
+    end
+
+    it "keeps the Gemfile order while looking gems up concurrently" do
+      gemfile = Array.new(20) { |index| %(gem "gem#{index}"\n) }.join
+      with_project("Gemfile" => gemfile) do |dir|
+        analyzer = GemXray::Analyzers::LicenseAnalyzer.new(
+          config: build_config(dir),
+          gemfile_parser: GemXray::GemfileParser.new(File.join(dir, "Gemfile")),
+          http: FakeHttp.new
+        )
+        gems = Array.new(20) { |index| GemXray::GemEntry.new(name: "gem#{index}") }
+
+        expect(analyzer.analyze(gems).map(&:gem_name)).to eq(gems.map(&:name))
+      end
+    end
+
+    it "warns instead of staying silent when advisories are unavailable" do
+      fetcher = instance_double(GemXray::SecurityAdvisoryFetcher)
+      allow(fetcher).to receive(:fetch).and_raise(GemXray::SecurityAdvisoryFetcher::UnavailableError, "nothing was checked")
+      allow(GemXray::SecurityAdvisoryFetcher).to receive(:new).and_return(fetcher)
+
+      with_project(sample_project_files) do |dir|
+        report = described_class.new(build_config(dir, only: ["security"])).run
+
+        expect(report.results).to be_empty
+        expect(report.warnings).to include("nothing was checked")
       end
     end
 

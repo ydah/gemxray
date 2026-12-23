@@ -6,10 +6,10 @@ module GemXray
       def analyze(gems)
         token = config.archive_github_token
         overrides = config.archive.fetch(:overrides, {})
-        finder = RepositoryFinder.new(overrides: overrides)
-        checker = ArchiveChecker.new(token: token)
+        finder = RepositoryFinder.new(overrides: overrides, http: http)
+        checker = ArchiveChecker.new(token: token, http: http)
 
-        gems.filter_map do |gem_entry|
+        concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
           owner_repo = finder.find(gem_entry.name)

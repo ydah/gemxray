@@ -2,14 +2,15 @@
 
 module GemXray
   class Report
-    attr_reader :version, :ruby_version, :rails_version, :scanned_at, :results
+    attr_reader :version, :ruby_version, :rails_version, :scanned_at, :results, :warnings
 
-    def initialize(version:, ruby_version:, rails_version:, scanned_at:, results:)
+    def initialize(version:, ruby_version:, rails_version:, scanned_at:, results:, warnings: [])
       @version = version
       @ruby_version = ruby_version
       @rails_version = rails_version
       @scanned_at = scanned_at
       @results = results
+      @warnings = warnings
     end
 
     def summary
@@ -28,7 +29,8 @@ module GemXray
         rails_version: rails_version,
         scanned_at: scanned_at,
         results: results.map(&:to_h),
-        summary: summary
+        summary: summary,
+        warnings: warnings
       }
     end
   end

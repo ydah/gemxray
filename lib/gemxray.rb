@@ -2,6 +2,10 @@
 
 require "time"
 
+module GemXray
+  class Error < StandardError; end
+end
+
 require_relative "gemxray/version"
 require_relative "gemxray/gem_entry"
 require_relative "gemxray/config"
@@ -14,6 +18,7 @@ require_relative "gemxray/code_scanner"
 require_relative "gemxray/gem_metadata_resolver"
 require_relative "gemxray/stdgems_client"
 require_relative "gemxray/rails_knowledge"
+require_relative "gemxray/http_client"
 require_relative "gemxray/license_fetcher"
 require_relative "gemxray/license_matcher"
 require_relative "gemxray/repository_finder"
@@ -40,8 +45,6 @@ require_relative "gemxray/editors/github_pr"
 require_relative "gemxray/cli"
 
 module GemXray
-  class Error < StandardError; end
-
   def self.root
     File.expand_path("..", __dir__)
   end

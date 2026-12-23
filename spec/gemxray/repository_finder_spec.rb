@@ -1,56 +1,35 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::RepositoryFinder do
-  describe "#find" do
-    it "returns override when configured" do
-      finder = described_class.new(overrides: { "my_gem" => "https://github.com/owner/repo" })
+  let(:api_url) { "https://rubygems.org/api/v1/gems/my_gem.json" }
 
-      expect(finder.find("my_gem")).to eq("owner/repo")
-    end
+  def find(overrides: {}, http: FakeHttp.new)
+    described_class.new(overrides: overrides, http: http).find("my_gem")
+  end
 
-    it "extracts owner/repo from GitHub URLs" do
-      finder = described_class.new(overrides: { "my_gem" => "https://github.com/foo/bar.git" })
+  it "accepts overrides as owner/repo or as a URL" do
+    expect(find(overrides: { "my_gem" => "owner/repo" })).to eq("owner/repo")
+    expect(find(overrides: { my_gem: "https://github.com/foo/bar.git" })).to eq("foo/bar")
+  end
 
-      expect(finder.find("my_gem")).to eq("foo/bar")
-    end
+  it "keeps dots and drops trailing paths in repository names" do
+    http = FakeHttp.new(api_url => { "source_code_uri" => "https://github.com/owner/repo.rb/tree/v1.0" })
 
-    it "falls back to RubyGems API" do
-      response = instance_double(Net::HTTPSuccess,
-                                 body: '{"source_code_uri":"https://github.com/rails/rails","homepage_uri":"https://rubyonrails.org"}')
-      allow(response).to receive(:is_a?).with(Net::HTTPSuccess).and_return(true)
-      allow(Net::HTTP).to receive(:get_response).and_return(response)
+    expect(find(http: http)).to eq("owner/repo.rb")
+  end
 
-      finder = described_class.new
-      expect(finder.find("rails")).to eq("rails/rails")
-    end
+  it "uses the installed gem before asking RubyGems.org" do
+    spec = instance_double(Gem::Specification, homepage: "https://example.com",
+                                               metadata: { "source_code_uri" => "https://github.com/local/gem" })
+    allow(Gem::Specification).to receive(:find_all_by_name).with("my_gem").and_return([spec])
+    http = FakeHttp.new
 
-    it "returns nil when no GitHub repo found" do
-      response = instance_double(Net::HTTPSuccess,
-                                 body: '{"source_code_uri":null,"homepage_uri":"https://example.com","changelog_uri":null,"bug_tracker_uri":null,"documentation_uri":null}')
-      allow(response).to receive(:is_a?).with(Net::HTTPSuccess).and_return(true)
-      allow(Net::HTTP).to receive(:get_response).and_return(response)
+    expect(find(http: http)).to eq("local/gem")
+    expect(http.requests).to be_empty
+  end
 
-      finder = described_class.new
-      expect(finder.find("no_github_gem")).to be_nil
-    end
-
-    it "caches results" do
-      finder = described_class.new(overrides: { "cached_gem" => "https://github.com/a/b" })
-
-      result1 = finder.find("cached_gem")
-      result2 = finder.find("cached_gem")
-
-      expect(result1).to eq(result2)
-      expect(result1).to eq("a/b")
-    end
-
-    it "handles API errors gracefully" do
-      response = instance_double(Net::HTTPNotFound)
-      allow(response).to receive(:is_a?).with(Net::HTTPSuccess).and_return(false)
-      allow(Net::HTTP).to receive(:get_response).and_return(response)
-
-      finder = described_class.new
-      expect(finder.find("broken_gem")).to be_nil
-    end
+  it "returns nil when no GitHub repository is known" do
+    expect(find(http: FakeHttp.new(api_url => { "homepage_uri" => "https://example.com" }))).to be_nil
+    expect(find).to be_nil
   end
 end

@@ -4,12 +4,16 @@ module GemXray
   module Analyzers
     class DeprecatedAnalyzer < Base
       def analyze(gems)
-        fetcher = DeprecatedGemFetcher.new(check_readme: config.deprecated_check_readme?)
+        fetcher = DeprecatedGemFetcher.new(check_readme: config.deprecated_check_readme?, http: http)
 
-        gems.filter_map do |gem_entry|
+        concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
-          info = fetcher.fetch(gem_entry.name, version: resolved_version_for(gem_entry))
+          info = fetcher.fetch(
+            gem_entry.name,
+            version: resolved_version_for(gem_entry),
+            published: gemfile_parser.from_rubygems_org?(gem_entry)
+          )
           next unless info.deprecated?
 
           build_deprecated_result(gem_entry, info)
@@ -17,20 +21,6 @@ module GemXray
       end
 
       private
-
-      def resolved_version_for(gem_entry)
-        gemfile_parser.resolved_version(gem_entry.name) || exact_version(gem_entry.version)
-      end
-
-      def exact_version(value)
-        requirement = Gem::Requirement.new(value.to_s)
-        return unless requirement.requirements.one?
-
-        operator, version = requirement.requirements.first
-        version if operator == "="
-      rescue ArgumentError, Gem::Requirement::BadRequirementError
-        nil
-      end
 
       def build_deprecated_result(gem_entry, info)
         first, *rest = reasons_for(gem_entry, info)

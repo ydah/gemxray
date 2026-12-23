@@ -63,7 +63,13 @@ module GemXray
       config = Config.load(parse_scan_options(argv))
       report = Scanner.new(config).run
       out.puts(formatter_for(config.format).render(report))
+      print_warnings(report)
       config.ci_failure?(report.results) ? 1 : 0
+    end
+
+    # Kept off standard output so that JSON and YAML stay parseable.
+    def print_warnings(report)
+      report.warnings.each { |warning| err.puts("Warning: #{warning}") }
     end
 
     def run_clean(argv)
@@ -122,7 +128,7 @@ module GemXray
       options = parse_list_licenses_options(argv)
       config = Config.load(options)
       gems = GemfileParser.new(config.gemfile_path).parse
-      fetcher = LicenseFetcher.new
+      fetcher = LicenseFetcher.new(http: HttpClient.new(cache_ttl: config.cache_ttl))
 
       entries = gems.map { |gem_entry| fetcher.fetch(gem_entry.name, version: gem_entry.version) }
                     .sort_by(&:name)
@@ -232,6 +238,7 @@ module GemXray
       end
       parser.on("--ci", "exit with status 1 when findings at or above fail-on level are found") { options[:ci] = true }
       parser.on("--config PATH", "path to .gemxray.yml") { |value| options[:config_path] = value }
+      parser.on("--no-cache", "ignore cached responses and advisories") { options[:cache_ttl] = 0 }
       parser.on("-h", "--help", "show help") do
         out.puts(parser)
         raise HelpRequested

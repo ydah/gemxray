@@ -13,7 +13,7 @@ module GemXray
       DEV_TOOL_FAMILIES = /\A(?:capistrano|guard|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
 
       def analyze(gems)
-        gems.filter_map do |gem_entry|
+        concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
           next if known_dev_tool?(gem_entry.name)
           next if gem_used?(gem_entry)

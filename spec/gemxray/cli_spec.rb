@@ -17,7 +17,7 @@ RSpec.describe GemXray::CLI do
     )
     deprecated_fetcher = instance_double(GemXray::DeprecatedGemFetcher, fetch: deprecated_info)
     allow(GemXray::DeprecatedGemFetcher).to receive(:new).and_return(deprecated_fetcher)
-    unmaintained_analyzer = instance_double(GemXray::Analyzers::UnmaintainedAnalyzer, analyze: [])
+    unmaintained_analyzer = instance_double(GemXray::Analyzers::UnmaintainedAnalyzer, analyze: [], warnings: [])
     allow(GemXray::Analyzers::UnmaintainedAnalyzer).to receive(:new).and_return(unmaintained_analyzer)
   end
 
@@ -110,7 +110,8 @@ RSpec.describe GemXray::CLI do
       payload = JSON.parse(out.string)
 
       expect(code).to eq(0)
-      expect(err.string).to eq("")
+      expect(payload.fetch("warnings")).to include(/failed lookups on rubygems.org/)
+      expect(err.string).to include("Warning: results may be incomplete")
       expect(payload.fetch("results").map { |item| item.fetch("gem_name") }).to include("net-imap")
     end
   end

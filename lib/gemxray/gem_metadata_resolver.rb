@@ -20,6 +20,7 @@ module GemXray
       @railtie_cache = {}
       @remote_package_cache = {}
       @remote_fetch_available = true
+      @spec_lookup = Mutex.new
     end
 
     def constant_candidates_for(gem_name, version_requirement: nil)
@@ -80,8 +81,8 @@ module GemXray
       key = cache_key(gem_name, version_requirement)
       return @remote_package_cache[key] if @remote_package_cache.key?(key)
 
-      dependency = Gem::Dependency.new(gem_name, version_requirement || ">= 0")
-      found, errors = spec_fetcher.spec_for_dependency(dependency)
+      dependency = Gem::Dependency.new(gem_name, build_requirement(version_requirement))
+      found, errors = @spec_lookup.synchronize { spec_fetcher.spec_for_dependency(dependency) }
       if found.empty?
         @remote_fetch_available = false if errors.any? { |error| error.is_a?(Gem::SourceFetchProblem) }
         return @remote_package_cache[key] = nil
@@ -121,7 +122,7 @@ module GemXray
     end
 
     def build_requirement(version_requirement)
-      Gem::Requirement.new(version_requirement || ">= 0")
+      Gem::Requirement.new((version_requirement || ">= 0").split(","))
     rescue ArgumentError
       Gem::Requirement.default
     end

@@ -6,6 +6,8 @@ module GemXray
   class GemfileParser
     DependencyEdge = Struct.new(:name, :requirement, keyword_init: true)
 
+    CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
+
     attr_reader :gemfile_path, :lockfile_path
 
     def initialize(gemfile_path)
@@ -61,22 +63,26 @@ module GemXray
     end
 
     def resolved_version(gem_name)
-      parser = lockfile_parser
-      return nil unless parser
-
-      parser.specs.find { |spec| spec.name == gem_name }&.version
+      locked_specs[gem_name]&.version
     end
 
     def locked_versions
-      parser = lockfile_parser
-      return {} unless parser
+      locked_specs.transform_values(&:version)
+    end
 
-      parser.specs.each_with_object({}) do |spec, versions|
-        versions[spec.name] = spec.version
-      end
+    def from_rubygems_org?(gem_entry)
+      spec = locked_specs[gem_entry.name]
+      return (gem_entry.options.keys & CUSTOM_SOURCE_OPTIONS).empty? unless spec
+
+      spec.source.is_a?(Bundler::Source::Rubygems) &&
+        spec.source.remotes.all? { |remote| remote.host.to_s.match?(/(?:\A|\.)rubygems\.org\z/) }
     end
 
     private
+
+    def locked_specs
+      @locked_specs ||= (lockfile_parser&.specs || []).each_with_object({}) { |spec, specs| specs[spec.name] = spec }
+    end
 
     def bundler_dependencies
       dsl = Bundler::Dsl.new

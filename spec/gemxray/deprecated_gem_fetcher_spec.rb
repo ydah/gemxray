@@ -1,64 +1,48 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::DeprecatedGemFetcher do
-  def http_response(body:, success: true)
-    response = instance_double(success ? Net::HTTPSuccess : Net::HTTPNotFound, body: body)
-    allow(response).to receive(:is_a?).with(Net::HTTPSuccess).and_return(success)
-    response
+  let(:index_url) { "https://index.rubygems.org/info/old_gem" }
+  let(:index) { "---\n1.0.0 |checksum:abc\n1.1.0-x86_64-linux rack:>= 1|checksum:def\n" }
+
+  def fetch(http, version:, **options)
+    described_class.new(check_readme: false, http: http).fetch("old_gem", version: version, **options)
   end
 
-  describe "#fetch" do
-    it "reads yanked and post_install_message from the RubyGems version API" do
-      allow(Net::HTTP).to receive(:get_response).and_return(
-        http_response(
-          body: JSON.generate(
-            "name" => "old_gem",
-            "version" => "1.0.0",
-            "yanked" => true,
-            "post_install_message" => "This gem is deprecated. Use new_gem instead."
-          )
-        )
-      )
+  it "treats a version that left the compact index as yanked" do
+    http = FakeHttp.new(index_url => index)
 
-      result = described_class.new(check_readme: false).fetch("old_gem", version: "1.0.0")
+    expect(fetch(http, version: "1.0.5").yanked).to be true
+    expect(fetch(http, version: "1.0.0").yanked).to be false
+    expect(fetch(http, version: "1.1.0").yanked).to be false
+  end
 
-      expect(result.version).to eq("1.0.0")
-      expect(result.yanked).to be true
-      expect(result.post_install_deprecated?).to be true
-      expect(result.deprecated?).to be true
-    end
+  it "does not call a version yanked without evidence" do
+    http = FakeHttp.new(index_url => index)
 
-    it "detects README deprecation text from GitHub metadata" do
-      responses = [
-        http_response(
-          body: JSON.generate(
-            "name" => "readme_gem",
-            "version" => "2.0.0",
-            "yanked" => false,
-            "metadata" => { "source_code_uri" => "https://github.com/example/readme_gem" }
-          )
-        ),
-        http_response(body: "# readme_gem\n\nThis gem is deprecated. Use maintained_gem instead.\n")
-      ]
-      allow(Net::HTTP).to receive(:get_response) { responses.shift }
+    expect(fetch(http, version: "1.0.5", published: false).yanked).to be false
+    expect(fetch(http, version: nil).yanked).to be false
+    expect(fetch(FakeHttp.new, version: "1.0.5").yanked).to be false
+  end
 
-      result = described_class.new.fetch("readme_gem", version: "2.0.0")
+  it "reads the post-install message of the installed version" do
+    spec = instance_double(Gem::Specification, version: Gem::Version.new("1.0.0"),
+                                               post_install_message: "This gem is deprecated. Use new_gem instead.")
+    allow(Gem::Specification).to receive(:find_all_by_name).with("old_gem").and_return([spec])
 
-      expect(result.readme_deprecated).to be true
-      expect(result.readme_url).to eq("https://raw.githubusercontent.com/example/readme_gem/HEAD/README.md")
-      expect(result.deprecated?).to be true
-    end
+    expect(fetch(FakeHttp.new, version: "1.0.0").post_install_deprecated?).to be true
+    expect(fetch(FakeHttp.new, version: "2.0.0").post_install_deprecated?).to be false
+  end
 
-    it "returns non-deprecated info when RubyGems API fails" do
-      allow(Net::HTTP).to receive(:get_response).and_return(http_response(body: "not found", success: false))
+  it "looks for a deprecation notice in the repository README" do
+    readme_url = "https://raw.githubusercontent.com/example/old_gem/HEAD/README.rdoc"
+    http = FakeHttp.new(
+      "https://rubygems.org/api/v1/gems/old_gem.json" => { "source_code_uri" => "https://github.com/example/old_gem" },
+      readme_url => "= old_gem\n\nThis gem is deprecated. Use new_gem instead.\n"
+    )
 
-      result = described_class.new.fetch("missing_gem", version: "9.9.9")
+    result = described_class.new(http: http).fetch("old_gem")
 
-      expect(result.yanked).to be false
-      expect(result.post_install_deprecated?).to be false
-      expect(result.readme_deprecated).to be false
-      expect(result.deprecated?).to be false
-      expect(result.source).to eq(:unknown)
-    end
+    expect(result).to have_attributes(readme_deprecated: true, readme_url: readme_url)
+    expect(result).to be_deprecated
   end
 end

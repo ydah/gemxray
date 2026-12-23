@@ -53,7 +53,7 @@ module GemXray
         requirement = edge.requirement
         return true unless requirement
 
-        pinned_requirement = Gem::Requirement.new(gem_entry.version)
+        pinned_requirement = Gem::Requirement.new(gem_entry.version.split(","))
         resolved_version = gemfile_parser.resolved_version(gem_entry.name)
         if resolved_version
           return pinned_requirement.satisfied_by?(resolved_version) && requirement.satisfied_by?(resolved_version)
