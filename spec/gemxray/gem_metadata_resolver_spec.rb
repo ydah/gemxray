@@ -48,6 +48,13 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "does not search the remote index for gems that are not published there" do
+    spec_fetcher = instance_double(Gem::SpecFetcher)
+    resolver = described_class.new(spec_fetcher: spec_fetcher, unpublished: ["internal"])
+
+    expect(resolver.usage_blind_spot("internal", version_requirement: "1.0.0")).to include("could not be inspected")
+  end
+
   it "reuses an unpacked package of the locked version without asking the remote index" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, spec = build_remote_gem(dir, "fancy_remote", "1.2.3")

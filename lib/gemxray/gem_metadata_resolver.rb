@@ -23,10 +23,11 @@ module GemXray
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
-                   remote_fetcher: Gem::RemoteFetcher.fetcher)
+                   remote_fetcher: Gem::RemoteFetcher.fetcher, unpublished: [])
       @cache_dir = cache_dir
       @spec_fetcher = spec_fetcher
       @remote_fetcher = remote_fetcher
+      @unpublished = unpublished
       @profiles = {}
       @remote_fetch_available = true
       @spec_lookup = Mutex.new
@@ -107,7 +108,7 @@ module GemXray
     def remote_package_for(gem_name, version_requirement)
       extracted = extracted_package(gem_name, version_requirement)
       return extracted if extracted
-      return unless @remote_fetch_available
+      return if @unpublished.include?(gem_name) || !@remote_fetch_available
 
       dependency = Gem::Dependency.new(gem_name, build_requirement(version_requirement))
       found, errors = @spec_lookup.synchronize { spec_fetcher.spec_for_dependency(dependency) }

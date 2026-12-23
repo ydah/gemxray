@@ -78,6 +78,12 @@ module GemXray
         spec.source.remotes.all? { |remote| remote.host.to_s.match?(/(?:\A|\.)rubygems\.org\z/) }
     end
 
+    # Names of declared or locked gems that RubyGems.org does not serve.
+    def unpublished_gems
+      locked = (locked_specs.keys - parse.map(&:name)).map { |name| GemEntry.new(name: name) }
+      (parse + locked).reject { |gem_entry| from_rubygems_org?(gem_entry) }.map(&:name)
+    end
+
     private
 
     def version_file_ruby

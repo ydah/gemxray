@@ -61,7 +61,7 @@ module GemXray
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new
       rails_knowledge = RailsKnowledge.new
-      gem_metadata_resolver = GemMetadataResolver.new
+      gem_metadata_resolver = GemMetadataResolver.new(unpublished: gemfile_parser.unpublished_gems)
 
       selected.map do |type|
         ANALYZERS.fetch(type).new(

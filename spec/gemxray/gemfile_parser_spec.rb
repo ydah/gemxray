@@ -79,4 +79,33 @@ RSpec.describe GemXray::GemfileParser do
       end
     end
   end
+
+  it "names the declared and locked gems that RubyGems.org does not serve" do
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          rack (3.0.0)
+
+      GEM
+        remote: https://gems.example.com/
+        specs:
+          internal (1.0.0)
+            internal-core
+          internal-core (1.0.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        internal!
+        rack
+    LOCK
+    gemfile = %(source "https://rubygems.org"\ngem "rack"\nsource("https://gems.example.com") { gem "internal" }\n)
+    with_project("Gemfile" => gemfile, "Gemfile.lock" => lock) do |dir|
+      parser = described_class.new(File.join(dir, "Gemfile"))
+
+      expect(parser.unpublished_gems).to contain_exactly("internal", "internal-core")
+    end
+  end
 end
