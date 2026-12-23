@@ -40,4 +40,23 @@ RSpec.describe GemXray::GemfileParser do
       expect(awesome_print.end_line).to eq(13)
     end
   end
+
+  it "leaves out the project's own gem when the Gemfile uses gemspec" do
+    with_project(
+      "Gemfile" => %(source "https://rubygems.org"\ngemspec\ngem "rake"\n),
+      "demo.gemspec" => <<~RUBY
+        Gem::Specification.new do |spec|
+          spec.name = "demo"
+          spec.version = "1.0.0"
+          spec.summary = "demo"
+          spec.authors = ["demo"]
+          spec.add_development_dependency "minitest"
+        end
+      RUBY
+    ) do |project_dir|
+      gems = described_class.new(File.join(project_dir, "Gemfile")).parse
+
+      expect(gems.map(&:name)).to contain_exactly("minitest", "rake")
+    end
+  end
 end

@@ -79,7 +79,10 @@ module GemXray
     private
 
     def bundler_dependencies
-      Bundler::Dsl.evaluate(gemfile_path, nil, {}).dependencies
+      dsl = Bundler::Dsl.new
+      dsl.eval_gemfile(gemfile_path)
+      own_names = dsl.gemspecs.map(&:name)
+      dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
     rescue StandardError
       []
     end

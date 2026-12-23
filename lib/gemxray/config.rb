@@ -5,7 +5,9 @@ require "yaml"
 module GemXray
   class Config
     DEFAULT_CONFIG_PATH = ".gemxray.yml"
-    DEFAULT_SCAN_DIRS = %w[app lib config db script bin exe spec test tasks].freeze
+    DEFAULT_SCAN_DIRS = %w[
+      app lib config db script bin exe spec test features tasks engines packs packages components
+    ].freeze
     DEFAULTS = {
       gemfile_path: "Gemfile",
       format: "terminal",

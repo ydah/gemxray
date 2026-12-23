@@ -1,12 +1,39 @@
 # frozen_string_literal: true
 
-require "etc"
 require "find"
 require "set"
 
 module GemXray
   class CodeScanner
-    SCAN_EXTENSIONS = %w[.rb .erb .haml .slim .rake .thor .gemspec .ru].freeze
+    SCAN_EXTENSIONS = %w[
+      .rb .erb .haml .slim .rake .thor .gemspec .ru .jbuilder .builder .arb .axlsx .prawn .rabl
+    ].freeze
+    RUBY_EXTENSIONS = (SCAN_EXTENSIONS - %w[.erb .haml .slim]).freeze
+    ROOT_RUBY_FILES = %w[Gemfile Rakefile Capfile Guardfile Dangerfile Steepfile Thorfile *.gemspec *.ru].freeze
+    PRUNED_DIRECTORIES = %w[node_modules vendor tmp .git].freeze
+    # Files where a gem is configured or launched by name instead of being required.
+    MENTION_FILES = %w[
+      .*.yml .*.yaml .rspec .yardopts .pryrc .irbrc .simplecov lefthook.yml Procfile* Dockerfile* Capfile Guardfile
+      bin/* script/* config/*.rb config/*.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
+    ].freeze
+    MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
+    # Gems that applications enable through another library's DSL or adapter name.
+    MENTION_ALIASES = {
+      "bcrypt" => %w[has_secure_password],
+      "capybara" => %w[driven_by],
+      "dalli" => %w[mem_cache_store],
+      "google-cloud-storage" => %w[GCS],
+      "aws-sdk-s3" => %w[S3],
+      "image_processing" => %w[has_one_attached has_many_attached],
+      "pg" => %w[postgresql postgis],
+      "redis" => %w[redis_cache_store],
+      "ruby-vips" => %w[vips],
+      "selenium-webdriver" => %w[driven_by],
+      "thruster" => %w[thrust]
+    }.freeze
+    ALIAS_PATTERN = /\b(?:#{Regexp.union(MENTION_ALIASES.values.flatten.uniq).source})\b/.freeze
+    # Anchored on the newline because "^" is about twice as slow on large trees.
+    COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
     REQUIRE_PATTERN = /
       (?:
         \brequire(?:_relative)?\s*\(?\s*["']([^"']+)["']
@@ -14,31 +41,56 @@ module GemXray
         send\(\s*:require\s*,\s*["']([^"']+)["']
       )
     /x.freeze
-    CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9]*)(?:::[A-Z][A-Za-z0-9]*)*\b/.freeze
-    GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_)?dependency\s+["']([^"']+)["']/.freeze
+    CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
+    GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([^"']+)["']/.freeze
 
     class Snapshot
-      attr_reader :requires, :constants, :dependency_names, :files
+      attr_reader :requires, :constants, :dependency_names, :mentions, :files
 
-      def initialize(requires:, constants:, dependency_names:, files:)
+      def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new)
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
+        @mentions = mentions
         @files = files
+        @require_index = expand_prefixes(requires, "/").to_set
+        @constant_index = expand_prefixes(constants, "::").to_set { |name| constant_key(name) }
+        @mention_index = mentions.to_set { |name| mention_key(name) }
       end
 
       def require_used?(candidates)
-        Array(candidates).any? do |candidate|
-          requires.any? { |reference| reference == candidate || reference.start_with?("#{candidate}/") }
-        end
+        Array(candidates).any? { |candidate| @require_index.include?(candidate) }
       end
 
       def constant_used?(candidates)
-        !(constants & candidates.to_set).empty?
+        candidates.any? { |candidate| @constant_index.include?(constant_key(candidate)) }
+      end
+
+      def mentioned?(gem_name)
+        [gem_name, *MENTION_ALIASES[gem_name]].any? { |name| @mention_index.include?(mention_key(name)) }
       end
 
       def dependency_used?(gem_name)
         dependency_names.include?(gem_name)
+      end
+
+      private
+
+      # "Mail::Message" also proves that "Mail" is used.
+      def expand_prefixes(names, separator)
+        names.flat_map do |name|
+          segments = name.split(separator)
+          segments.each_index.map { |index| segments[0..index].join(separator) }
+        end
+      end
+
+      # Gem names do not reveal acronym casing, so "httparty" has to match HTTParty.
+      def constant_key(name)
+        name.delete("_:").downcase
+      end
+
+      def mention_key(name)
+        name.tr("_", "-").downcase
       end
     end
 
@@ -47,21 +99,14 @@ module GemXray
     end
 
     def scan
-      requires = Set.new
-      constants = Set.new
-      dependency_names = Set.new
       files = scan_files
-
-      scan_payloads(files).each do |payload|
-        payload[:requires].each { |value| requires << value }
-        payload[:constants].each { |value| constants << value }
-        payload[:dependency_names].each { |value| dependency_names << value }
-      end
+      payloads = files.filter_map { |path| scan_file(path) }
 
       Snapshot.new(
-        requires: requires,
-        constants: constants,
-        dependency_names: dependency_names,
+        requires: collect(payloads, :requires),
+        constants: collect(payloads, :constants),
+        dependency_names: collect(payloads, :dependency_names),
+        mentions: collect(payloads, :mentions).merge(mention_files.flat_map { |path| scan_mentions(path) }),
         files: files
       )
     end
@@ -70,70 +115,73 @@ module GemXray
 
     attr_reader :config
 
-    def scan_payloads(files)
-      count = [files.length, worker_count].min
-      return files.filter_map { |path| scan_file(path) } if count <= 1
-
-      queue = Queue.new
-      files.each { |path| queue << path }
-      count.times { queue << nil }
-
-      Array.new(count) do
-        Thread.new do
-          payloads = []
-
-          while (path = queue.pop)
-            payload = scan_file(path)
-            payloads << payload if payload
-          end
-
-          payloads
-        end
-      end.flat_map(&:value)
+    def collect(payloads, key)
+      payloads.each_with_object(Set.new) { |payload, values| values.merge(payload.fetch(key)) }
     end
 
     def scan_files
-      root = config.project_root
-      paths = []
+      directories = config.scan_dirs.map { |dir| File.join(config.project_root, dir) }.select { |dir| Dir.exist?(dir) }
+      (directories.flat_map { |dir| source_files_in(dir) } + root_glob(ROOT_RUBY_FILES)).uniq
+    end
 
-      config.scan_dirs.each do |relative_dir|
-        absolute_dir = File.join(root, relative_dir)
-        next unless Dir.exist?(absolute_dir)
-
-        Find.find(absolute_dir) do |path|
-          next if File.directory?(path)
-          next unless SCAN_EXTENSIONS.include?(File.extname(path))
-
-          paths << path
+    def source_files_in(directory)
+      Find.find(directory).select do |path|
+        if File.directory?(path)
+          Find.prune if path != directory && PRUNED_DIRECTORIES.include?(File.basename(path))
+          next false
         end
+
+        SCAN_EXTENSIONS.include?(File.extname(path))
       end
+    end
 
-      %w[Gemfile Rakefile].each do |filename|
-        absolute_path = File.join(root, filename)
-        paths << absolute_path if File.exist?(absolute_path)
-      end
+    # gemxray's own config names gems to ignore them, which is not a sign of usage.
+    def mention_files
+      own_configs = [Config::DEFAULT_CONFIG_PATH, File.basename(config.config_path)]
+      root_glob(MENTION_FILES).reject { |path| own_configs.include?(File.basename(path)) }
+    end
 
-      Dir.glob(File.join(root, "*.gemspec")).each { |path| paths << path }
-
-      paths.uniq
+    def root_glob(patterns)
+      Dir.glob(patterns, base: config.project_root)
+         .map { |path| File.join(config.project_root, path) }
+         .select { |path| File.file?(path) }
     end
 
     def scan_file(path)
-      content = File.read(path, encoding: "utf-8")
+      content = read_source(path)
+      return unless content
+
+      extension = File.extname(path)
+      content = strip_comment_lines(content) if ruby_file?(path)
       {
         requires: extract_requires(content),
-        constants: content.scan(CONSTANT_PATTERN),
-        dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten
+        constants: content.scan(CONSTANT_PATTERN).uniq,
+        dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
+        mentions: content.scan(ALIAS_PATTERN).uniq << extension.delete_prefix(".")
       }
-    rescue ArgumentError, Errno::ENOENT
-      nil
     end
 
-    def worker_count
-      cpu_count = Etc.nprocessors
-      [[cpu_count, 2].max, 8].min
-    rescue StandardError
-      4
+    def scan_mentions(path)
+      content = read_source(path)
+      return [] unless content
+
+      name = File.basename(path).delete_prefix(".")
+      strip_comment_lines(content).scan(MENTION_PATTERN).uniq << File.basename(name, ".*")
+    end
+
+    def strip_comment_lines(content)
+      "\n#{content}".gsub(COMMENT_LINE_PATTERN, "\n")
+    end
+
+    def ruby_file?(path)
+      extension = File.extname(path)
+      extension.empty? || RUBY_EXTENSIONS.include?(extension)
+    end
+
+    def read_source(path)
+      File.read(path, encoding: "utf-8").scrub
+    rescue SystemCallError
+      nil
     end
 
     def extract_requires(content)

@@ -113,6 +113,79 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "ignores constants and requires that only appear in comment lines" do
+      with_project(
+        "Gemfile" => "# Use Puma as the app server\n",
+        "lib/foo.rb" => <<~'RUBY'
+          # require "redis"
+          text = <<~TEXT
+            #{Sidekiq::VERSION}
+          TEXT
+        RUBY
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(snapshot.constant_used?(["Puma"])).to be(false)
+        expect(snapshot.require_used?(["redis"])).to be(false)
+        expect(snapshot.constant_used?(["Sidekiq"])).to be(true)
+      end
+    end
+
+    it "still reads files that contain invalid UTF-8" do
+      with_project("Gemfile" => "", "lib/foo.rb" => "NAME = \"\xE9\"\nSidekiq.logger\n".b) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(snapshot.constant_used?(["Sidekiq"])).to be(true)
+      end
+    end
+
+    it "reads gemspec dependencies written with parentheses" do
+      with_project(
+        "Gemfile" => "gemspec",
+        "foo.gemspec" => %(spec.add_dependency("bar")\nspec.add_development_dependency "baz")
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(snapshot.dependency_names).to include("bar", "baz")
+      end
+    end
+
+    it "does not descend into vendored directories" do
+      with_project(
+        "Gemfile" => "",
+        "packages/web/node_modules/tool/index.rb" => "Sidekiq",
+        "packages/web/app.rb" => "Redis"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(snapshot.constant_used?(["Sidekiq"])).to be(false)
+        expect(snapshot.constant_used?(["Redis"])).to be(true)
+      end
+    end
+
+    it "treats gems configured or launched by name as mentioned" do
+      with_project(
+        "Gemfile" => "",
+        "config/database.yml" => "default:\n  adapter: postgresql\n  # adapter: mysql2\n",
+        "config/puma.rb" => "threads 1, 5\n",
+        "Procfile" => "worker: bundle exec sidekiq\n",
+        "bin/thrust" => %(load Gem.bin_path("thruster", "thrust")\n),
+        "app/models/user.rb" => "has_secure_password\n",
+        "app/views/index.html.haml" => "%p\n"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(%w[pg puma sidekiq thruster bcrypt haml]).to all(satisfy { |name| snapshot.mentioned?(name) })
+        expect(snapshot.mentioned?("mysql2")).to be(false)
+      end
+    end
+
+    it "does not count gemxray's own config as a mention" do
+      with_project("Gemfile" => "", ".gemxray.yml" => "whitelist:\n  - puma\n") do |dir|
+        expect(described_class.new(build_config(dir)).scan.mentioned?("puma")).to be(false)
+      end
+    end
+
     it "skips directories that do not exist" do
       with_project(
         "Gemfile" => 'source "https://rubygems.org"'
@@ -155,6 +228,21 @@ RSpec.describe GemXray::CodeScanner do
     describe "#constant_used?" do
       it "returns true when constant is in set" do
         expect(snapshot.constant_used?(Set.new(["JSON"]))).to be true
+      end
+
+      it "matches a namespace through one of its members" do
+        nested = described_class.new(requires: Set.new, constants: Set.new(["Mail::Message"]),
+                                     dependency_names: Set.new, files: [])
+
+        expect(nested.constant_used?(["Mail"])).to be true
+        expect(nested.constant_used?(["Message"])).to be false
+      end
+
+      it "ignores acronym casing" do
+        acronym = described_class.new(requires: Set.new, constants: Set.new(["HTTParty"]),
+                                      dependency_names: Set.new, files: [])
+
+        expect(acronym.constant_used?(["Httparty"])).to be true
       end
 
       it "returns false when constant is not in set" do

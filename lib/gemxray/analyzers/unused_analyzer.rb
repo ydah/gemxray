@@ -4,16 +4,18 @@ module GemXray
   module Analyzers
     class UnusedAnalyzer < Base
       KNOWN_DEV_TOOLS = %w[
-        brakeman bundler-audit byebug capistrano capistrano-rails codecov
-        debug factory_bot factory_bot_rails faker overcommit pry pry-rails
-        rake rspec rspec-core rspec-rails rubocop rubocop-performance
-        rubocop-rails rubocop-rspec simplecov
+        annotate annotaterb better_errors binding_of_caller brakeman bundler-audit byebug codecov
+        database_consistency debug derailed_benchmarks erb_lint factory_bot factory_bot_rails faker foreman haml_lint
+        i18n-tasks irb kamal lefthook listen overcommit parallel_tests racc rake rbs reek rspec rspec-core rspec-rails
+        ruby-lsp ruby-prof rubycritic slim_lint solargraph sorbet stackprof steep tapioca yard
       ].freeze
+      # Plugins of these tools are loaded by the tool itself.
+      DEV_TOOL_FAMILIES = /\A(?:capistrano|guard|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
 
       def analyze(gems)
         gems.filter_map do |gem_entry|
           next if skipped?(gem_entry)
-          next if KNOWN_DEV_TOOLS.include?(gem_entry.name)
+          next if known_dev_tool?(gem_entry.name)
           next if gem_used?(gem_entry)
 
           detail =
@@ -34,10 +36,16 @@ module GemXray
 
       private
 
+      def known_dev_tool?(gem_name)
+        KNOWN_DEV_TOOLS.include?(gem_name) || gem_name.match?(DEV_TOOL_FAMILIES)
+      end
+
+      # Gem metadata may require downloading the package, so it is consulted last.
       def gem_used?(gem_entry)
         code_snapshot.require_used?(require_candidates(gem_entry)) ||
-          code_snapshot.constant_used?(constant_candidates(gem_entry)) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
+          code_snapshot.mentioned?(gem_entry.name) ||
+          code_snapshot.constant_used?(constant_candidates(gem_entry)) ||
           autoloaded_gem?(gem_entry)
       end
     end

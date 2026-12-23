@@ -7,7 +7,7 @@ module GemXray
         bootsnap devise sidekiq sidekiq-cron delayed_job_active_record good_job
         letter_opener_web rack-mini-profiler spring sprockets-rails turbo-rails
         stimulus-rails importmap-rails propshaft web-console solid_queue
-        solid_cache solid_cable
+        solid_cache solid_cable tzinfo-data
       ].freeze
 
       def initialize(config:, gemfile_parser:, code_snapshot: nil, dependency_resolver: nil, stdgems_client: nil,
