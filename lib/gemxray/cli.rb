@@ -81,9 +81,7 @@ module GemXray
       config = Config.load(options)
       report = Scanner.new(config, cleanup_only: true).run
       print_warnings(report)
-      cleanup_results = report.results.select(&:cleanup_candidate?)
-      selected = config.auto_fix? ? cleanup_results.select(&:auto_removable?) : interactive_selection(cleanup_results)
-      candidates = without_orphans(selected)
+      candidates = without_orphans(select_for_cleanup(report.results.select(&:cleanup_candidate?), config))
 
       if candidates.empty?
         out.puts("No removable gems were selected.")
@@ -92,14 +90,20 @@ module GemXray
 
       editor = Editors::GemfileEditor.new(config.gemfile_path)
       outcome = editor.apply(candidates, dry_run: config.dry_run?, comment: config.comment?, backup: true)
+      print_outcome(candidates, outcome, config)
+      out.puts(editor.bundle_install!) if config.bundle_install? && !config.dry_run? && outcome.removed.any?
+      0
+    end
+
+    def select_for_cleanup(results, config)
+      config.auto_fix? ? results.select(&:auto_removable?) : interactive_selection(results)
+    end
+
+    def print_outcome(candidates, outcome, config)
       out.puts("Candidates: #{candidates.map(&:gem_name).join(', ')}")
       out.puts(outcome.preview) if config.dry_run? && !outcome.preview.to_s.empty?
       out.puts("Removed: #{outcome.removed.join(', ')}") unless outcome.removed.empty?
       out.puts("Skipped: #{outcome.skipped.join(', ')}") unless outcome.skipped.empty?
-      if config.bundle_install? && !config.dry_run? && outcome.removed.any?
-        out.puts(editor.bundle_install!)
-      end
-      0
     end
 
     def run_pr(argv)

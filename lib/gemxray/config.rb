@@ -163,16 +163,15 @@ module GemXray
     end
 
     def self.deep_merge(left, right)
-      left.merge(right) do |_key, left_value, right_value|
-        if left_value.is_a?(Hash) && right_value.is_a?(Hash)
-          deep_merge(left_value, right_value)
-        elsif left_value.is_a?(Array) && right_value.is_a?(Array)
-          (left_value + right_value).uniq
-        elsif right_value.nil? && left_value.is_a?(Enumerable)
-          left_value
-        else
-          right_value
-        end
+      left.merge(right) { |_key, left_value, right_value| merge_values(left_value, right_value) }
+    end
+
+    def self.merge_values(left, right)
+      case [left, right]
+      in [Hash, Hash] then deep_merge(left, right)
+      in [Array, Array] then (left + right).uniq
+      in [Enumerable, nil] then left
+      else right
       end
     end
 

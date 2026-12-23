@@ -22,62 +22,46 @@ module GemXray
 
     def parse
       lines = File.readlines(gemfile_path, chomp: false)
+      block_groups = []
       entries = []
-      block_stack = []
       index = 0
 
       while index < lines.length
-        stripped = lines[index].strip
-
-        if group_block_start?(stripped)
-          block_stack << { type: :group, groups: parse_group_names(stripped) }
-          index += 1
-          next
+        statement = statement_at(lines, index)
+        if gem_statement_start?(statement.first)
+          entries << parse_statement(statement.join, index + 1, block_groups.flatten.uniq)
+        else
+          track_block(statement.first.strip, block_groups)
         end
-
-        if generic_block_start?(stripped)
-          block_stack << { type: :block, groups: [] }
-          index += 1
-          next
-        end
-
-        if stripped == "end"
-          block_stack.pop
-          index += 1
-          next
-        end
-
-        unless gem_statement_start?(lines[index])
-          index += 1
-          next
-        end
-
-        start_index = index
-        statement_lines = [lines[index]]
-        until syntax_complete?(statement_lines.join)
-          index += 1
-          break if index >= lines.length
-
-          statement_lines << lines[index]
-        end
-
-        metadata = parse_statement(statement_lines.join, start_index + 1, current_groups(block_stack))
-        entries << metadata if metadata
-        index += 1
+        index += statement.length
       end
 
-      entries
+      entries.compact
     end
 
     private
 
     attr_reader :gemfile_path
 
-    def gem_statement_start?(line)
-      stripped = line.lstrip
-      return false if stripped.start_with?("#")
+    # The lines of the gem declaration that starts here, or just this line.
+    def statement_at(lines, index)
+      return [lines[index]] unless gem_statement_start?(lines[index])
 
-      stripped.match?(/\Agem(?:\s|\()/)
+      rest = lines.length - index
+      length = (1..rest).find { |count| syntax_complete?(lines[index, count].join) } || rest
+      lines[index, length]
+    end
+
+    def track_block(line, block_groups)
+      if line == "end"
+        block_groups.pop
+      elsif block_start?(line)
+        block_groups << (group_block_start?(line) ? parse_group_names(line) : [])
+      end
+    end
+
+    def gem_statement_start?(line)
+      line.match?(/\A\s*gem(?:\s|\()/) && !block_start?(line.strip)
     end
 
     def syntax_complete?(statement)
@@ -130,11 +114,8 @@ module GemXray
       line.match?(/\Agroup\s+.+\s+do\s*\z/)
     end
 
-    def generic_block_start?(line)
-      return false if line.start_with?("#")
-      return false if group_block_start?(line)
-
-      line.match?(/\bdo\b\s*(\|.*\|)?\s*\z/)
+    def block_start?(line)
+      !line.start_with?("#") && line.match?(/\bdo\b\s*(\|.*\|)?\s*\z/)
     end
 
     def parse_group_names(line)
@@ -143,10 +124,6 @@ module GemXray
         .sub(/\s+do\s*\z/, "")
         .split(",")
         .map { |item| item.strip.delete_prefix(":").delete_prefix('"').delete_suffix('"').delete_prefix("'").delete_suffix("'").to_sym }
-    end
-
-    def current_groups(block_stack)
-      block_stack.flat_map { |entry| entry[:groups] }.uniq
     end
   end
 end

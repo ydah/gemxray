@@ -12,36 +12,37 @@ module GemXray
             roots: gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name),
             max_depth: config.redundant_depth
           )
-          next unless path
-          next unless compatible_dependency?(gem_entry, path[:edges].last)
-
-          detail = "already installed as a dependency of #{path[:gems].first}"
-          detail = "#{detail} (#{path[:gems].join(' -> ')})" if path[:gems].length > 2
-          if relies_on_auto_require?(gem_entry, path[:gems][-2])
-            detail = "#{detail}; #{path[:gems][-2]} does not seem to load it, so add a require if you remove the entry"
-          end
-
-          result = build_result(
-            gem_entry: gem_entry,
-            type: :redundant,
-            severity: gem_entry.pinned_version? ? :info : :warning,
-            detail: detail,
-            provided_by: path[:gems].first
-          )
-
-          if gem_entry.pinned_version?
-            result.add_reason(
-              type: :redundant,
-              severity: :info,
-              detail: "version is pinned in Gemfile (#{gem_entry.version}), so this may be intentional"
-            )
-          end
-
-          result
+          redundant_result(gem_entry, path[:gems]) if path && compatible_dependency?(gem_entry, path[:edges].last)
         end
       end
 
       private
+
+      def redundant_result(gem_entry, chain)
+        pinned = gem_entry.pinned_version?
+        result = build_result(
+          gem_entry: gem_entry,
+          type: :redundant,
+          severity: pinned ? :info : :warning,
+          detail: detail_for(gem_entry, chain),
+          provided_by: chain.first
+        )
+        return result unless pinned
+
+        result.add_reason(
+          type: :redundant,
+          severity: :info,
+          detail: "version is pinned in Gemfile (#{gem_entry.version}), so this may be intentional"
+        )
+      end
+
+      def detail_for(gem_entry, chain)
+        detail = "already installed as a dependency of #{chain.first}"
+        detail = "#{detail} (#{chain.join(' -> ')})" if chain.length > 2
+        return detail unless relies_on_auto_require?(gem_entry, chain[-2])
+
+        "#{detail}; #{chain[-2]} does not seem to load it, so add a require if you remove the entry"
+      end
 
       # Bundler.require only loads gems that the Gemfile lists itself.
       def relies_on_auto_require?(gem_entry, parent_name)
