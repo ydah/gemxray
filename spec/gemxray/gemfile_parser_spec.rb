@@ -68,4 +68,15 @@ RSpec.describe GemXray::GemfileParser do
       expect(parser.warnings).to include(/could not be evaluated.*boom/)
     end
   end
+
+  it "reads the Ruby version from version files unless one is given" do
+    { ".ruby-version" => "ruby-3.3.1\n", ".tool-versions" => "nodejs 22.1.0\nruby 3.3.1\n" }.each do |name, content|
+      with_project("Gemfile" => "", name => content) do |dir|
+        path = File.join(dir, "Gemfile")
+
+        expect(described_class.new(path).ruby_version).to eq("3.3.1")
+        expect(described_class.new(path, ruby_version: "4.0").ruby_version).to eq("4.0")
+      end
+    end
+  end
 end

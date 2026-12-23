@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "find"
+require "ripper"
 require "set"
 
 module GemXray
@@ -36,7 +37,7 @@ module GemXray
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
     REQUIRE_PATTERN = /
       (?:
-        \brequire(?:_relative)?\s*\(?\s*["']([^"']+)["']
+        \brequire\s*\(?\s*["']([^"']+)["']
       |
         send\(\s*:require\s*,\s*["']([^"']+)["']
       )
@@ -47,12 +48,13 @@ module GemXray
     class Snapshot
       attr_reader :requires, :constants, :dependency_names, :mentions, :files
 
-      def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new)
+      def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, require_locations: [])
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
         @mentions = mentions
         @files = files
+        @require_locations = require_locations
         @require_index = expand_prefixes(requires, "/").to_set
         @constant_index = expand_prefixes(constants, "::").to_set { |name| constant_key(name) }
         @mention_index = mentions.to_set { |name| mention_key(name) }
@@ -60,6 +62,14 @@ module GemXray
 
       def require_used?(candidates)
         Array(candidates).any? { |candidate| @require_index.include?(candidate) }
+      end
+
+      # Finds the first require of a library, as [feature, path], unless the project has a file of that name itself.
+      def required_feature(libraries)
+        @require_locations.find do |feature, path|
+          libraries.any? { |library| feature == library || feature.start_with?("#{library}/") } &&
+            files.none? { |file| file.end_with?("/#{feature}.rb") } && executed?(feature, path)
+        end
       end
 
       def constant_used?(candidates)
@@ -75,6 +85,16 @@ module GemXray
       end
 
       private
+
+      # Source code inside a string, such as a test fixture, is not run. Templates cannot be tokenized as Ruby.
+      def executed?(feature, path)
+        return true unless File.extname(path) == ".rb"
+
+        tokens = Ripper.lex(File.read(path)).reject { |token| token[1] == :on_sp }
+        tokens.each_cons(4).any? do |call|
+          call[0][1..2] == [:on_ident, "require"] && call.any? { |token| token[1..2] == [:on_tstring_content, feature] }
+        end
+      end
 
       # "Mail::Message" also proves that "Mail" is used.
       def expand_prefixes(names, separator)
@@ -107,7 +127,8 @@ module GemXray
         constants: collect(payloads, :constants),
         dependency_names: collect(payloads, :dependency_names),
         mentions: collect(payloads, :mentions).merge(mention_files.flat_map { |path| scan_mentions(path) }),
-        files: files
+        files: files,
+        require_locations: require_locations(payloads)
       )
     end
 
@@ -117,6 +138,13 @@ module GemXray
 
     def collect(payloads, key)
       payloads.each_with_object(Set.new) { |payload, values| values.merge(payload.fetch(key)) }
+    end
+
+    # Files that rescue LoadError cope with a library that is not there.
+    def require_locations(payloads)
+      payloads.reject { |payload| payload.fetch(:rescues_load_error) }.flat_map do |payload|
+        payload.fetch(:requires).map { |feature| [feature, payload.fetch(:path)] }
+      end
     end
 
     def scan_files
@@ -154,6 +182,8 @@ module GemXray
       extension = File.extname(path)
       content = strip_comment_lines(content) if ruby_file?(path)
       {
+        path: path,
+        rescues_load_error: content.include?("LoadError"),
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq,
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,

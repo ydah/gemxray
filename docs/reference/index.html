@@ -120,8 +120,12 @@ bundle exec gemxray pr --per-gem --no-bundle
 Selects the target Gemfile. This also changes the project root used for file edits, <code>bundle install</code>, and git operations, because the project root is derived from the Gemfile directory.</li>
 <li><code>--config PATH</code>
 Loads a specific <code>.gemxray.yml</code> instead of the default file in the current working directory.</li>
-<li><code>--only unused,redundant,version,license,archive,security,deprecated,unmaintained</code>
+<li><code>--only unused,redundant,version,missing,license,archive,security,deprecated,unmaintained</code>
 Restricts analysis to the listed analyzers. This accepts a comma-separated list. For example, <code>--only unused</code> means <code>clean</code> and <code>pr</code> only act on unused-gem findings. Using <code>--only</code> with <code>license</code>, <code>archive</code>, <code>security</code>, <code>deprecated</code>, or <code>unmaintained</code> enables those analyzers even if they are not enabled in config.</li>
+<li><code>--except LIST</code>
+Leaves out the listed analyzers and keeps the others, for example <code>--except license</code>.</li>
+<li><code>--ruby VERSION</code>
+Checks against another Ruby version than the one the project uses. Run <code>gemxray scan --only version,missing --ruby 4.0</code> before an upgrade to find gems that the new version no longer ships as default gems.</li>
 <li><code>--severity info|warning|danger</code>
 Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from <code>clean</code>, <code>pr</code>, and <code>scan --ci</code>.</li>
 <li><code>--format terminal|json|yaml|github</code>
@@ -345,7 +349,17 @@ unmaintained:
 <tr>
 <td><code>only</code></td>
 <td>all</td>
-<td>Restricts analysis to listed analyzers: <code>unused</code>, <code>redundant</code>, <code>version</code>, <code>license</code>, <code>archive</code>, <code>security</code>, <code>deprecated</code>, <code>unmaintained</code>.</td>
+<td>Restricts analysis to listed analyzers: <code>unused</code>, <code>redundant</code>, <code>version</code>, <code>missing</code>, <code>license</code>, <code>archive</code>, <code>security</code>, <code>deprecated</code>, <code>unmaintained</code>.</td>
+</tr>
+<tr>
+<td><code>except</code></td>
+<td><code>[]</code></td>
+<td>Analyzers to leave out. Accepts the same names as <code>only</code>.</td>
+</tr>
+<tr>
+<td><code>ruby_version</code></td>
+<td>detected</td>
+<td>Ruby version to check against. By default it comes from <code>Gemfile.lock</code>, <code>.ruby-version</code>, or <code>.tool-versions</code>, and otherwise from the Ruby that runs gemxray.</td>
 </tr>
 <tr>
 <td><code>severity</code></td>
@@ -454,7 +468,7 @@ unmaintained:
 </tbody>
 </table>
 <h3 id="configuration-4">License fields</h3>
-<p>The <code>license</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>license.enabled: false</code> in config.</p>
+<p>The <code>license</code> analyzer runs by default. Disable it with <code>--except license</code> or set <code>license.enabled: false</code> in config.</p>
 <table>
 <thead>
 <tr>
@@ -482,7 +496,7 @@ unmaintained:
 </tbody>
 </table>
 <h3 id="configuration-5">Archive fields</h3>
-<p>The <code>archive</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>archive.enabled: false</code> in config.</p>
+<p>The <code>archive</code> analyzer runs by default. Disable it with <code>--except archive</code> or set <code>archive.enabled: false</code> in config.</p>
 <table>
 <thead>
 <tr>
@@ -510,7 +524,7 @@ unmaintained:
 </tbody>
 </table>
 <h3 id="configuration-6">Security fields</h3>
-<p>The <code>security</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>security.enabled: false</code> in config.</p>
+<p>The <code>security</code> analyzer runs by default. Disable it with <code>--except security</code> or set <code>security.enabled: false</code> in config.</p>
 <table>
 <thead>
 <tr>
@@ -533,7 +547,7 @@ unmaintained:
 </tbody>
 </table>
 <h3 id="configuration-7">Deprecated fields</h3>
-<p>The <code>deprecated</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>deprecated.enabled: false</code> in config.</p>
+<p>The <code>deprecated</code> analyzer runs by default. Disable it with <code>--except deprecated</code> or set <code>deprecated.enabled: false</code> in config.</p>
 <table>
 <thead>
 <tr>
@@ -556,7 +570,7 @@ unmaintained:
 </tbody>
 </table>
 <h3 id="configuration-8">Unmaintained fields</h3>
-<p>The <code>unmaintained</code> analyzer runs by default. Disable it with <code>--only unused,redundant,version</code> or set <code>unmaintained.enabled: false</code> in config.</p>
+<p>The <code>unmaintained</code> analyzer runs by default. Disable it with <code>--except unmaintained</code> or set <code>unmaintained.enabled: false</code> in config.</p>
 <table>
 <thead>
 <tr>

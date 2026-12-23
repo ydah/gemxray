@@ -1,0 +1,63 @@
+# frozen_string_literal: true
+
+RSpec.describe GemXray::Analyzers::MissingAnalyzer do
+  def scan(files, **options)
+    with_project({ "Gemfile" => %(source "https://rubygems.org"\ngem "rack"\n), "Gemfile.lock" => lockfile }.merge(files)) do |dir|
+      GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4", **options)).run.results
+    end
+  end
+
+  def lockfile(*gems)
+    <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+      #{['rack (3.0.0)', *gems].map { |spec| "    #{spec}" }.join("\n")}
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        rack
+    LOCK
+  end
+
+  it "reports a required bundled gem that is not locked" do
+    result = scan({ "lib/export.rb" => %(require "csv"\n) }).first
+
+    expect(result).to have_attributes(gem_name: "csv", severity: :warning, cleanup_candidate?: false)
+    expect(result.reasons.first.detail).to include("lib/export.rb", "Ruby 3.4")
+    expect(result.suggestion).to include("adding gem \"csv\"")
+  end
+
+  it "recognizes features whose paths differ from the gem name" do
+    files = { "lib/mail.rb" => %(require "net/smtp"\nrequire "bigdecimal/util"\n) }
+
+    expect(scan(files).map(&:gem_name)).to contain_exactly("net-smtp", "bigdecimal")
+  end
+
+  it "depends on the Ruby version" do
+    expect(scan({ "lib/export.rb" => %(require "csv"\n) }, ruby_version: "3.3")).to be_empty
+  end
+
+  it "accepts gems that are locked, whitelisted, optional, or provided by the project" do
+    code = { "lib/export.rb" => %(require "csv"\n) }
+
+    expect(scan(code.merge("Gemfile.lock" => lockfile("csv (3.3.0)")))).to be_empty
+    expect(scan(code, whitelist: ["csv"])).to be_empty
+    expect(scan({ "lib/export.rb" => %(begin\n  require "csv"\nrescue LoadError\nend\n) })).to be_empty
+    expect(scan({ "lib/export.rb" => %(require "observer"\n), "lib/observer.rb" => "" })).to be_empty
+    expect(scan({ "lib/export.rb" => %(require_relative "csv"\n) })).to be_empty
+  end
+
+  it "ignores source code in strings but reads parenthesized calls" do
+    expect(scan({ "spec/fixture_spec.rb" => %(CODE = <<~RUBY\n  require "csv"\nRUBY\n) })).to be_empty
+    expect(scan({ "lib/export.rb" => %(require("csv")\n) }).map(&:gem_name)).to eq(["csv"])
+  end
+
+  it "stays silent without a lockfile" do
+    with_project("Gemfile" => "", "lib/export.rb" => %(require "csv"\n)) do |dir|
+      expect(GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results).to be_empty
+    end
+  end
+end

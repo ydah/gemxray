@@ -231,8 +231,12 @@ module GemXray
     def common_options(parser, options)
       parser.on("-f", "--format FORMAT", %w[terminal json yaml github], "output format") { |value| options[:format] = value }
       parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
-      parser.on("--only LIST", "comma separated analyzers (unused,redundant,version,license,archive,security,deprecated,unmaintained)") do |value|
+      parser.on("--only LIST", "comma separated analyzers (unused,redundant,version,missing,license,archive,security,deprecated,unmaintained)") do |value|
         options[:only] = value.split(",")
+      end
+      parser.on("--except LIST", "comma separated analyzers to leave out") { |value| options[:except] = value.split(",") }
+      parser.on("--ruby VERSION", "check against this Ruby version, for example before an upgrade") do |value|
+        options[:ruby_version] = value
       end
       parser.on("--severity LEVEL", %w[info warning danger], "minimum severity to report") do |value|
         options[:severity] = value

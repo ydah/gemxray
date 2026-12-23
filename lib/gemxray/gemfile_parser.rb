@@ -10,9 +10,10 @@ module GemXray
 
     attr_reader :gemfile_path, :lockfile_path, :warnings
 
-    def initialize(gemfile_path)
+    def initialize(gemfile_path, ruby_version: nil)
       @gemfile_path = File.expand_path(gemfile_path)
       @lockfile_path = "#{@gemfile_path}.lock"
+      @ruby_version = ruby_version
       @warnings = []
     end
 
@@ -45,11 +46,7 @@ module GemXray
     end
 
     def ruby_version
-      parser = lockfile_parser
-      return RUBY_VERSION unless parser && parser.respond_to?(:ruby_version) && parser.ruby_version
-
-      text = parser.ruby_version.to_s
-      text[/\d+\.\d+(?:\.\d+)?/] || RUBY_VERSION
+      @ruby_version ||= lockfile_parser&.ruby_version.to_s[/\d+\.\d+(?:\.\d+)?/] || version_file_ruby || RUBY_VERSION
     end
 
     def rails_version(entries = parse)
@@ -82,6 +79,16 @@ module GemXray
     end
 
     private
+
+    def version_file_ruby
+      { ".ruby-version" => /\A\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/, ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/ }
+        .each do |name, pattern|
+          path = File.join(File.dirname(gemfile_path), name)
+          version = File.read(path)[pattern, 1] if File.file?(path)
+          return version if version
+        end
+      nil
+    end
 
     def locked_specs
       @locked_specs ||= (lockfile_parser&.specs || []).each_with_object({}) { |spec, specs| specs[spec.name] = spec }

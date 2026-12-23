@@ -6,6 +6,7 @@ module GemXray
       unused: GemXray::Analyzers::UnusedAnalyzer,
       redundant: GemXray::Analyzers::RedundantAnalyzer,
       version: GemXray::Analyzers::VersionAnalyzer,
+      missing: GemXray::Analyzers::MissingAnalyzer,
       license: GemXray::Analyzers::LicenseAnalyzer,
       archive: GemXray::Analyzers::ArchiveAnalyzer,
       security: GemXray::Analyzers::SecurityAnalyzer,
@@ -18,7 +19,7 @@ module GemXray
     def initialize(config, cleanup_only: false)
       @config = config
       @cleanup_only = cleanup_only
-      @gemfile_parser = GemfileParser.new(config.gemfile_path)
+      @gemfile_parser = GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version)
     end
 
     def run
@@ -60,9 +61,9 @@ module GemXray
     end
 
     def build_analyzers(http)
-      selected = config.only || enabled_analyzers
+      selected = selected_analyzers
       selected &= CLEANUP_ANALYZERS if @cleanup_only
-      code_snapshot = CodeScanner.new(config).scan if selected.include?(:unused)
+      code_snapshot = CodeScanner.new(config).scan if selected.intersect?(%i[unused missing])
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new
       rails_knowledge = RailsKnowledge.new
@@ -80,6 +81,15 @@ module GemXray
           http: http
         )
       end
+    end
+
+    def selected_analyzers
+      unknown = [*config.only, *config.except].uniq - ANALYZERS.keys
+      unless unknown.empty?
+        raise Error, "unknown analyzer: #{unknown.join(', ')} (available: #{ANALYZERS.keys.join(', ')})"
+      end
+
+      (config.only || enabled_analyzers) - config.except
     end
 
     def enabled_analyzers

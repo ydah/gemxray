@@ -22,6 +22,7 @@ GemXray combines eight analyzers to find issues in your Gemfile and lockfile:
 | `unused` | No `require`, constant, executable, config file mention, gemspec dependency, or Rails autoload signal was found. | On |
 | `redundant` | Another top-level gem installed in the same groups already brings the gem in through `Gemfile.lock`. | On |
 | `version` | The gem is a default gem of your Ruby version, or your Rails version already provides its features. | On |
+| `missing` | Code requires a gem that your Ruby version only bundles, such as `csv` since Ruby 3.4, but `Gemfile.lock` does not contain it. | On |
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |
 | `security` | A locked gem version matches a known ruby-advisory-db vulnerability. | On |
@@ -134,8 +135,12 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
   Selects the target Gemfile. This also changes the project root used for file edits, `bundle install`, and git operations, because the project root is derived from the Gemfile directory.
 - `--config PATH`
   Loads a specific `.gemxray.yml` instead of the default file in the current working directory.
-- `--only unused,redundant,version,license,archive,security,deprecated,unmaintained`
+- `--only unused,redundant,version,missing,license,archive,security,deprecated,unmaintained`
   Restricts analysis to the listed analyzers. This accepts a comma-separated list. For example, `--only unused` means `clean` and `pr` only act on unused-gem findings. Using `--only` with `license`, `archive`, `security`, `deprecated`, or `unmaintained` enables those analyzers even if they are not enabled in config.
+- `--except LIST`
+  Leaves out the listed analyzers and keeps the others, for example `--except license`.
+- `--ruby VERSION`
+  Checks against another Ruby version than the one the project uses. Run `gemxray scan --only version,missing --ruby 4.0` before an upgrade to find gems that the new version no longer ships as default gems.
 - `--severity info|warning|danger`
   Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from `clean`, `pr`, and `scan --ci`.
 - `--format terminal|json|yaml|github`
@@ -351,7 +356,9 @@ unmaintained:
 | `version` | `1` | Schema marker for future compatibility. Currently accepted but does not change behavior. |
 | `gemfile_path` | `Gemfile` | Path to the target Gemfile. Expanded from the current working directory. |
 | `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`, `github`. |
-| `only` | all | Restricts analysis to listed analyzers: `unused`, `redundant`, `version`, `license`, `archive`, `security`, `deprecated`, `unmaintained`. |
+| `only` | all | Restricts analysis to listed analyzers: `unused`, `redundant`, `version`, `missing`, `license`, `archive`, `security`, `deprecated`, `unmaintained`. |
+| `except` | `[]` | Analyzers to leave out. Accepts the same names as `only`. |
+| `ruby_version` | detected | Ruby version to check against. By default it comes from `Gemfile.lock`, `.ruby-version`, or `.tool-versions`, and otherwise from the Ruby that runs gemxray. |
 | `severity` | `info` | Minimum severity kept in the report. Also limits what `clean`, `pr`, and `scan --ci` can act on. |
 | `ci` | `false` | Enables CI-style exit codes for `scan`. |
 | `ci_fail_on` | `warning` | Minimum severity that makes `scan --ci` exit with status `1`. |
@@ -386,7 +393,7 @@ Only `unused`, `redundant`, and `version` findings make a gem a cleanup candidat
 
 ### License fields
 
-The `license` analyzer runs by default. Disable it with `--only unused,redundant,version` or set `license.enabled: false` in config.
+The `license` analyzer runs by default. Disable it with `--except license` or set `license.enabled: false` in config.
 
 | Field | Default | Description |
 | --- | --- | --- |
@@ -396,7 +403,7 @@ The `license` analyzer runs by default. Disable it with `--only unused,redundant
 
 ### Archive fields
 
-The `archive` analyzer runs by default. Disable it with `--only unused,redundant,version` or set `archive.enabled: false` in config.
+The `archive` analyzer runs by default. Disable it with `--except archive` or set `archive.enabled: false` in config.
 
 | Field | Default | Description |
 | --- | --- | --- |
@@ -406,7 +413,7 @@ The `archive` analyzer runs by default. Disable it with `--only unused,redundant
 
 ### Security fields
 
-The `security` analyzer runs by default. Disable it with `--only unused,redundant,version` or set `security.enabled: false` in config.
+The `security` analyzer runs by default. Disable it with `--except security` or set `security.enabled: false` in config.
 
 | Field | Default | Description |
 | --- | --- | --- |
@@ -415,7 +422,7 @@ The `security` analyzer runs by default. Disable it with `--only unused,redundan
 
 ### Deprecated fields
 
-The `deprecated` analyzer runs by default. Disable it with `--only unused,redundant,version` or set `deprecated.enabled: false` in config.
+The `deprecated` analyzer runs by default. Disable it with `--except deprecated` or set `deprecated.enabled: false` in config.
 
 | Field | Default | Description |
 | --- | --- | --- |
@@ -424,7 +431,7 @@ The `deprecated` analyzer runs by default. Disable it with `--only unused,redund
 
 ### Unmaintained fields
 
-The `unmaintained` analyzer runs by default. Disable it with `--only unused,redundant,version` or set `unmaintained.enabled: false` in config.
+The `unmaintained` analyzer runs by default. Disable it with `--except unmaintained` or set `unmaintained.enabled: false` in config.
 
 | Field | Default | Description |
 | --- | --- | --- |

@@ -302,6 +302,22 @@ RSpec.describe GemXray::Config do
     end
   end
 
+  describe "analyzer selection" do
+    it "lets --only replace the selection of the config file" do
+      with_project(".gemxray.yml" => "only: [unused]\nexcept: [security]\n") do |dir|
+        path = File.join(dir, ".gemxray.yml")
+
+        expect(described_class.load(config_path: path)).to have_attributes(only: [:unused], except: [:security])
+        expect(described_class.load(config_path: path, only: ["security"])).to have_attributes(only: [:security], except: [])
+      end
+    end
+
+    it "rejects a Ruby version that it cannot compare" do
+      expect(described_class.load(ruby_version: 3.4).ruby_version).to eq("3.4")
+      expect { described_class.load(ruby_version: "latest") }.to raise_error(GemXray::Error, /invalid Ruby version: latest/)
+    end
+  end
+
   describe "GitHub token" do
     around do |example|
       saved = ENV.to_h.slice("GITHUB_TOKEN", "GH_TOKEN")

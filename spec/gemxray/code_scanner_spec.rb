@@ -18,7 +18,7 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
-    it "extracts require_relative statements" do
+    it "does not mistake require_relative for a gem" do
       with_project(
         "Gemfile" => 'source "https://rubygems.org"',
         "lib/foo.rb" => 'require_relative "bar"'
@@ -26,7 +26,7 @@ RSpec.describe GemXray::CodeScanner do
         config = build_config(dir)
         snapshot = described_class.new(config).scan
 
-        expect(snapshot.requires).to include("bar")
+        expect(snapshot.requires).to be_empty
       end
     end
 

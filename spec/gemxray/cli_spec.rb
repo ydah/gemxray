@@ -289,6 +289,19 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "leaves out analyzers given with --except and names unknown ones" do
+    with_project(sample_project_files) do |project_dir|
+      gemfile = File.join(project_dir, "Gemfile")
+      out = StringIO.new
+      err = StringIO.new
+      described_class.start(["scan", "--gemfile", gemfile, "--only", "unused,redundant", "--except", "redundant"], out: out, err: err)
+
+      expect(out.string).to include("net-imap (unused)")
+      expect(described_class.start(["scan", "--gemfile", gemfile, "--only", "unsued"], out: out, err: err)).to eq(1)
+      expect(err.string).to include("unknown analyzer: unsued (available: unused, redundant")
+    end
+  end
+
   it "rejects unknown commands instead of scanning" do
     err = StringIO.new
 

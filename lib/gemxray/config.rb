@@ -12,6 +12,8 @@ module GemXray
       gemfile_path: "Gemfile",
       format: "terminal",
       only: nil,
+      except: [],
+      ruby_version: nil,
       severity: "info",
       auto_fix: false,
       dry_run: false,
@@ -114,7 +116,7 @@ module GemXray
         overrides: {}
     YAML
 
-    attr_reader :warnings, :config_path, :cache_ttl, :gemfile_path, :format, :only, :severity_threshold, :whitelist,
+    attr_reader :warnings, :config_path, :cache_ttl, :gemfile_path, :format, :only, :except, :ruby_version, :severity_threshold, :whitelist,
                 :scan_dirs, :overrides, :redundant_depth, :github, :ci_fail_threshold,
                 :license, :archive, :security, :deprecated, :unmaintained
 
@@ -125,7 +127,10 @@ module GemXray
 
       config_path = explicit_path || DEFAULT_CONFIG_PATH
       file_options = load_file_config(config_path)
-      merged = deep_merge(DEFAULTS, deep_merge(file_options, raw_options))
+      # Lists are merged, so an explicit --only has to replace the selection of the file.
+      selection = raw_options.key?(:only) ? %i[only except] : []
+      kept_options = file_options.reject { |key, _value| selection.include?(key) }
+      merged = deep_merge(DEFAULTS, deep_merge(kept_options, raw_options))
 
       new(merged, config_path: config_path, warnings: unknown_key_warnings(file_options, config_path))
     end
@@ -180,7 +185,9 @@ module GemXray
       @warnings = warnings
       @gemfile_path = File.expand_path(options.fetch(:gemfile_path))
       @format = options.fetch(:format).to_s
-      @only = normalize_only(options[:only])
+      @only = normalize_analyzers(options[:only])
+      @except = normalize_analyzers(options[:except]) || []
+      @ruby_version = normalize_ruby_version(options[:ruby_version])
       @severity_threshold = normalize_severity(options.fetch(:severity))
       @ci_fail_threshold = normalize_severity(options.fetch(:ci_fail_on))
       @whitelist = Array(options[:whitelist]).map(&:to_s).uniq
@@ -347,7 +354,13 @@ module GemXray
       ENV[name] || (ENV["GH_TOKEN"] if name == "GITHUB_TOKEN")
     end
 
-    def normalize_only(value)
+    def normalize_ruby_version(value)
+      return if value.nil?
+
+      value.to_s[/\A\d+\.\d+(?:\.\d+)?\z/] || raise(Error, "invalid Ruby version: #{value} (expected something like 3.4)")
+    end
+
+    def normalize_analyzers(value)
       items =
         case value
         when nil then nil
