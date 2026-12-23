@@ -65,10 +65,22 @@ module GemXray
 
     def run_scan(argv)
       config = Config.load(parse_scan_options(argv))
-      report = Scanner.new(config).run
+      report = scan(config)
       out.puts(formatter_for(config).render(report))
       print_warnings(report)
       config.ci_failure?(report.results) ? 1 : 0
+    end
+
+    # The first scan waits for many lookups, so a terminal shows that something is going on.
+    def scan(config, **options)
+      err.print("Scanning...") if styled?(err)
+      Scanner.new(config, **options).run
+    ensure
+      err.print("\r\e[K") if styled?(err)
+    end
+
+    def styled?(stream)
+      stream.tty? && ENV["TERM"] != "dumb" && ENV["NO_COLOR"].to_s.empty?
     end
 
     # Kept off standard output so that JSON and YAML stay parseable.
@@ -79,7 +91,7 @@ module GemXray
     def run_clean(argv)
       options = parse_clean_options(argv)
       config = Config.load(options)
-      report = Scanner.new(config, cleanup_only: true).run
+      report = scan(config, cleanup_only: true)
       print_warnings(report)
       candidates = without_orphans(select_for_cleanup(report.results.select(&:cleanup_candidate?), config))
 
@@ -109,7 +121,7 @@ module GemXray
     def run_pr(argv)
       options = parse_pr_options(argv)
       config = Config.load(options)
-      report = Scanner.new(config, cleanup_only: true).run
+      report = scan(config, cleanup_only: true)
       print_warnings(report)
       cleanup_results = without_orphans(report.results.select(&:cleanup_candidate?))
       raise Error, "no PR candidates were found" if cleanup_results.empty?
@@ -274,7 +286,7 @@ module GemXray
 
     def formatter_for(config)
       case config.format
-      when "terminal" then Formatters::Terminal.new
+      when "terminal" then Formatters::Terminal.new(color: styled?(out))
       when "json" then Formatters::Json.new
       when "yaml" then Formatters::Yaml.new
       when "github" then Formatters::Github.new(gemfile_path: config.gemfile_path)

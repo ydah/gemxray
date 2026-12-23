@@ -40,6 +40,33 @@ RSpec.describe GemXray::CLI do
     )
   end
 
+  describe "in a terminal" do
+    def scan_output(tty:, no_color: nil)
+      scanner = instance_double(GemXray::Scanner, run: build_report([build_result(gem_name: "rack", severity: :danger)]))
+      allow(GemXray::Scanner).to receive(:new).and_return(scanner)
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("TERM").and_return("xterm")
+      allow(ENV).to receive(:[]).with("NO_COLOR").and_return(no_color)
+      out, err = Array.new(2) { StringIO.new.tap { |io| allow(io).to receive(:tty?).and_return(tty) } }
+      described_class.start(["scan"], out: out, err: err)
+      [out.string, err.string]
+    end
+
+    it "colors the severity and shows that a scan is running" do
+      out, err = scan_output(tty: true)
+
+      expect(out).to include("\e[31m[DANGER]\e[0m rack")
+      expect(err).to eq("Scanning...\r\e[K")
+    end
+
+    it "prints plain text to files and when NO_COLOR is set" do
+      [scan_output(tty: false), scan_output(tty: true, no_color: "1")].each do |out, err|
+        expect(out).to include("[DANGER] rack")
+        expect(out + err).not_to include("\e", "Scanning")
+      end
+    end
+  end
+
   it "returns 1 for scan --ci when findings are present" do
     with_project(sample_project_files) do |project_dir|
       code = described_class.start(

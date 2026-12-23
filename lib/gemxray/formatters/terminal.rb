@@ -6,6 +6,12 @@ module GemXray
       HEADER = "🧹 gemxray scan results"
       SEPARATOR = "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
+      COLORS = { danger: 31, warning: 33, info: 36 }.freeze
+
+      def initialize(color: false)
+        @color = color
+      end
+
       def render(report)
         lines = [HEADER, SEPARATOR, ""]
 
@@ -13,7 +19,7 @@ module GemXray
           lines << "No issues found."
         else
           report.results.each do |result|
-            lines << ["[#{result.severity.to_s.upcase}] #{result.gem_name} (#{result.type_label})", *result.locations].join(" ")
+            lines << ["#{severity_label(result.severity)} #{result.gem_name} (#{result.type_label})", *result.locations].join(" ")
             result.reasons.each_with_index do |reason, index|
               marker = index == result.reasons.length - 1 ? "└─" : "├─"
               lines << "  #{marker} #{reason.detail}"
@@ -27,6 +33,13 @@ module GemXray
         lines << SEPARATOR
         lines << "Total: #{summary[:total]} (DANGER: #{summary[:danger]}, WARNING: #{summary[:warning]}, INFO: #{summary[:info]})"
         lines.join("\n")
+      end
+
+      private
+
+      def severity_label(severity)
+        label = "[#{severity.to_s.upcase}]"
+        @color ? "\e[#{COLORS.fetch(severity)}m#{label}\e[0m" : label
       end
     end
   end

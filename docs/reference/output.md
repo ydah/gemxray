@@ -15,6 +15,8 @@ Select a format with `--format` or the `format` setting.
 
 The report goes to standard output. Warnings about the run itself, such as a failed request, go to standard error.
 
+Versions after 0.4.0 color the severities in a terminal. Set the environment variable `NO_COLOR` to turn them off. Reports written to a file or a pipe are always plain text.
+
 ## JSON and YAML
 
 ```console
