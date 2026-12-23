@@ -26,7 +26,7 @@ GemXray combines nine analyzers to find issues in your Gemfile and lockfile:
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |
 | `security` | A locked gem version matches a known ruby-advisory-db vulnerability. | On |
-| `deprecated` | The locked version was yanked from RubyGems, the installed gem's post-install message says deprecated, or the README says "This gem is deprecated". | On |
+| `deprecated` | The locked version was yanked from RubyGems, the installed gem's post-install message says deprecated, or the README announces the end of the project. | On |
 | `unmaintained` | GitHub source repository has had no commits or releases for the configured threshold. | On |
 
 ## Table of Contents
@@ -433,7 +433,7 @@ The `deprecated` analyzer runs by default. Disable it with `--except deprecated`
 | Field | Default | Description |
 | --- | --- | --- |
 | `deprecated.enabled` | `true` | Include the `deprecated` analyzer in default scans. |
-| `deprecated.check_readme` | `true` | Fetch GitHub README files referenced by RubyGems metadata and flag the gem when README contains `This gem is deprecated`. |
+| `deprecated.check_readme` | `true` | Fetch GitHub README files referenced by RubyGems metadata and flag the gem when the README announces the end of the project, such as `This gem is deprecated`. |
 
 ### Unmaintained fields
 

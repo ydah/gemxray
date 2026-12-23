@@ -4,7 +4,19 @@ module GemXray
   class DeprecatedGemFetcher
     COMPACT_INDEX = "https://index.rubygems.org/info/"
     DEPRECATED_PATTERN = /deprecated/i
-    README_DEPRECATED_PATTERN = /this gem is deprecated/i
+    NO_LONGER = /no longer (?:being |actively )*(?:maintained|supported|developed|updated|updating)/.freeze
+    # The words also appear in READMEs of healthy gems, so where they appear matters: in the first line, in a sentence
+    # about the project itself, or as a heading near the top.
+    FIRST_LINE_NOTICE = /\b(?:deprecated|deprecation (?:notice|warning)|discontinued|unmaintained|end[- ]of[- ]life|#{NO_LONGER})\b/i.freeze
+    SENTENCE_NOTICE = /
+      \bthis\ (?:ruby\ )?(?:gem|project|repository|repo|library|package)\ (?:is|has\ been)\ (?:now\ |officially\ |currently\ )?
+      (?:deprecated|discontinued|unmaintained|abandoned|archived|#{NO_LONGER}|not\ (?:being\ |actively\ )*maintained)\b
+    /xi.freeze
+    HEADING_NOTICE = /
+      ^[\#=]+[^\w\n]*(?:deprecation\ (?:notice|warning)|discontinued|unmaintained|end[-\ ]of[-\ ]life)(?:[^\w\n]*$|\s+[-–—]\s)
+    /xi.freeze
+    README_TOP = 2_000
+    MAX_NOTICE_LENGTH = 150
     README_FILES = %w[README.md README.markdown README.rdoc README.txt README].freeze
 
     GemDeprecationInfo = Struct.new(
@@ -12,13 +24,13 @@ module GemXray
       :version,
       :yanked,
       :post_install_message,
-      :readme_deprecated,
+      :readme_notice,
       :readme_url,
       :source,
       keyword_init: true
     ) do
       def deprecated?
-        yanked || post_install_deprecated? || readme_deprecated
+        yanked || post_install_deprecated? || !readme_notice.nil?
       end
 
       def post_install_deprecated?
@@ -34,13 +46,13 @@ module GemXray
 
     # +published+ tells whether the version is expected on RubyGems.org at all.
     def fetch(gem_name, version: nil, published: true)
-      readme_deprecated, readme_url = check_readme ? readme_status(gem_name) : [false, nil]
+      readme_notice, readme_url = readme_status(gem_name) if check_readme && published
       GemDeprecationInfo.new(
         name: gem_name,
         version: version&.to_s,
         yanked: published && !version.nil? && yanked?(gem_name, version),
         post_install_message: post_install_message(gem_name, version),
-        readme_deprecated: readme_deprecated,
+        readme_notice: readme_notice,
         readme_url: readme_url,
         source: :rubygems
       )
@@ -68,16 +80,29 @@ module GemXray
 
     def readme_status(gem_name)
       owner_repo = repository_finder.find(gem_name)
-      return [false, nil] unless owner_repo
+      return unless owner_repo
 
       README_FILES.each do |filename|
         url = "https://raw.githubusercontent.com/#{owner_repo}/HEAD/#{filename}"
         response = http.get(url)
-        return [response.body.b.match?(README_DEPRECATED_PATTERN), url] if response.success?
+        return [notice_in(response.body.dup.force_encoding("utf-8").scrub), url] if response.success?
         break unless response.not_found?
       end
 
-      [false, nil]
+      nil
+    end
+
+    def notice_in(readme)
+      first_line = readme[/\S.*/]
+      return plain_text(first_line) if first_line&.match?(FIRST_LINE_NOTICE)
+
+      position = readme.index(SENTENCE_NOTICE) || readme[0, README_TOP].index(HEADING_NOTICE)
+      position && plain_text(readme.lines[readme[0, position].count("\n")])
+    end
+
+    def plain_text(markdown)
+      text = markdown.gsub(/!?\[([^\]]*)\]\([^)]*\)/, '\1').delete("*`").sub(/\A[^\p{L}\p{N}]+/, "").strip
+      text.length > MAX_NOTICE_LENGTH ? "#{text[0, MAX_NOTICE_LENGTH]}..." : text
     end
   end
 end

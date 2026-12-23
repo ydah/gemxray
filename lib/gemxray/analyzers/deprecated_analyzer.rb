@@ -29,7 +29,7 @@ module GemXray
           type: first.fetch(:type),
           severity: first.fetch(:severity),
           detail: first.fetch(:detail),
-          suggestion: "Review #{gem_entry.name} and replace it with a maintained alternative"
+          suggestion: suggestion_for(gem_entry, info)
         )
 
         rest.each do |reason|
@@ -41,6 +41,12 @@ module GemXray
         end
 
         result
+      end
+
+      def suggestion_for(gem_entry, info)
+        return "Update #{gem_entry.name} to a version that is still available" if info.yanked
+
+        "Review #{gem_entry.name} and replace it with a maintained alternative"
       end
 
       def reasons_for(gem_entry, info)
@@ -63,12 +69,12 @@ module GemXray
           }
         end
 
-        if info.readme_deprecated
+        if info.readme_notice
           source = info.readme_url ? ": #{info.readme_url}" : ""
           reasons << {
             type: :deprecated_readme,
             severity: :warning,
-            detail: "README says \"This gem is deprecated\"#{source}"
+            detail: "README says \"#{info.readme_notice}\"#{source}"
           }
         end
 

@@ -42,7 +42,40 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
 
     result = described_class.new(http: http).fetch("old_gem")
 
-    expect(result).to have_attributes(readme_deprecated: true, readme_url: readme_url)
+    expect(result).to have_attributes(readme_notice: "This gem is deprecated. Use new_gem instead.", readme_url: readme_url)
     expect(result).to be_deprecated
+  end
+
+  it "does not look up gems from other sources, because the same name may be someone else's gem" do
+    http = FakeHttp.new
+
+    expect(described_class.new(http: http).fetch("old_gem", version: "1.0.0", published: false)).not_to be_deprecated
+    expect(http.requests).to eq([])
+  end
+
+  def notice_in(readme)
+    http = FakeHttp.new(
+      "https://rubygems.org/api/v1/gems/old_gem.json" => { "source_code_uri" => "https://github.com/example/old_gem" },
+      "https://raw.githubusercontent.com/example/old_gem/HEAD/README.md" => readme
+    )
+    described_class.new(http: http).fetch("old_gem").readme_notice
+  end
+
+  it "understands the ways in which authors end a project" do
+    expect(notice_in("## Ruby Sass Has Reached End-of-Life\n\nRuby Sass ...")).to eq("Ruby Sass Has Reached End-of-Life")
+    expect(notice_in("# [Why I'm no longer updating this repository](https://example.com/why)\n")).to eq("Why I'm no longer updating this repository")
+    expect(notice_in("# old\n\n⚠️**STATUS**: This project is now archived. See [this issue](https://example.com).\n"))
+      .to eq("STATUS: This project is now archived. See this issue.")
+    expect(notice_in("# ⚠️ Old\n\n**This library is not actively maintained.**\n")).to eq("This library is not actively maintained.")
+    expect(notice_in("# old\n\nText\n\n## ⚠️ DEPRECATION WARNING ⚠️\n\n`old` will not be updated.\n")).to eq("DEPRECATION WARNING ⚠️")
+  end
+
+  it "does not mistake other uses of these words for the end of the gem" do
+    [
+      "# Deprecation Toolkit\n\n## Deprecation policy\n",
+      "# old\n\nThis version of rack is no longer supported.\n",
+      "# old\n\nRuby 3.0 is end-of-life.\n\n### Deprecated in 0.9.0\n\n## End-of-life Rubies\n",
+      "# old\n\nIt replaces `other`, which is no longer maintained.\n"
+    ].each { |readme| expect(notice_in(readme)).to be_nil }
   end
 end

@@ -5,6 +5,9 @@
 - `unused` no longer reports `danger` for gems that Sprockets, Tilt, or MultiXML load by themselves, such as `babel-transpiler` and `redcarpet`. It also recognizes the gems that compile `.es6` and `.ejs` files.
 - `version` no longer calls `cgi` unnecessary. Ruby 4.0 dropped most of it.
 - `missing` reports code that uses `CGI.parse` or another dropped part of cgi when the lockfile lacks the gem. Use `--ruby 4.0` to check before an upgrade.
+- `deprecated` recognizes many more README notices, such as "This project is no longer maintained" and "Discontinued", and quotes them. Before, it only knew "This gem is deprecated".
+- `deprecated` no longer looks up gems from other sources on RubyGems.org. It could judge a private gem or a fork by a public gem of the same name.
+- `deprecated` suggests an update instead of a replacement when a version was yanked.
 
 ## 0.5.1 (2026-12-24)
 

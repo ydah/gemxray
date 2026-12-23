@@ -121,7 +121,7 @@ Reports a gem when one of these is true:
 
 - The locked version was yanked from RubyGems.org.
 - The message that the installed gem prints after installation says that it is deprecated.
-- The README on GitHub says "This gem is deprecated".
+- The README on GitHub announces the end of the project, for example with "This gem is deprecated" or "This project is no longer maintained". The report quotes the notice, which often names a replacement.
 
 **Severity.** `danger` for a yanked version, otherwise `warning`.
 

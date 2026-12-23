@@ -9,7 +9,7 @@ RSpec.describe GemXray::Scanner do
       version: "1.0.0",
       yanked: false,
       post_install_message: nil,
-      readme_deprecated: false,
+      readme_notice: nil,
       readme_url: nil,
       source: :unknown
     )

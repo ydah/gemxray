@@ -11,13 +11,13 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
   end
 
   def deprecation_info(name:, version: "1.0.0", yanked: false, post_install_message: nil,
-                       readme_deprecated: false, readme_url: nil)
+                       readme_notice: nil, readme_url: nil)
     GemXray::DeprecatedGemFetcher::GemDeprecationInfo.new(
       name: name,
       version: version,
       yanked: yanked,
       post_install_message: post_install_message,
-      readme_deprecated: readme_deprecated,
+      readme_notice: readme_notice,
       readme_url: readme_url,
       source: :rubygems_version
     )
@@ -49,6 +49,7 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
         expect(results.first.severity).to eq(:danger)
         expect(results.first.reasons.first.type).to eq(:deprecated_yanked)
         expect(results.first.reasons.first.detail).to include("has been yanked")
+        expect(results.first.suggestion).to eq("Update old_gem to a version that is still available")
       end
     end
 
@@ -77,7 +78,7 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
         stub_fetcher(
           deprecation_info(
             name: "readme_gem",
-            readme_deprecated: true,
+            readme_notice: "Use new_gem",
             readme_url: "https://raw.githubusercontent.com/example/readme_gem/HEAD/README.md"
           )
         )
@@ -88,7 +89,8 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
         expect(results.length).to eq(1)
         expect(results.first.severity).to eq(:warning)
         expect(results.first.reasons.first.type).to eq(:deprecated_readme)
-        expect(results.first.reasons.first.detail).to include("README")
+        expect(results.first.reasons.first.detail).to include(%(README says "Use new_gem"))
+        expect(results.first.suggestion).to include("maintained alternative")
       end
     end
 
