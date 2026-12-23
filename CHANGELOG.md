@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-24)
 
 - Add `--format overrides`, which prints settings that ignore the current findings. An existing project can start with a clean report and only hear about new findings. Vulnerabilities are never ignored.
 - The first scan of a project finishes much sooner, because the analyzers wait for the network at the same time.

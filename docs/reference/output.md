@@ -16,7 +16,7 @@ Select a format with `--format` or the `format` setting.
 
 The report goes to standard output. Warnings about the run itself, such as a failed request, go to standard error.
 
-Versions after 0.4.0 color the severities in a terminal. Set the environment variable `NO_COLOR` to turn them off. Reports written to a file or a pipe are always plain text.
+In a terminal, severities have colors. Set the environment variable `NO_COLOR` to turn them off. Reports written to a file or a pipe are always plain text.
 
 ## JSON and YAML
 
@@ -26,7 +26,7 @@ $ gemxray scan --only security --format json
 
 ```json
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "ruby_version": "3.4.9",
   "rails_version": "8.1.4.1",
   "scanned_at": "2026-12-23T23:28:22+09:00",
@@ -85,7 +85,7 @@ $ gemxray scan --format json | jq -r '.results[] | select(.severity == "danger")
 
 ## Overrides
 
-`--format overrides` turns the current findings into settings that ignore them. It is available in versions after 0.4.0. Use it to start with a clean report in an existing project:
+`--format overrides` turns the current findings into settings that ignore them. Use it to start with a clean report in an existing project:
 
 ```console
 $ gemxray scan --format overrides >> .gemxray.yml

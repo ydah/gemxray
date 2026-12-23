@@ -18,8 +18,6 @@ To share one version with your team, add it to the Gemfile and run it as `bundle
 $ bundle add gemxray --group development
 ```
 
-gemxray 0.4.0 lists itself as unused when it is in the Gemfile. You can ignore that finding.
-
 ## Scan the project
 
 Run gemxray in the directory of your Gemfile. A scan never changes a file.
