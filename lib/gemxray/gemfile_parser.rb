@@ -114,9 +114,18 @@ module GemXray
       @locked_specs ||= (lockfile_parser&.specs || []).each_with_object({}) { |spec, specs| specs[spec.name] = spec }
     end
 
+    # Reports go to standard output, where text from the Gemfile would break JSON.
+    def printing_to_stderr
+      stdout = $stdout
+      $stdout = $stderr
+      yield
+    ensure
+      $stdout = stdout
+    end
+
     def bundler_dependencies
       dsl = Bundler::Dsl.new
-      dsl.eval_gemfile(gemfile_path)
+      printing_to_stderr { dsl.eval_gemfile(gemfile_path) }
       own_names = dsl.gemspecs.map(&:name)
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
     rescue StandardError => e

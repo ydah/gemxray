@@ -1,6 +1,16 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::GemfileParser do
+  it "keeps what the Gemfile prints out of the report" do
+    gemfile = %(puts "settings are missing"\n$stdout.print "more"\nsource "https://rubygems.org"\ngem "rack"\n)
+    with_project("Gemfile" => gemfile) do |dir|
+      parse = -> { GemXray::GemfileParser.new(File.join(dir, "Gemfile")).parse }
+
+      expect { expect(parse.call.map(&:name)).to eq(["rack"]) }
+        .to output("settings are missing\nmore").to_stderr.and output("").to_stdout
+    end
+  end
+
   it "parses gem entries, dependency tree, and runtime versions" do
     with_project(sample_project_files) do |project_dir|
       parser = described_class.new(File.join(project_dir, "Gemfile"))

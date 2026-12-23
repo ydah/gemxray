@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Scans of large projects use several processor cores.
+- Fix text that the Gemfile prints ending up in JSON and YAML output.
+
 ## 0.4.0 (2026-12-23)
 
 - Add `security` analyzer that reports locked gem versions with known ruby-advisory-db vulnerabilities. It names the lowest version that fixes all of them and the Gemfile entry that installs a vulnerable indirect dependency. `security.ignore` leaves out single advisories.
