@@ -109,9 +109,10 @@ module GemXray
 
       def gem(name, *args)
         options = args.last.is_a?(Hash) ? args.pop.dup : {}
+        versions = args.flatten.grep(String).concat(args.grep(Gem::Requirement).map(&:to_s))
         @invocation = {
           name: name.to_s,
-          version: args.find { |value| value.is_a?(String) || value.is_a?(Gem::Requirement) }&.to_s,
+          version: versions.empty? ? nil : versions.join(", "),
           options: symbolize_keys(options)
         }
       end

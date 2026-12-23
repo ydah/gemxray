@@ -120,4 +120,21 @@ RSpec.describe GemXray::GemfileParser do
       expect(parser.resolved_version("rack").to_s).to eq("3.0.0")
     end
   end
+
+  it "matches conditional declarations by version and remembers the branches that were not taken" do
+    gemfile = <<~RUBY
+      source "https://rubygems.org"
+      if ENV["GEMXRAY_SPEC_NEXT"]
+        gem "rack", "~> 3.0", require: "next"
+      else
+        gem "rack", "~> 2.0", ">= 2.0.1", require: "current"
+      end
+    RUBY
+    with_project("Gemfile" => gemfile) do |dir|
+      entries = described_class.new(File.join(dir, "Gemfile")).parse
+
+      expect(entries.length).to eq(1)
+      expect(entries.first).to have_attributes(line_number: 5, untaken_lines: [[3, 3]], autorequire: "current")
+    end
+  end
 end

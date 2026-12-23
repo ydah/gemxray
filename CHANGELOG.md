@@ -34,6 +34,7 @@
 - `pr` no longer fails when the repository does not have the configured labels, lists only gems that were actually removed, names the gem in the title, and goes on with the other gems when one of them fails with `--per-gem`.
 - Fix `bundle install` running for the default Gemfile when `--gemfile` names another one.
 - Fix the GitHub API fallback of `pr` when `gh` is not installed.
+- Fix `clean` and `pr` removing the wrong entry when the Gemfile declares a gem in several branches of a condition. All of them are removed now.
 - Fix removal of entries written as `gem("name")`.
 - Unknown commands, missing or malformed config files, and a missing Gemfile are reported as errors. Unknown settings are reported as warnings.
 

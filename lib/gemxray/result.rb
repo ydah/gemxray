@@ -38,10 +38,11 @@ module GemXray
     attr_reader :gem_name, :locations, :gemfile_group, :suggestion, :reasons, :provided_by
     attr_accessor :severity
 
-    def initialize(gem_name:, gemfile_line: nil, gemfile_end_line: nil, gemfile_path: nil, gemfile_group: nil, suggestion: nil,
+    def initialize(gem_name:, gemfile_line: nil, gemfile_end_line: nil, gemfile_path: nil, untaken_lines: [], gemfile_group: nil, suggestion: nil,
                    reasons: [], severity: nil, provided_by: nil)
       @gem_name = gem_name
       @locations = gemfile_line ? [Location.new(gemfile_path, gemfile_line, gemfile_end_line || gemfile_line)] : []
+      @locations += untaken_lines.map { |line, end_line| Location.new(gemfile_path, line, end_line) }
       @gemfile_group = gemfile_group
       @suggestion = suggestion || "Consider removing this entry from Gemfile"
       @reasons = reasons.dup

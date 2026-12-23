@@ -54,6 +54,7 @@ module GemXray
           gemfile_line: gem_entry.line_number,
           gemfile_end_line: gem_entry.end_line,
           gemfile_path: gem_entry.gemfile_path,
+          untaken_lines: gem_entry.untaken_lines,
           gemfile_group: gem_entry.gemfile_group,
           reasons: [Result::Reason.new(type: type, detail: detail, severity: severity)],
           severity: severity,

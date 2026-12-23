@@ -32,8 +32,9 @@ module GemXray
         if dependencies.empty?
           source_metadata(gemfile_path).map { |entry| build_entry_from_metadata(entry, []) }
         else
-          dependencies.map do |dependency|
-            build_entry_from_dependency(dependency, metadata)
+          dependencies.group_by { |dependency| [dependency.name, declaring_file(dependency)] }.flat_map do |(name, path), group|
+            declarations = editable?(path) ? metadata[path].fetch(name, []) : []
+            build_entries(group, path, declarations)
           end
         end
       end
@@ -116,9 +117,26 @@ module GemXray
       []
     end
 
-    def build_entry_from_dependency(dependency, metadata)
-      path = declaring_file(dependency)
-      declaration = metadata[path].fetch(dependency.name, []).shift if editable?(path)
+    # Declarations in branches that were not taken have no dependency. They belong to the gem all the same.
+    def build_entries(dependencies, path, declarations)
+      remaining = declarations.dup
+      matched = dependencies.map do |dependency|
+        requirement = normalized_requirement(dependency.requirement)
+        index = remaining.index { |declaration| declared_requirement(declaration) == requirement } || 0
+        [dependency, remaining.delete_at(index)]
+      end
+      matched.each_with_index.map do |(dependency, declaration), index|
+        build_entry_from_dependency(dependency, declaration, path, index.zero? ? remaining : [])
+      end
+    end
+
+    def declared_requirement(declaration)
+      normalized_requirement(Gem::Requirement.new(declaration.version.to_s.split(",")))
+    rescue Gem::Requirement::BadRequirementError
+      nil
+    end
+
+    def build_entry_from_dependency(dependency, declaration, path, untaken)
       declaration ||= GemfileSourceParser::Metadata.new(name: dependency.name, options: {})
       GemEntry.new(
         name: dependency.name,
@@ -129,7 +147,8 @@ module GemXray
         source_line: declaration.source_line,
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
         options: declaration.options,
-        gemfile_path: path
+        gemfile_path: path,
+        untaken_lines: untaken.map { |other| [other.line_number, other.end_line] }
       )
     end
 
