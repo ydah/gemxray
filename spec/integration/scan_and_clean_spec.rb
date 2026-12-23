@@ -50,4 +50,33 @@ RSpec.describe "scan and clean integration" do
       expect(File.read(gemfile_path)).to include('gem "net-imap"')
     end
   end
+
+  it "removes entries from evaluated files and every duplicate, but not from files outside of the project" do
+    files = {
+      "app/Gemfile" => <<~RUBY,
+        source "https://rubygems.org"
+        gem "twice", platforms: :mri
+        gem "twice", platforms: :jruby
+        eval_gemfile "gemfiles/extra.rb"
+        eval_gemfile "../shared.rb"
+      RUBY
+      "app/gemfiles/extra.rb" => %(# plugins\ngem "extra"\ngem "kept"\n),
+      "app/lib/app.rb" => %(require "kept"\n),
+      "shared.rb" => %(gem "shared"\n)
+    }
+    with_project(files) do |root|
+      gemfile = File.join(root, "app/Gemfile")
+      out = StringIO.new
+      allow(Bundler.ui).to receive(:warn)
+
+      GemXray::CLI.start(["scan", "--only", "unused", "--gemfile", gemfile], out: out, err: StringIO.new)
+      expect(out.string).to include("extra (unused) #{root}/app/gemfiles/extra.rb:2", "app/Gemfile:2 #{root}/app/Gemfile:3")
+
+      GemXray::CLI.start(["clean", "--only", "unused", "--gemfile", gemfile], out: out, err: StringIO.new, stdin: StringIO.new("y\n" * 9))
+      expect(File.read(gemfile)).not_to include("twice")
+      expect(File.read(File.join(root, "app/gemfiles/extra.rb"))).to eq(%(# plugins\ngem "kept"\n))
+      expect(File.read(File.join(root, "app/gemfiles/extra.rb.bak"))).to include("extra")
+      expect(File.read(File.join(root, "shared.rb"))).to eq(files["shared.rb"])
+    end
+  end
 end

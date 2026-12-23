@@ -47,12 +47,15 @@ module GemXray
         run!("git", "switch", base_branch)
         run!("git", "switch", "-c", branch_name)
         pushed = false
+        touched = [config.lockfile_path]
 
         editor = GemfileEditor.new(config.gemfile_path)
-        removed = editor.apply(results, dry_run: false, comment: comment, backup: false).removed
+        outcome = editor.apply(results, dry_run: false, comment: comment, backup: false)
+        removed = outcome.removed
         return if removed.empty?
 
-        commits = [stage_and_commit!(commit_message_for(removed), relative_path(config.gemfile_path))]
+        touched += outcome.edited_paths
+        commits = [stage_and_commit!(commit_message_for(removed), *outcome.edited_paths.map { |path| relative_path(path) })]
         lockfile_commit = install_and_commit_lockfile(editor) if bundle_install
         commits << lockfile_commit if lockfile_commit
 
@@ -62,7 +65,7 @@ module GemXray
         pr_url = create_pull_request!(removed_results, commits.first, branch_name)
         { gem_name: (removed.first if removed.one?), gem_names: removed, branch: branch_name, commits: commits, pr_url: pr_url }
       ensure
-        discard_branch(branch_name) if pushed == false
+        discard_branch(branch_name, touched) if pushed == false
       end
 
       def returning_to_current_branch
@@ -74,8 +77,8 @@ module GemXray
       end
 
       # The worktree was clean before, so the only changes to these files are the ones made here.
-      def discard_branch(branch_name)
-        [config.gemfile_path, config.lockfile_path].each do |path|
+      def discard_branch(branch_name, paths)
+        paths.each do |path|
           file = relative_path(path)
           run!("git", "restore", "--staged", "--worktree", file) unless run!("git", "ls-files", file).empty?
         end

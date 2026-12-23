@@ -27,10 +27,10 @@ module GemXray
 
       @parse ||= begin
         dependencies = bundler_dependencies
-        metadata = source_metadata.group_by(&:name)
+        metadata = Hash.new { |files, path| files[path] = source_metadata(path).group_by(&:name) }
 
         if dependencies.empty?
-          source_metadata.map { |entry| build_entry_from_metadata(entry, []) }
+          source_metadata(gemfile_path).map { |entry| build_entry_from_metadata(entry, []) }
         else
           dependencies.map do |dependency|
             build_entry_from_dependency(dependency, metadata)
@@ -117,7 +117,8 @@ module GemXray
     end
 
     def build_entry_from_dependency(dependency, metadata)
-      declaration = metadata.fetch(dependency.name, []).shift
+      path = declaring_file(dependency)
+      declaration = metadata[path].fetch(dependency.name, []).shift if editable?(path)
       declaration ||= GemfileSourceParser::Metadata.new(name: dependency.name, options: {})
       GemEntry.new(
         name: dependency.name,
@@ -127,8 +128,20 @@ module GemXray
         end_line: declaration.end_line,
         source_line: declaration.source_line,
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
-        options: declaration.options
+        options: declaration.options,
+        gemfile_path: path
       )
+    end
+
+    # Differs from the Gemfile when that calls eval_gemfile. Old versions of Bundler do not tell.
+    def declaring_file(dependency)
+      path = dependency.gemfile if dependency.respond_to?(:gemfile)
+      path ? File.expand_path(path.to_s) : gemfile_path
+    end
+
+    # Files outside of the project may be shared with other projects.
+    def editable?(path)
+      path.start_with?("#{File.dirname(gemfile_path)}/") && File.file?(path)
     end
 
     def build_entry_from_metadata(metadata_entry, default_groups)
@@ -141,7 +154,8 @@ module GemXray
         end_line: metadata_entry.end_line,
         source_line: metadata_entry.source_line,
         autorequire: options[:require],
-        options: options
+        options: options,
+        gemfile_path: gemfile_path
       )
     end
 
@@ -152,8 +166,8 @@ module GemXray
       text.empty? || text == ">= 0" ? nil : text
     end
 
-    def source_metadata
-      @source_metadata ||= GemfileSourceParser.new(gemfile_path).parse
+    def source_metadata(path)
+      GemfileSourceParser.new(path).parse
     end
 
     def extract_inline_groups(options)

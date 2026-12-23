@@ -51,7 +51,8 @@ module GemXray
           end_line: gem_entry.end_line,
           source_line: gem_entry.source_line,
           autorequire: gem_entry.autorequire,
-          options: gem_entry.options
+          options: gem_entry.options,
+          gemfile_path: gem_entry.gemfile_path
         )
       end
 

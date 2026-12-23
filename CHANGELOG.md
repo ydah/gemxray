@@ -10,6 +10,7 @@
 - Add `--except` option and `except` setting to leave out analyzers. Unknown analyzer names are reported as errors, and `--only` replaces the selection of the config file.
 - Add `overrides.<gem>.ignore` to silence single analyzers for a gem without hiding its vulnerabilities, and `security.ignore` to leave out single advisories.
 - `security` shows which Gemfile entry installs a vulnerable indirect dependency.
+- Findings point to files loaded with `eval_gemfile` and to every duplicate entry. `clean` and `pr` edit all of them, except files outside of the project. The terminal output shows the locations, and JSON and YAML contain `gemfile_path`.
 - Support `gems.rb` and `gems.locked`.
 - Add `--format github` to show findings as GitHub Actions annotations.
 - Add `cache_ttl` setting and `--no-cache` option for RubyGems, GitHub, and advisory data.

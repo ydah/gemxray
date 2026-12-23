@@ -2,10 +2,10 @@
 
 module GemXray
   class GemEntry
-    attr_reader :name, :version, :groups, :line_number, :end_line, :source_line, :autorequire, :options
+    attr_reader :name, :version, :groups, :line_number, :end_line, :source_line, :autorequire, :options, :gemfile_path
 
     def initialize(name:, version: nil, groups: [], line_number: nil, end_line: nil, source_line: nil, autorequire: nil,
-                   options: {})
+                   options: {}, gemfile_path: nil)
       @name = name
       @version = normalize_version(version)
       @groups = Array(groups).map(&:to_sym).reject { |group| group == :default }.uniq
@@ -14,6 +14,7 @@ module GemXray
       @source_line = source_line
       @autorequire = autorequire
       @options = options
+      @gemfile_path = gemfile_path
     end
 
     def pinned_version?

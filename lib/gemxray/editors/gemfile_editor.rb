@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 require "bundler"
+require "fileutils"
 require "open3"
 
 module GemXray
   module Editors
     class GemfileEditor
-      EditResult = Struct.new(:removed, :skipped, :dry_run, :backup_path, :preview, keyword_init: true)
+      EditResult = Struct.new(:removed, :skipped, :dry_run, :edited_paths, :preview, keyword_init: true)
 
       BLOCK_START = /\A\s*(?:group|platforms?|install_if|source|path|git|github)\b.*\bdo\s*(?:\|[^|]*\|)?\s*\z/.freeze
 
@@ -14,52 +15,28 @@ module GemXray
         @gemfile_path = File.expand_path(gemfile_path)
       end
 
+      # An entry is either removed everywhere it is declared or left alone.
       def apply(results, dry_run:, comment:, backup: true)
-        lines = File.readlines(gemfile_path, chomp: false)
-        preview_hunks = []
-        removed = []
-        skipped = []
-
-        results.sort_by { |result| -(result.gemfile_line || 0) }.each do |result|
-          line_number = result.gemfile_line
-          end_line = result.gemfile_end_line || line_number
-          if !line_number || !gem_line?(lines[line_number - 1], result.gem_name)
-            skipped << result.gem_name
-            next
+        files = Hash.new { |contents, path| contents[path] = File.readlines(path, chomp: false) }
+        removable, skipped = results.partition do |result|
+          result.locations.any? && result.locations.all? do |location|
+            gem_line?(files[path_of(location)][location.line - 1], result.gem_name)
           end
-
-          replacement =
-            if comment
-              ["#{leading_whitespace(lines[line_number - 1])}# Removed by gemxray: #{comment_summary(result)}\n"]
-            else
-              []
-            end
-          unless comment
-            line_number, end_line = enclosing_empty_blocks(lines, line_number, end_line)
-            end_line += 1 if blank_line?(lines, line_number - 1) && blank_line?(lines, end_line + 1)
-          end
-          original = lines[(line_number - 1)..(end_line - 1)]
-          preview_hunks << build_preview_hunk(result.gem_name, line_number, original, replacement)
-          lines[(line_number - 1)..(end_line - 1)] = replacement
-
-          removed << result.gem_name
         end
 
-        backup_path = nil
-        unless dry_run || removed.empty?
-          if backup
-            backup_path = "#{gemfile_path}.bak"
-            File.write(backup_path, File.read(gemfile_path))
-          end
-          File.write(gemfile_path, lines.join)
+        edits = removable.flat_map { |result| result.locations.map { |location| [result, location] } }
+        hunks = edits.sort_by { |_result, location| [path_of(location), -location.line] }.map do |result, location|
+          remove_entry(path_of(location), files[path_of(location)], result, location, comment: comment)
         end
+        edited_paths = edits.map { |_result, location| path_of(location) }.uniq
+        edited_paths.each { |path| write(path, files[path], backup: backup) } unless dry_run
 
         EditResult.new(
-          removed: removed.reverse,
-          skipped: skipped.uniq,
+          removed: removable.sort_by { |result| result.gemfile_line }.map(&:gem_name),
+          skipped: skipped.map(&:gem_name).uniq,
           dry_run: dry_run,
-          backup_path: backup_path,
-          preview: preview_hunks.reverse.join("\n")
+          edited_paths: edited_paths,
+          preview: hunks.reverse.join("\n")
         )
       end
 
@@ -76,6 +53,31 @@ module GemXray
       private
 
       attr_reader :gemfile_path
+
+      def path_of(location)
+        location.path || gemfile_path
+      end
+
+      def remove_entry(path, lines, result, location, comment:)
+        first = location.line
+        last = location.end_line
+        replacement = []
+        if comment
+          replacement = ["#{leading_whitespace(lines[first - 1])}# Removed by gemxray: #{comment_summary(result)}\n"]
+        else
+          first, last = enclosing_empty_blocks(lines, first, last)
+          last += 1 if blank_line?(lines, first - 1) && blank_line?(lines, last + 1)
+        end
+
+        original = lines[(first - 1)..(last - 1)]
+        lines[(first - 1)..(last - 1)] = replacement
+        build_preview_hunk(path, result.gem_name, first, original, replacement)
+      end
+
+      def write(path, lines, backup:)
+        FileUtils.cp(path, "#{path}.bak") if backup
+        File.write(path, lines.join)
+      end
 
       def gem_line?(line, gem_name)
         line && line.match?(/^\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
@@ -102,8 +104,8 @@ module GemXray
         "#{result.gem_name} - #{result.reasons.map(&:detail).join(' / ')}"
       end
 
-      def build_preview_hunk(gem_name, line_number, original_lines, replacement_lines)
-        header = "@@ #{File.basename(gemfile_path)}:#{line_number}-#{line_number + original_lines.length - 1} #{gem_name} @@"
+      def build_preview_hunk(path, gem_name, line_number, original_lines, replacement_lines)
+        header = "@@ #{path.delete_prefix("#{project_root}/")}:#{line_number}-#{line_number + original_lines.length - 1} #{gem_name} @@"
         removed = Array(original_lines).map { |line| "-#{line.chomp}" }
         added = Array(replacement_lines).map { |line| "+#{line.chomp}" }
         ([header] + removed + added).join("\n")

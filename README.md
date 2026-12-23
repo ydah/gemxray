@@ -181,6 +181,7 @@ Behavior:
 - Without `--auto-fix`, it shows the findings of each cleanup candidate and prompts once: `Remove <gem> (<severity>)? [y/N]:`.
 - A redundant gem is kept when the gem that brings it in is removed in the same run. `pr` follows the same rule.
 - A `group`, `platforms`, `source`, or similar block that becomes empty is removed as well.
+- Entries in files that the Gemfile loads with `eval_gemfile` are edited as well, unless the file is outside of the project.
 - Only `y` and `yes` remove the gem. Any other answer skips it.
 - It edits the full detected source range, so multiline gem declarations are removed as a unit.
 - It writes a backup file at `Gemfile.bak` before saving changes.

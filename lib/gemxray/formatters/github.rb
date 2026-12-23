@@ -20,7 +20,7 @@ module GemXray
       private
 
       def annotation(result)
-        properties = { file: relative_path, line: result.gemfile_line, endLine: result.gemfile_end_line,
+        properties = { file: relative_path(result.gemfile_path || @gemfile_path), line: result.gemfile_line, endLine: result.gemfile_end_line,
                        title: "#{result.gem_name} (#{result.type_label})" }.compact
         message = [*result.reasons.map(&:detail), result.suggestion].join("\n")
         attributes = properties.map { |key, value| "#{key}=#{escape_property(value)}" }.join(",")
@@ -29,9 +29,9 @@ module GemXray
       end
 
       # Annotations are matched against paths relative to the repository root.
-      def relative_path
+      def relative_path(path)
         root = ENV["GITHUB_WORKSPACE"].to_s.empty? ? Dir.pwd : ENV["GITHUB_WORKSPACE"]
-        @gemfile_path.delete_prefix("#{root}/")
+        path.delete_prefix("#{root}/")
       end
 
       def escape(value)

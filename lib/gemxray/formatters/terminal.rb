@@ -13,7 +13,7 @@ module GemXray
           lines << "No issues found."
         else
           report.results.each do |result|
-            lines << "[#{result.severity.to_s.upcase}] #{result.gem_name} (#{result.type_label})"
+            lines << ["[#{result.severity.to_s.upcase}] #{result.gem_name} (#{result.type_label})", *result.locations].join(" ")
             result.reasons.each_with_index do |reason, index|
               marker = index == result.reasons.length - 1 ? "└─" : "├─"
               lines << "  #{marker} #{reason.detail}"

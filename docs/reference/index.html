@@ -160,6 +160,7 @@ bundle exec gemxray scan --only unused --severity warning
 <li>Without <code>--auto-fix</code>, it shows the findings of each cleanup candidate and prompts once: <code>Remove &lt;gem&gt; (&lt;severity&gt;)? [y/N]:</code>.</li>
 <li>A redundant gem is kept when the gem that brings it in is removed in the same run. <code>pr</code> follows the same rule.</li>
 <li>A <code>group</code>, <code>platforms</code>, <code>source</code>, or similar block that becomes empty is removed as well.</li>
+<li>Entries in files that the Gemfile loads with <code>eval_gemfile</code> are edited as well, unless the file is outside of the project.</li>
 <li>Only <code>y</code> and <code>yes</code> remove the gem. Any other answer skips it.</li>
 <li>It edits the full detected source range, so multiline gem declarations are removed as a unit.</li>
 <li>It writes a backup file at <code>Gemfile.bak</code> before saving changes.</li>

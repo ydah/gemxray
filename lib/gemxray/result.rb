@@ -12,6 +12,13 @@ module GemXray
       end
     end
 
+    # An entry in the Gemfile or in a file that it evaluates. A gem can be declared more than once.
+    Location = Struct.new(:path, :line, :end_line) do
+      def to_s
+        "#{(path || 'Gemfile').delete_prefix("#{Dir.pwd}/")}:#{line}"
+      end
+    end
+
     # Drops results from a selection whose gem would disappear together with the selected gem that still brings it in.
     def self.removable_together(results)
       selected = results.to_h { |result| [result.gem_name, result] }
@@ -28,14 +35,13 @@ module GemXray
     private_class_method :installed_after_removal?
 
     # +provided_by+ names the Gemfile entry that installs a redundant gem as its dependency.
-    attr_reader :gem_name, :gemfile_line, :gemfile_end_line, :gemfile_group, :suggestion, :reasons, :provided_by
+    attr_reader :gem_name, :locations, :gemfile_group, :suggestion, :reasons, :provided_by
     attr_accessor :severity
 
-    def initialize(gem_name:, gemfile_line: nil, gemfile_end_line: nil, gemfile_group: nil, suggestion: nil,
+    def initialize(gem_name:, gemfile_line: nil, gemfile_end_line: nil, gemfile_path: nil, gemfile_group: nil, suggestion: nil,
                    reasons: [], severity: nil, provided_by: nil)
       @gem_name = gem_name
-      @gemfile_line = gemfile_line
-      @gemfile_end_line = gemfile_end_line || gemfile_line
+      @locations = gemfile_line ? [Location.new(gemfile_path, gemfile_line, gemfile_end_line || gemfile_line)] : []
       @gemfile_group = gemfile_group
       @suggestion = suggestion || "Consider removing this entry from Gemfile"
       @reasons = reasons.dup
@@ -53,12 +59,23 @@ module GemXray
       other.reasons.each do |reason|
         add_reason(type: reason.type, detail: reason.detail, severity: reason.severity)
       end
-      self.gemfile_line ||= other.gemfile_line
-      self.gemfile_end_line ||= other.gemfile_end_line
+      @locations |= other.locations
       self.gemfile_group ||= other.gemfile_group
       self.suggestion ||= other.suggestion
       self.provided_by ||= other.provided_by
       self
+    end
+
+    def gemfile_path
+      locations.first&.path
+    end
+
+    def gemfile_line
+      locations.first&.line
+    end
+
+    def gemfile_end_line
+      locations.first&.end_line
     end
 
     def severity_order
@@ -82,7 +99,7 @@ module GemXray
     end
 
     def cleanup_candidate?
-      return false unless gemfile_line
+      return false if locations.empty?
 
       cleanup_reasons.any?
     end
@@ -100,6 +117,7 @@ module GemXray
         gem_name: gem_name,
         severity: severity.to_s,
         reasons: reasons.map(&:to_h),
+        gemfile_path: gemfile_path,
         gemfile_line: gemfile_line,
         gemfile_group: gemfile_group,
         suggestion: suggestion
@@ -108,7 +126,7 @@ module GemXray
 
     protected
 
-    attr_writer :gemfile_line, :gemfile_end_line, :gemfile_group, :suggestion, :provided_by
+    attr_writer :gemfile_group, :suggestion, :provided_by
 
     private
 
