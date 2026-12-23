@@ -124,12 +124,14 @@ Loads a specific <code>.gemxray.yml</code> instead of the default file in the cu
 Restricts analysis to the listed analyzers. This accepts a comma-separated list. For example, <code>--only unused</code> means <code>clean</code> and <code>pr</code> only act on unused-gem findings. Using <code>--only</code> with <code>license</code>, <code>archive</code>, <code>security</code>, <code>deprecated</code>, or <code>unmaintained</code> enables those analyzers even if they are not enabled in config.</li>
 <li><code>--severity info|warning|danger</code>
 Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from <code>clean</code>, <code>pr</code>, and <code>scan --ci</code>.</li>
-<li><code>--format terminal|json|yaml</code>
-Controls output format for <code>scan</code>. <code>clean</code> and <code>pr</code> currently accept the option because they share the same parser, but they do not render the report, so <code>--format</code> has no visible effect on those commands today.</li>
+<li><code>--format terminal|json|yaml|github</code>
+Controls output format for <code>scan</code>. <code>github</code> prints GitHub Actions annotations that point at the Gemfile. <code>clean</code> and <code>pr</code> currently accept the option because they share the same parser, but they do not render the report, so <code>--format</code> has no visible effect on those commands today.</li>
 <li><code>--ci</code>
 Only changes <code>scan</code>. When enabled, <code>scan</code> exits with status <code>1</code> if any reported finding matches <code>--fail-on</code> or <code>ci_fail_on</code> from config. <code>clean</code> and <code>pr</code> currently accept the flag but do not use it.</li>
 <li><code>--fail-on info|warning|danger</code>
 Only changes <code>scan</code>, and only matters together with <code>--ci</code>. It sets the minimum reported severity that should return exit code <code>1</code>. <code>clean</code> and <code>pr</code> currently accept the flag but do not use it.</li>
+<li><code>--no-cache</code>
+Ignores cached RubyGems, GitHub, and advisory data for this run.</li>
 <li><code>-h</code>, <code>--help</code>
 Prints help for the current command and exits with status <code>0</code>.</li>
 </ul>
@@ -138,7 +140,8 @@ Prints help for the current command and exits with status <code>0</code>.</li>
 <p>Behavior:</p>
 <ul>
 <li>It runs the selected analyzers, merges findings per gem, applies severity overrides, filters the report by <code>--severity</code>, and sorts results by severity and gem name.</li>
-<li>With <code>--format terminal</code>, it prints a human-readable tree. With <code>json</code> or <code>yaml</code>, it prints machine-readable output including summary counts.</li>
+<li>With <code>--format terminal</code>, it prints a human-readable tree. With <code>json</code> or <code>yaml</code>, it prints machine-readable output including summary counts and warnings.</li>
+<li>When a lookup fails, for example because of a GitHub rate limit, a warning on standard error says which results may be incomplete.</li>
 <li>Without <code>--ci</code>, a successful scan exits with status <code>0</code> even if findings exist.</li>
 <li>With <code>--ci</code>, the exit status becomes <code>1</code> when any reported finding reaches <code>--fail-on</code> or <code>ci_fail_on</code>.</li>
 </ul>
@@ -158,7 +161,7 @@ bundle exec gemxray scan --only unused --severity warning
 </ul>
 <p>Command-specific options:</p>
 <ul>
-<li><code>--auto-fix</code> -- Skips prompts and removes every cleanup-candidate <code>danger</code> finding automatically. <code>warning</code>, <code>info</code>, security-only findings, deprecated-only findings, and unmaintained-only findings are never auto-removed.</li>
+<li><code>--auto-fix</code> -- Skips prompts and removes the gems whose <code>unused</code>, <code>redundant</code>, or <code>version</code> finding is itself <code>danger</code>. A vulnerability or license violation never causes a removal.</li>
 <li><code>--dry-run</code> -- Does not write the Gemfile. Instead, it prints the selected candidates and a preview hunk showing the lines that would be removed or replaced.</li>
 <li><code>--comment</code> -- Replaces each removed gem entry with a comment such as <code># Removed by gemxray: ...</code> instead of deleting the lines outright.</li>
 <li><code>--bundle</code>, <code>--no-bundle</code> -- After a real edit, <code>--bundle</code> runs <code>bundle install</code> in the target project. It is skipped automatically during <code>--dry-run</code> and when no gems were actually removed.</li>
@@ -232,7 +235,7 @@ bundle exec gemxray scan --help
 <tr>
 <td><code>danger</code></td>
 <td>High-confidence removal candidate, license violation, known vulnerability, yanked gem version, or unknown license (when <code>deny_unknown</code> is enabled).</td>
-<td>Yes for cleanup candidates; security/deprecated/unmaintained-only findings are not auto-removed</td>
+<td>Only when the <code>unused</code>, <code>redundant</code>, or <code>version</code> finding is <code>danger</code></td>
 </tr>
 <tr>
 <td><code>warning</code></td>
@@ -270,6 +273,8 @@ scan_dirs:
 
 redundant_depth: 2
 
+cache_ttl: 86400
+
 overrides:
   puma:
     severity: ignore
@@ -301,8 +306,6 @@ archive:
 security:
   enabled: false
   advisory_db_path:
-  github_token_env: GITHUB_TOKEN
-  cache_ttl: 86400
 
 deprecated:
   enabled: false
@@ -337,7 +340,7 @@ unmaintained:
 <tr>
 <td><code>format</code></td>
 <td><code>terminal</code></td>
-<td>Output format for <code>scan</code>. Accepted: <code>terminal</code>, <code>json</code>, <code>yaml</code>.</td>
+<td>Output format for <code>scan</code>. Accepted: <code>terminal</code>, <code>json</code>, <code>yaml</code>, <code>github</code>.</td>
 </tr>
 <tr>
 <td><code>only</code></td>
@@ -387,12 +390,17 @@ unmaintained:
 <tr>
 <td><code>scan_dirs</code></td>
 <td><code>[]</code></td>
-<td>Extra directories added to the built-in scan roots (<code>app</code>, <code>lib</code>, <code>config</code>, <code>db</code>, <code>script</code>, <code>bin</code>, <code>exe</code>, <code>spec</code>, <code>test</code>, <code>tasks</code>).</td>
+<td>Extra directories added to the built-in scan roots (<code>app</code>, <code>lib</code>, <code>config</code>, <code>db</code>, <code>script</code>, <code>bin</code>, <code>exe</code>, <code>spec</code>, <code>test</code>, <code>features</code>, <code>tasks</code>, <code>engines</code>, <code>packs</code>, <code>packages</code>, <code>components</code>).</td>
 </tr>
 <tr>
 <td><code>redundant_depth</code></td>
 <td><code>2</code></td>
 <td>Maximum dependency depth for the <code>redundant</code> analyzer in <code>Gemfile.lock</code>.</td>
+</tr>
+<tr>
+<td><code>cache_ttl</code></td>
+<td><code>86400</code></td>
+<td>Seconds to keep RubyGems, GitHub, and advisory data under <code>~/.gemxray/cache</code>. Set to <code>0</code> to disable the cache.</td>
 </tr>
 <tr>
 <td><code>overrides</code></td>
@@ -401,7 +409,7 @@ unmaintained:
 </tr>
 </tbody>
 </table>
-<p>Security-only, deprecated-only, and unmaintained-only findings are reported by <code>scan</code> but are not treated as Gemfile cleanup candidates by <code>clean</code> or <code>pr</code>. Update the affected gem, update the parent dependency that brings it in, replace it with a maintained alternative, or remove it manually if it is also unused.</p>
+<p>Only <code>unused</code>, <code>redundant</code>, and <code>version</code> findings make a gem a cleanup candidate for <code>clean</code> and <code>pr</code>. The other analyzers describe gems that are still in use, so <code>clean</code> and <code>pr</code> do not run them. Update the affected gem, update the parent dependency that brings it in, replace it with a maintained alternative, or remove it manually if it is also unused.</p>
 <h3 id="configuration-2">Override fields</h3>
 <p><code>overrides.&lt;gem&gt;.severity</code> accepts <code>ignore</code>, <code>info</code>, <code>warning</code>, or <code>danger</code>.</p>
 <ul>
@@ -492,7 +500,7 @@ unmaintained:
 <tr>
 <td><code>archive.github_token_env</code></td>
 <td><code>GITHUB_TOKEN</code></td>
-<td>Name of the environment variable containing a GitHub personal access token. The token is used to query the GitHub API for repository archive status. Without a token, public repositories can still be checked but rate limits are stricter.</td>
+<td>Name of the environment variable containing a GitHub personal access token. The token is used to query the GitHub API for repository archive status. <code>GH_TOKEN</code> is used when <code>GITHUB_TOKEN</code> is not set. Without a token, GitHub allows 60 requests per hour, which is too few for a large Gemfile.</td>
 </tr>
 <tr>
 <td><code>archive.overrides</code></td>
@@ -520,17 +528,7 @@ unmaintained:
 <tr>
 <td><code>security.advisory_db_path</code></td>
 <td>empty</td>
-<td>Optional path to a local <code>ruby-advisory-db</code> checkout. When omitted, gemxray fetches advisories from <code>rubysec/ruby-advisory-db</code> on GitHub.</td>
-</tr>
-<tr>
-<td><code>security.github_token_env</code></td>
-<td><code>GITHUB_TOKEN</code></td>
-<td>Name of the environment variable containing a GitHub token for ruby-advisory-db API requests. Public unauthenticated requests still work but have stricter rate limits.</td>
-</tr>
-<tr>
-<td><code>security.cache_ttl</code></td>
-<td><code>86400</code></td>
-<td>Seconds to cache fetched advisory data under <code>~/.gemxray/cache/security</code>. Set to <code>0</code> to disable the disk cache.</td>
+<td>Optional path to a local <code>ruby-advisory-db</code> checkout. When omitted, gemxray downloads <code>rubysec/ruby-advisory-db</code> from GitHub as a single archive. No token is needed.</td>
 </tr>
 </tbody>
 </table>
@@ -581,7 +579,7 @@ unmaintained:
 <tr>
 <td><code>unmaintained.github_token_env</code></td>
 <td><code>GITHUB_TOKEN</code></td>
-<td>Name of the environment variable containing a GitHub personal access token. Without a token, public repositories can still be checked but rate limits are stricter.</td>
+<td>Name of the environment variable containing a GitHub personal access token. <code>GH_TOKEN</code> is used when <code>GITHUB_TOKEN</code> is not set. Without a token, GitHub allows 60 requests per hour, which is too few for a large Gemfile.</td>
 </tr>
 <tr>
 <td><code>unmaintained.overrides</code></td>

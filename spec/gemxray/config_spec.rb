@@ -302,6 +302,24 @@ RSpec.describe GemXray::Config do
     end
   end
 
+  describe "GitHub token" do
+    around do |example|
+      saved = ENV.to_h.slice("GITHUB_TOKEN", "GH_TOKEN")
+      ENV.delete("GITHUB_TOKEN")
+      ENV["GH_TOKEN"] = "from-gh"
+      example.run
+    ensure
+      %w[GITHUB_TOKEN GH_TOKEN].each { |name| ENV[name] = saved[name] }
+    end
+
+    it "falls back to GH_TOKEN unless another variable was configured" do
+      custom = described_class.load(archive: { github_token_env: "GEMXRAY_UNSET_TOKEN" })
+
+      expect(described_class.load.archive_github_token).to eq("from-gh")
+      expect(custom.archive_github_token).to be_nil
+    end
+  end
+
   describe "security config" do
     it "has sensible defaults" do
       config = described_class.load(gemfile_path: "/tmp/Gemfile")

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Add `security` analyzer that reports locked gem versions with known ruby-advisory-db vulnerabilities. The database is downloaded as a single archive, so it needs no GitHub token.
+- Add `deprecated` analyzer that reports yanked versions and gems whose post-install message or README announces a deprecation.
+- Add `unmaintained` analyzer that reports gems without recent commits or releases on GitHub.
+- Add `--format github` to show findings as GitHub Actions annotations.
+- Add `cache_ttl` setting and `--no-cache` option for RubyGems, GitHub, and advisory data.
+- Report failed lookups as warnings on standard error and in JSON and YAML output instead of presenting incomplete results as clean.
+- Look gems up concurrently over reused connections, and keep responses for a day.
+- `clean` and `pr` only run the `unused`, `redundant`, and `version` analyzers. License and archive findings no longer make a gem a cleanup candidate.
+- `clean --auto-fix` only removes a gem when the removal finding itself is `danger`.
+- Fix `unused` reporting gems that are used through namespaced constants, executables, config files, database adapters, or files whose names differ from the gem name.
+- `unused` reports gems that cannot be inspected, extend other code, or plug into another gem as `warning` instead of `danger`.
+- Fix `redundant` relying on parents that are installed only in other groups, and ignoring entries with several version constraints.
+- Fix GitHub lookups for renamed repositories, repository names that contain dots, and `owner/repo` overrides.
+- Fix the GitHub API fallback of `pr` when `gh` is not installed.
+- Fix removal of entries written as `gem("name")`.
+- Unknown commands, missing or malformed config files, and a missing Gemfile are reported as errors. Unknown settings are reported as warnings.
+
 ## 0.3.0 (2026-04-17)
 
 - Add `license` analyzer that checks gem licenses against a configurable allowed list. Unknown licenses are reported as `warning` by default, or `danger` when `license.deny_unknown` is enabled. License matching uses fingerprint normalization for flexible comparison (e.g. "The MIT License" matches "MIT").

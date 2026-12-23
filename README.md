@@ -19,13 +19,13 @@ GemXray combines eight analyzers to find issues in your Gemfile and lockfile:
 
 | Analyzer | What it detects | Default |
 | --- | --- | --- |
-| `unused` | No `require`, constant reference, gemspec dependency, or Rails autoload signal was found. | On |
-| `redundant` | Another top-level gem already brings the gem in through `Gemfile.lock`. | On |
+| `unused` | No `require`, constant, executable, config file mention, gemspec dependency, or Rails autoload signal was found. | On |
+| `redundant` | Another top-level gem installed in the same groups already brings the gem in through `Gemfile.lock`. | On |
 | `version` | The gem is already covered by your Ruby or Rails version (default/bundled gem). | On |
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |
 | `security` | A locked gem version matches a known ruby-advisory-db vulnerability. | On |
-| `deprecated` | RubyGems marks the version yanked, post-install metadata says deprecated, or README says "This gem is deprecated". | On |
+| `deprecated` | The locked version was yanked from RubyGems, the installed gem's post-install message says deprecated, or the README says "This gem is deprecated". | On |
 | `unmaintained` | GitHub source repository has had no commits or releases for the configured threshold. | On |
 
 ## Table of Contents
@@ -87,6 +87,7 @@ Use structured output for CI or scripts:
 ```bash
 bundle exec gemxray scan --format json --ci --fail-on danger
 bundle exec gemxray scan --only unused,version --severity warning
+bundle exec gemxray scan --format github --ci
 bundle exec gemxray scan --only license,archive,security,deprecated,unmaintained
 ```
 
@@ -137,12 +138,14 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
   Restricts analysis to the listed analyzers. This accepts a comma-separated list. For example, `--only unused` means `clean` and `pr` only act on unused-gem findings. Using `--only` with `license`, `archive`, `security`, `deprecated`, or `unmaintained` enables those analyzers even if they are not enabled in config.
 - `--severity info|warning|danger`
   Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from `clean`, `pr`, and `scan --ci`.
-- `--format terminal|json|yaml`
-  Controls output format for `scan`. `clean` and `pr` currently accept the option because they share the same parser, but they do not render the report, so `--format` has no visible effect on those commands today.
+- `--format terminal|json|yaml|github`
+  Controls output format for `scan`. `github` prints GitHub Actions annotations that point at the Gemfile. `clean` and `pr` currently accept the option because they share the same parser, but they do not render the report, so `--format` has no visible effect on those commands today.
 - `--ci`
   Only changes `scan`. When enabled, `scan` exits with status `1` if any reported finding matches `--fail-on` or `ci_fail_on` from config. `clean` and `pr` currently accept the flag but do not use it.
 - `--fail-on info|warning|danger`
   Only changes `scan`, and only matters together with `--ci`. It sets the minimum reported severity that should return exit code `1`. `clean` and `pr` currently accept the flag but do not use it.
+- `--no-cache`
+  Ignores cached RubyGems, GitHub, and advisory data for this run.
 - `-h`, `--help`
   Prints help for the current command and exits with status `0`.
 
@@ -153,7 +156,8 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 Behavior:
 
 - It runs the selected analyzers, merges findings per gem, applies severity overrides, filters the report by `--severity`, and sorts results by severity and gem name.
-- With `--format terminal`, it prints a human-readable tree. With `json` or `yaml`, it prints machine-readable output including summary counts.
+- With `--format terminal`, it prints a human-readable tree. With `json` or `yaml`, it prints machine-readable output including summary counts and warnings.
+- When a lookup fails, for example because of a GitHub rate limit, a warning on standard error says which results may be incomplete.
 - Without `--ci`, a successful scan exits with status `0` even if findings exist.
 - With `--ci`, the exit status becomes `1` when any reported finding reaches `--fail-on` or `ci_fail_on`.
 
@@ -177,7 +181,7 @@ Behavior:
 
 Command-specific options:
 
-- `--auto-fix` -- Skips prompts and removes every cleanup-candidate `danger` finding automatically. `warning`, `info`, security-only findings, deprecated-only findings, and unmaintained-only findings are never auto-removed.
+- `--auto-fix` -- Skips prompts and removes the gems whose `unused`, `redundant`, or `version` finding is itself `danger`. A vulnerability or license violation never causes a removal.
 - `--dry-run` -- Does not write the Gemfile. Instead, it prints the selected candidates and a preview hunk showing the lines that would be removed or replaced.
 - `--comment` -- Replaces each removed gem entry with a comment such as `# Removed by gemxray: ...` instead of deleting the lines outright.
 - `--bundle`, `--no-bundle` -- After a real edit, `--bundle` runs `bundle install` in the target project. It is skipped automatically during `--dry-run` and when no gems were actually removed.
@@ -263,7 +267,7 @@ bundle exec gemxray scan --help
 
 | Level | Meaning | Auto-fix target |
 | --- | --- | --- |
-| `danger` | High-confidence removal candidate, license violation, known vulnerability, yanked gem version, or unknown license (when `deny_unknown` is enabled). | Yes for cleanup candidates; security/deprecated/unmaintained-only findings are not auto-removed |
+| `danger` | High-confidence removal candidate, license violation, known vulnerability, yanked gem version, or unknown license (when `deny_unknown` is enabled). | Only when the `unused`, `redundant`, or `version` finding is `danger` |
 | `warning` | Likely removable, archived repository, unmaintained repository, deprecated gem, or unknown license. Worth a quick review. | No |
 | `info` | Informative hint (pinned versions, lower-confidence redundancy). | No |
 
@@ -294,6 +298,8 @@ scan_dirs:
   - engines/billing/lib
 
 redundant_depth: 2
+
+cache_ttl: 86400
 
 overrides:
   puma:
@@ -326,8 +332,6 @@ archive:
 security:
   enabled: false
   advisory_db_path:
-  github_token_env: GITHUB_TOKEN
-  cache_ttl: 86400
 
 deprecated:
   enabled: false
@@ -346,7 +350,7 @@ unmaintained:
 | --- | --- | --- |
 | `version` | `1` | Schema marker for future compatibility. Currently accepted but does not change behavior. |
 | `gemfile_path` | `Gemfile` | Path to the target Gemfile. Expanded from the current working directory. |
-| `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`. |
+| `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`, `github`. |
 | `only` | all | Restricts analysis to listed analyzers: `unused`, `redundant`, `version`, `license`, `archive`, `security`, `deprecated`, `unmaintained`. |
 | `severity` | `info` | Minimum severity kept in the report. Also limits what `clean`, `pr`, and `scan --ci` can act on. |
 | `ci` | `false` | Enables CI-style exit codes for `scan`. |
@@ -356,11 +360,12 @@ unmaintained:
 | `comment` | `false` | When `true`, gem entries are replaced with comments instead of being deleted. |
 | `bundle_install` | `false` | When `true`, `clean` runs `bundle install` after editing. Does not affect `pr`. |
 | `whitelist` | `[]` | Gem names to skip completely. |
-| `scan_dirs` | `[]` | Extra directories added to the built-in scan roots (`app`, `lib`, `config`, `db`, `script`, `bin`, `exe`, `spec`, `test`, `tasks`). |
+| `scan_dirs` | `[]` | Extra directories added to the built-in scan roots (`app`, `lib`, `config`, `db`, `script`, `bin`, `exe`, `spec`, `test`, `features`, `tasks`, `engines`, `packs`, `packages`, `components`). |
 | `redundant_depth` | `2` | Maximum dependency depth for the `redundant` analyzer in `Gemfile.lock`. |
+| `cache_ttl` | `86400` | Seconds to keep RubyGems, GitHub, and advisory data under `~/.gemxray/cache`. Set to `0` to disable the cache. |
 | `overrides` | `{}` | Per-gem overrides keyed by gem name. |
 
-Security-only, deprecated-only, and unmaintained-only findings are reported by `scan` but are not treated as Gemfile cleanup candidates by `clean` or `pr`. Update the affected gem, update the parent dependency that brings it in, replace it with a maintained alternative, or remove it manually if it is also unused.
+Only `unused`, `redundant`, and `version` findings make a gem a cleanup candidate for `clean` and `pr`. The other analyzers describe gems that are still in use, so `clean` and `pr` do not run them. Update the affected gem, update the parent dependency that brings it in, replace it with a maintained alternative, or remove it manually if it is also unused.
 
 ### Override fields
 
@@ -396,7 +401,7 @@ The `archive` analyzer runs by default. Disable it with `--only unused,redundant
 | Field | Default | Description |
 | --- | --- | --- |
 | `archive.enabled` | `true` | Include the `archive` analyzer in default scans. |
-| `archive.github_token_env` | `GITHUB_TOKEN` | Name of the environment variable containing a GitHub personal access token. The token is used to query the GitHub API for repository archive status. Without a token, public repositories can still be checked but rate limits are stricter. |
+| `archive.github_token_env` | `GITHUB_TOKEN` | Name of the environment variable containing a GitHub personal access token. The token is used to query the GitHub API for repository archive status. `GH_TOKEN` is used when `GITHUB_TOKEN` is not set. Without a token, GitHub allows 60 requests per hour, which is too few for a large Gemfile. |
 | `archive.overrides` | `{}` | Manual gem-to-repository mappings (`gem_name: "owner/repo"`) for gems whose metadata does not point to the correct GitHub repository. |
 
 ### Security fields
@@ -406,9 +411,7 @@ The `security` analyzer runs by default. Disable it with `--only unused,redundan
 | Field | Default | Description |
 | --- | --- | --- |
 | `security.enabled` | `true` | Include the `security` analyzer in default scans. |
-| `security.advisory_db_path` | empty | Optional path to a local `ruby-advisory-db` checkout. When omitted, gemxray fetches advisories from `rubysec/ruby-advisory-db` on GitHub. |
-| `security.github_token_env` | `GITHUB_TOKEN` | Name of the environment variable containing a GitHub token for ruby-advisory-db API requests. Public unauthenticated requests still work but have stricter rate limits. |
-| `security.cache_ttl` | `86400` | Seconds to cache fetched advisory data under `~/.gemxray/cache/security`. Set to `0` to disable the disk cache. |
+| `security.advisory_db_path` | empty | Optional path to a local `ruby-advisory-db` checkout. When omitted, gemxray downloads `rubysec/ruby-advisory-db` from GitHub as a single archive. No token is needed. |
 
 ### Deprecated fields
 
@@ -427,7 +430,7 @@ The `unmaintained` analyzer runs by default. Disable it with `--only unused,redu
 | --- | --- | --- |
 | `unmaintained.enabled` | `true` | Include the `unmaintained` analyzer in default scans. |
 | `unmaintained.threshold_days` | `730` | Minimum inactivity period before a repository is reported. The analyzer compares this against the newest GitHub repository push time and latest release publish time. |
-| `unmaintained.github_token_env` | `GITHUB_TOKEN` | Name of the environment variable containing a GitHub personal access token. Without a token, public repositories can still be checked but rate limits are stricter. |
+| `unmaintained.github_token_env` | `GITHUB_TOKEN` | Name of the environment variable containing a GitHub personal access token. `GH_TOKEN` is used when `GITHUB_TOKEN` is not set. Without a token, GitHub allows 60 requests per hour, which is too few for a large Gemfile. |
 | `unmaintained.overrides` | `{}` | Manual gem-to-repository mappings (`gem_name: "owner/repo"`) for gems whose metadata does not point to the correct GitHub repository. |
 
 ## Development
