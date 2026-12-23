@@ -88,6 +88,23 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "downloads a gem once when several threads ask for it" do
+    Dir.mktmpdir("gem-metadata") do |dir|
+      gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")
+      remote_fetcher = instance_double(Gem::RemoteFetcher)
+      allow(remote_fetcher).to receive(:download) do
+        sleep 0.05
+        gem_path
+      end
+      resolver = described_class.new(cache_dir: File.join(dir, "cache"), remote_fetcher: remote_fetcher)
+
+      threads = Array.new(4) { Thread.new { resolver.railtie?("fancy_remote", version_requirement: "1.2.3") } }
+
+      expect(threads.map(&:value)).to all(be(true))
+      expect(remote_fetcher).to have_received(:download).once
+    end
+  end
+
   it "stops after repeated failures and names the gems it could not inspect" do
     resolver = described_class.new
 

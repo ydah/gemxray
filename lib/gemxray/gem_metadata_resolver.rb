@@ -34,6 +34,8 @@ module GemXray
       @profiles = {}
       @unreachable = []
       @spec_lookup = Mutex.new
+      @gem_locks = Hash.new { |locks, gem_name| locks[gem_name] = Mutex.new }
+      @gem_locks_guard = Mutex.new
     end
 
     def warnings
@@ -92,10 +94,13 @@ module GemXray
     # nil when the gem is neither installed nor downloadable.
     def profile_for(gem_name, version_requirement)
       key = cache_key(gem_name, version_requirement)
-      return @profiles[key] if @profiles.key?(key)
+      # Threads that ask for the same gem would otherwise unpack it into the same directory.
+      @gem_locks_guard.synchronize { @gem_locks[gem_name] }.synchronize do
+        return @profiles[key] if @profiles.key?(key)
 
-      source = installed_spec_for(gem_name, version_requirement) || remote_package_for(gem_name, version_requirement)
-      @profiles[key] = source && build_profile(source)
+        source = installed_spec_for(gem_name, version_requirement) || remote_package_for(gem_name, version_requirement)
+        @profiles[key] = source && build_profile(source)
+      end
     end
 
     def build_profile(source)
