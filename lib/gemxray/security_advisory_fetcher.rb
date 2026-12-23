@@ -54,7 +54,12 @@ module GemXray
       end
 
       def patched_versions_text
-        patched_versions.empty? ? "no patched version listed" : patched_versions.join(", ")
+        patched_versions.empty? ? "no patched version listed" : patched_versions.join(" or ")
+      end
+
+      # The versions that the requirements name, of which some may still be vulnerable.
+      def named_fixes
+        patched_versions.join(",").scan(/(?:>=|~>|(?<![<>!~])=)\s*(\d[\w.]*)/).flatten.map { |version| Gem::Version.new(version) }
       end
 
       private

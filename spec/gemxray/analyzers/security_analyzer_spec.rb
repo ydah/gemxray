@@ -108,6 +108,28 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "suggests the lowest version that no known advisory affects" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (2.0.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"
+    files = { "Gemfile" => %(source "https://rubygems.org"\ngem "rack"\n), "Gemfile.lock" => lock }
+            .merge(advisory_db_files(gem_name: "rack", cve: "2020-1", patched_versions: ["~> 2.0.9", ">= 2.1.0"]))
+            .merge(advisory_db_files(gem_name: "rack", cve: "2020-2", patched_versions: ["~> 2.0.9, >= 2.0.9.1", ">= 3.0.0.rc1"]))
+            .merge(advisory_db_files(gem_name: "rack", cve: "2020-3", patched_versions: [">= 2.0.9.4"], unaffected_versions: ["< 2.0.9"]))
+
+    with_project(files) do |project_dir|
+      analyzer, parser = build_security_analyzer(project_dir)
+      result = analyzer.analyze(parser.parse).first
+
+      expect(result.reasons.map(&:detail)).to contain_exactly(
+        include("CVE-2020-1", "patched versions: ~> 2.0.9 or >= 2.1.0"),
+        include("CVE-2020-2", "patched versions: ~> 2.0.9, >= 2.0.9.1 or >= 3.0.0.rc1")
+      )
+      expect(result.suggestion).to eq("Update rack to 2.0.9.4, the lowest listed version without known vulnerabilities")
+
+      File.write(File.join(project_dir, "advisory-db/gems/rack/2020-4.yml"), "---\ngem: rack\ncve: 2020-4\ntitle: Open\n")
+      expect(analyzer.analyze(parser.parse).first.suggestion).to include("Consider replacing rack")
+    end
+  end
+
   it "does not report patched versions" do
     with_project(
       {

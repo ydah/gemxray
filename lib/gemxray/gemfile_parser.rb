@@ -84,6 +84,14 @@ module GemXray
         spec.source.remotes.all? { |remote| remote.host.to_s.match?(/(?:\A|\.)rubygems\.org\z/) }
     end
 
+    # Whether the code of the gem is part of a local directory instead of a release.
+    def local?(gem_entry)
+      source = locked_specs[gem_entry.name]&.source
+      return gem_entry.options.key?(:path) unless source
+
+      source.is_a?(Bundler::Source::Path) && !source.is_a?(Bundler::Source::Git)
+    end
+
     # Names of declared or locked gems that RubyGems.org does not serve.
     def unpublished_gems
       locked = (locked_specs.keys - parse.map(&:name)).map { |name| GemEntry.new(name: name) }

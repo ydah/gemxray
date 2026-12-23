@@ -10,7 +10,7 @@ module GemXray
         matcher = LicenseMatcher.new
 
         concurrent_filter_map(gems) do |gem_entry|
-          next if skipped?(gem_entry)
+          next if skipped?(gem_entry) || gemfile_parser.local?(gem_entry)
 
           info = fetcher.fetch(
             gem_entry.name,

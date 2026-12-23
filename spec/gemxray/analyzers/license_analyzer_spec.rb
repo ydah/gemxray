@@ -11,7 +11,7 @@ RSpec.describe GemXray::Analyzers::LicenseAnalyzer do
   end
 
   def build_analyzer(config:, fetcher: nil, matcher: nil)
-    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, from_rubygems_org?: true)
+    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, from_rubygems_org?: true, local?: false)
     described_class.new(config: config, gemfile_parser: parser)
   end
 
@@ -39,6 +39,37 @@ RSpec.describe GemXray::Analyzers::LicenseAnalyzer do
         expect(results.first.reasons.first.type).to eq(:license_violation)
         expect(results.first.severity).to eq(:danger)
         expect(results.first.reasons.first.detail).to include("GPL-3.0")
+      end
+    end
+
+    it "leaves out gems from a local path but not from git" do
+      lock = <<~LOCK
+        GIT
+          remote: https://github.com/example/forked.git
+          revision: abc
+          specs:
+            forked (1.0.0)
+
+        PATH
+          remote: modules/budgets
+          specs:
+            budgets (1.0.0)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          budgets!
+          forked!
+      LOCK
+      gemfile = %(gem "budgets", path: "modules/budgets"\ngem "forked", git: "https://github.com/example/forked.git"\n)
+      [{ "Gemfile" => gemfile, "Gemfile.lock" => lock }, { "Gemfile" => gemfile }].each do |files|
+        with_project(files) do |dir|
+          parser = GemXray::GemfileParser.new(File.join(dir, "Gemfile"))
+          analyzer = described_class.new(config: build_config(dir, license: { enabled: true }), gemfile_parser: parser)
+
+          expect(analyzer.analyze(parser.parse).map(&:gem_name)).to eq(["forked"])
+        end
       end
     end
 

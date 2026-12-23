@@ -9,6 +9,8 @@
 - Add `--ruby VERSION` option and `ruby_version` setting to check a project against another Ruby version before an upgrade. The version is also read from `.ruby-version` and `.tool-versions`.
 - Add `--except` option and `except` setting to leave out analyzers. Unknown analyzer names are reported as errors, and `--only` replaces the selection of the config file.
 - Add `overrides.<gem>.ignore` to silence single analyzers for a gem without hiding its vulnerabilities, and `security.ignore` to leave out single advisories.
+- `security` suggests the lowest version that fixes all known vulnerabilities of a gem instead of listing the requirements of each advisory.
+- `license` leaves out gems from a local `path`.
 - `security` shows which Gemfile entry installs a vulnerable indirect dependency.
 - Findings point to files loaded with `eval_gemfile` and to every duplicate entry. `clean` and `pr` edit all of them, except files outside of the project. The terminal output shows the locations, and JSON and YAML contain `gemfile_path`.
 - Support `gems.rb` and `gems.locked`.

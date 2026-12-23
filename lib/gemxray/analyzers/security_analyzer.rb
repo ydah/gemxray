@@ -18,12 +18,11 @@ module GemXray
           version = exact_version(gem_entry.version)
           next unless version
 
-          advisories = fetcher.fetch(gem_entry.name).select do |advisory|
-            advisory.vulnerable?(version) && !advisory.identifiers.intersect?(ignored)
-          end
+          known = fetcher.fetch(gem_entry.name).reject { |advisory| advisory.identifiers.intersect?(ignored) }
+          advisories = known.select { |advisory| advisory.vulnerable?(version) }
           next if advisories.empty?
 
-          build_security_result(gem_entry, version, advisories, path_to(gem_entry, gems))
+          build_security_result(gem_entry, version, advisories, lowest_fix(version, known), path_to(gem_entry, gems))
         end
       rescue SecurityAdvisoryFetcher::UnavailableError => e
         warnings << e.message
@@ -63,14 +62,21 @@ module GemXray
         dependency_resolver.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)&.fetch(:gems)
       end
 
-      def build_security_result(gem_entry, version, advisories, path)
+      # A version that fixes one advisory may be affected by another.
+      def lowest_fix(version, advisories)
+        candidates = advisories.flat_map(&:named_fixes).select { |fix| fix > Gem::Version.new(version) }
+        candidates.reject { |fix| advisories.any? { |advisory| advisory.vulnerable?(fix) } }
+                  .min_by { |fix| [fix.prerelease? ? 1 : 0, fix] }
+      end
+
+      def build_security_result(gem_entry, version, advisories, fix, path)
         first, *rest = advisories
         result = build_result(
           gem_entry: gem_entry,
           type: :security_vulnerability,
           severity: :danger,
           detail: detail_for(gem_entry, version, first),
-          suggestion: suggestion_for(gem_entry, advisories, path)
+          suggestion: suggestion_for(gem_entry, fix, path)
         )
 
         rest.each do |advisory|
@@ -95,10 +101,13 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}; patched versions: #{advisory.patched_versions_text}"
       end
 
-      def suggestion_for(gem_entry, advisories, path)
-        patched_versions = advisories.flat_map(&:patched_versions).uniq
-        patched_hint = patched_versions.empty? ? "" : " (#{patched_versions.join(', ')})"
-        "Update #{gem_entry.name} to a patched version#{patched_hint} or update #{path ? path.first : 'the dependency that brings it in'}"
+      def suggestion_for(gem_entry, fix, path)
+        return "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
+
+        suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
+        return suggestion if gem_entry.line_number
+
+        "#{suggestion}, or update #{path ? path.first : 'the dependency that brings it in'}"
       end
     end
   end
