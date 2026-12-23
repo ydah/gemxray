@@ -66,6 +66,12 @@ module GemXray
         gem_entry.require_names.uniq
       end
 
+      # Everything another gem may pass to +require+ to load this one, even when the Gemfile says require: false.
+      def features_of(gem_entry)
+        require_candidates(gem_entry) |
+          gem_metadata_resolver.require_paths_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
+      end
+
       def metadata_version(gem_entry)
         (gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version)&.to_s
       end

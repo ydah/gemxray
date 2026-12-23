@@ -179,7 +179,8 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       )
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["settings"])))
-        result = analyzer.analyze([build_gem_entry(name: "settings"), build_gem_entry(name: "toml-parser")]).first
+        gems = [build_gem_entry(name: "settings"), build_gem_entry(name: "toml-parser", autorequire: false)]
+        result = analyzer.analyze(gems).first
 
         expect(result).to have_attributes(gem_name: "toml-parser", severity: :warning)
         expect(result.reasons.first.detail).to include("settings requires it without declaring the dependency")

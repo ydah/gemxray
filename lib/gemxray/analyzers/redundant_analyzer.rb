@@ -50,12 +50,11 @@ module GemXray
 
         version = metadata_version(gem_entry)
         constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: version)
-        code_snapshot.constant_used?(constants) && !loaded_by?(parent_name, gem_entry, version)
+        code_snapshot.constant_used?(constants) && !loaded_by?(parent_name, gem_entry)
       end
 
-      def loaded_by?(parent_name, gem_entry, version)
-        features = require_candidates(gem_entry) +
-                   gem_metadata_resolver.require_paths_for(gem_entry.name, version_requirement: version)
+      def loaded_by?(parent_name, gem_entry)
+        features = features_of(gem_entry)
         siblings = gemfile_parser.dependency_tree.fetch(parent_name, []).map(&:name) - [gem_entry.name]
         # Without the source of the parent there is nothing to warn about.
         [parent_name, *siblings].any? do |name|

@@ -50,7 +50,7 @@ module GemXray
         return "other gems may need it because it ships with Ruby" if stdgems_client&.bundled_gem?(gem_entry.name)
         return if gem_entry.development_group?
 
-        requirers = requirers_among(gems).values_at(*require_candidates(gem_entry)).compact.flatten - [gem_entry.name]
+        requirers = requirers_among(gems).values_at(*features_of(gem_entry)).compact.flatten - [gem_entry.name]
         "#{requirers.first} requires it without declaring the dependency" if requirers.any?
       end
 
