@@ -22,7 +22,8 @@ module GemXray
             gem_entry: gem_entry,
             type: :redundant,
             severity: gem_entry.pinned_version? ? :info : :warning,
-            detail: detail
+            detail: detail,
+            provided_by: path[:gems].first
           )
 
           if gem_entry.pinned_version?

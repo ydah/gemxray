@@ -38,6 +38,11 @@ module GemXray
         title.to_s.empty? ? "advisory" : title.to_s
       end
 
+      def identifiers
+        [normalized_cve, ("GHSA-#{ghsa.to_s.delete_prefix('GHSA-')}" if ghsa), ("OSVDB-#{osvdb}" if osvdb), id.to_s]
+          .compact.reject(&:empty?).map(&:upcase)
+      end
+
       def vulnerable?(version)
         gem_version = Gem::Version.new(version.to_s)
         return false if requirement_set_satisfied?(unaffected_versions, gem_version)

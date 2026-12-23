@@ -25,8 +25,11 @@ module GemXray
     def run
       gems = gemfile_parser.parse
       http = HttpClient.new(cache_ttl: config.cache_ttl)
-      analyzers = build_analyzers(http)
-      results = analyzers.flat_map { |analyzer| analyzer.analyze(gems) }
+      selected = selected_analyzers
+      analyzers = build_analyzers(selected, http)
+      results = selected.zip(analyzers).flat_map do |type, analyzer|
+        analyzer.analyze(gems).reject { |result| config.ignored_analyzers(result.gem_name).include?(type) }
+      end
       merged_results = merge_results(results)
 
       merged_results.each do |result|
@@ -53,9 +56,7 @@ module GemXray
 
     attr_reader :config, :gemfile_parser
 
-    def build_analyzers(http)
-      selected = selected_analyzers
-      selected &= CLEANUP_ANALYZERS if @cleanup_only
+    def build_analyzers(selected, http)
       code_snapshot = CodeScanner.new(config).scan if selected.intersect?(%i[unused missing])
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new
@@ -77,12 +78,14 @@ module GemXray
     end
 
     def selected_analyzers
-      unknown = [*config.only, *config.except].uniq - ANALYZERS.keys
+      ignored = config.overrides.keys.flat_map { |gem_name| config.ignored_analyzers(gem_name) }
+      unknown = [*config.only, *config.except, *ignored].uniq - ANALYZERS.keys
       unless unknown.empty?
         raise Error, "unknown analyzer: #{unknown.join(', ')} (available: #{ANALYZERS.keys.join(', ')})"
       end
 
-      (config.only || enabled_analyzers) - config.except
+      selected = (config.only || enabled_analyzers) - config.except
+      @cleanup_only ? selected & CLEANUP_ANALYZERS : selected
     end
 
     def enabled_analyzers

@@ -8,6 +8,7 @@
 - Add `missing` analyzer that reports code requiring a gem that Ruby only bundles, such as `csv` since Ruby 3.4, while the bundle does not contain it.
 - Add `--ruby VERSION` option and `ruby_version` setting to check a project against another Ruby version before an upgrade. The version is also read from `.ruby-version` and `.tool-versions`.
 - Add `--except` option and `except` setting to leave out analyzers. Unknown analyzer names are reported as errors, and `--only` replaces the selection of the config file.
+- Add `overrides.<gem>.ignore` to silence single analyzers for a gem without hiding its vulnerabilities, and `security.ignore` to leave out single advisories.
 - Add `--format github` to show findings as GitHub Actions annotations.
 - Add `cache_ttl` setting and `--no-cache` option for RubyGems, GitHub, and advisory data.
 - Report failed lookups as warnings on standard error and in JSON and YAML output instead of presenting incomplete results as clean.
@@ -21,6 +22,8 @@
 - Fix `redundant` relying on parents that are installed only in other groups, and ignoring entries with several version constraints.
 - `licenses` looks gems up concurrently, reports the license of the locked version instead of the latest one, and warns about failed lookups.
 - Gems from private sources are no longer looked up on RubyGems.org for licenses and repositories, where the same name may belong to another gem.
+- Fix `clean` and `pr` removing a redundant gem together with the gem that brings it in.
+- `clean` shows the findings before it asks, and removes blocks that become empty.
 - Fix GitHub lookups for renamed repositories, repository names that contain dots, and `owner/repo` overrides.
 - Fix the GitHub API fallback of `pr` when `gh` is not installed.
 - Fix removal of entries written as `gem("name")`.

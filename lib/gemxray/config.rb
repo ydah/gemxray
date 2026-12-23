@@ -45,7 +45,8 @@ module GemXray
       },
       security: {
         enabled: true,
-        advisory_db_path: nil
+        advisory_db_path: nil,
+        ignore: []
       },
       deprecated: {
         enabled: true,
@@ -263,6 +264,11 @@ module GemXray
       normalize_severity(severity)
     end
 
+    # Analyzers whose findings are left out for this gem, while the others still apply.
+    def ignored_analyzers(gem_name)
+      normalize_analyzers(override_for(gem_name)&.fetch(:ignore, nil)) || []
+    end
+
     def severity_in_scope?(severity)
       severity_matches_threshold?(severity, severity_threshold)
     end
@@ -313,6 +319,10 @@ module GemXray
 
     def security_advisory_db_path
       security.fetch(:advisory_db_path, nil)
+    end
+
+    def security_ignored_advisories
+      Array(security.fetch(:ignore, [])).map { |identifier| identifier.to_s.upcase }
     end
 
     def deprecated_enabled?

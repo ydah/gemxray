@@ -252,4 +252,35 @@ RSpec.describe GemXray::Result do
       end
     end
   end
+
+  describe ".removable_together" do
+    def result(name, type, provided_by: nil)
+      described_class.new(
+        gem_name: name, gemfile_line: 1, provided_by: provided_by,
+        reasons: [described_class::Reason.new(type: type, detail: "", severity: :warning)]
+      )
+    end
+
+    it "keeps a redundant gem when the entry that brings it in is removed as well" do
+      results = [result("sinatra", :unused), result("rack", :redundant, provided_by: "sinatra")]
+
+      expect(described_class.removable_together(results).map(&:gem_name)).to eq(["sinatra"])
+    end
+
+    it "removes redundant gems that remain installed through another entry" do
+      results = [
+        result("rack", :redundant, provided_by: "sinatra"),
+        result("sinatra", :redundant, provided_by: "dashboard"),
+        result("mustermann", :unused, provided_by: "gone")
+      ]
+
+      expect(described_class.removable_together(results)).to eq(results)
+    end
+
+    it "keeps gems that only provide each other" do
+      results = [result("a", :redundant, provided_by: "b"), result("b", :redundant, provided_by: "a")]
+
+      expect(described_class.removable_together(results)).to be_empty
+    end
+  end
 end

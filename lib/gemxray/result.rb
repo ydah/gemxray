@@ -12,17 +12,34 @@ module GemXray
       end
     end
 
-    attr_reader :gem_name, :gemfile_line, :gemfile_end_line, :gemfile_group, :suggestion, :reasons
+    # Drops results from a selection whose gem would disappear together with the selected gem that still brings it in.
+    def self.removable_together(results)
+      selected = results.to_h { |result| [result.gem_name, result] }
+      results.reject { |result| result.only_redundant? && !installed_after_removal?(result.provided_by, selected) }
+    end
+
+    def self.installed_after_removal?(gem_name, selected, visited = [])
+      result = selected[gem_name]
+      return true unless result
+      return false if result.provided_by.nil? || visited.include?(gem_name)
+
+      installed_after_removal?(result.provided_by, selected, visited + [gem_name])
+    end
+    private_class_method :installed_after_removal?
+
+    # +provided_by+ names the Gemfile entry that installs a redundant gem as its dependency.
+    attr_reader :gem_name, :gemfile_line, :gemfile_end_line, :gemfile_group, :suggestion, :reasons, :provided_by
     attr_accessor :severity
 
     def initialize(gem_name:, gemfile_line: nil, gemfile_end_line: nil, gemfile_group: nil, suggestion: nil,
-                   reasons: [], severity: nil)
+                   reasons: [], severity: nil, provided_by: nil)
       @gem_name = gem_name
       @gemfile_line = gemfile_line
       @gemfile_end_line = gemfile_end_line || gemfile_line
       @gemfile_group = gemfile_group
       @suggestion = suggestion || "Consider removing this entry from Gemfile"
       @reasons = reasons.dup
+      @provided_by = provided_by
       @severity = severity || infer_severity
     end
 
@@ -40,6 +57,7 @@ module GemXray
       self.gemfile_end_line ||= other.gemfile_end_line
       self.gemfile_group ||= other.gemfile_group
       self.suggestion ||= other.suggestion
+      self.provided_by ||= other.provided_by
       self
     end
 
@@ -69,6 +87,10 @@ module GemXray
       cleanup_reasons.any?
     end
 
+    def only_redundant?
+      cleanup_reasons.any? && cleanup_reasons.all? { |reason| reason.type == :redundant }
+    end
+
     def auto_removable?
       cleanup_candidate? && danger? && cleanup_reasons.any? { |reason| reason.severity == :danger }
     end
@@ -86,7 +108,7 @@ module GemXray
 
     protected
 
-    attr_writer :gemfile_line, :gemfile_end_line, :gemfile_group, :suggestion
+    attr_writer :gemfile_line, :gemfile_end_line, :gemfile_group, :suggestion, :provided_by
 
     private
 

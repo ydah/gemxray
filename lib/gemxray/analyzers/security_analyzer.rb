@@ -10,6 +10,7 @@ module GemXray
           http: http
         )
         locked_versions = gemfile_parser.locked_versions
+        ignored = config.security_ignored_advisories
 
         security_entries(gems, locked_versions).filter_map do |gem_entry|
           next if skipped?(gem_entry)
@@ -17,7 +18,9 @@ module GemXray
           version = exact_version(gem_entry.version)
           next unless version
 
-          advisories = fetcher.fetch(gem_entry.name).select { |advisory| advisory.vulnerable?(version) }
+          advisories = fetcher.fetch(gem_entry.name).select do |advisory|
+            advisory.vulnerable?(version) && !advisory.identifiers.intersect?(ignored)
+          end
           next if advisories.empty?
 
           build_security_result(gem_entry, version, advisories)

@@ -178,7 +178,9 @@ bundle exec gemxray scan --only unused --severity warning
 
 Behavior:
 
-- Without `--auto-fix`, it prompts once per cleanup candidate: `Remove <gem> (<severity>)? [y/N]:`.
+- Without `--auto-fix`, it shows the findings of each cleanup candidate and prompts once: `Remove <gem> (<severity>)? [y/N]:`.
+- A redundant gem is kept when the gem that brings it in is removed in the same run. `pr` follows the same rule.
+- A `group`, `platforms`, `source`, or similar block that becomes empty is removed as well.
 - Only `y` and `yes` remove the gem. Any other answer skips it.
 - It edits the full detected source range, so multiline gem declarations are removed as a unit.
 - It writes a backup file at `Gemfile.bak` before saving changes.
@@ -376,6 +378,8 @@ Only `unused`, `redundant`, and `version` findings make a gem a cleanup candidat
 
 ### Override fields
 
+`overrides.<gem>.ignore` accepts a list of analyzers, for example `[unused]`. Their findings are left out for this gem while the other analyzers still apply. Prefer it to `whitelist` and `severity: ignore`, which also hide vulnerabilities.
+
 `overrides.<gem>.severity` accepts `ignore`, `info`, `warning`, or `danger`.
 
 - `ignore` skips the gem before analysis (no finding is produced).
@@ -419,6 +423,7 @@ The `security` analyzer runs by default. Disable it with `--except security` or 
 | --- | --- | --- |
 | `security.enabled` | `true` | Include the `security` analyzer in default scans. |
 | `security.advisory_db_path` | empty | Optional path to a local `ruby-advisory-db` checkout. When omitted, gemxray downloads `rubysec/ruby-advisory-db` from GitHub as a single archive. No token is needed. |
+| `security.ignore` | `[]` | Advisory identifiers to leave out, such as `CVE-2020-8161` or `GHSA-xxxx-xxxx-xxxx`. |
 
 ### Deprecated fields
 

@@ -289,6 +289,48 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "explains each candidate and does not remove a gem together with the one that brings it in" do
+    files = {
+      "Gemfile" => %(source "https://rubygems.org"\ngem "sinatra"\ngem "rack"\n),
+      "Gemfile.lock" => <<~LOCK
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            rack (3.0.0)
+            sinatra (4.0.0)
+              rack (>= 3.0.0)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          rack
+          sinatra
+      LOCK
+    }
+    with_project(files.merge("lib/app.rb" => %(require "rack"\n))) do |project_dir|
+      out = StringIO.new
+      gemfile = File.join(project_dir, "Gemfile")
+      described_class.start(["clean", "--gemfile", gemfile], out: out, err: StringIO.new, stdin: StringIO.new("y\ny\n"))
+
+      expect(out.string).to include("rack (redundant)\n  - already installed as a dependency of sinatra\nRemove rack")
+      expect(out.string).to include("Kept: rack (sinatra, which brings it in, is being removed)")
+      expect(File.read(gemfile)).to eq(%(source "https://rubygems.org"\ngem "rack"\n))
+    end
+  end
+
+  it "leaves out only the analyzers that a gem ignores" do
+    with_project(sample_project_files) do |project_dir|
+      report = lambda do |ignore|
+        config = build_config(project_dir, only: %w[unused redundant], overrides: { "net-imap": { ignore: ignore } })
+        GemXray::Scanner.new(config).run.results.find { |result| result.gem_name == "net-imap" }
+      end
+
+      expect(report.call(["unused"]).reason_types).to eq([:redundant])
+      expect { report.call(["unsued"]) }.to raise_error(GemXray::Error, /unknown analyzer: unsued/)
+    end
+  end
+
   it "leaves out analyzers given with --except and names unknown ones" do
     with_project(sample_project_files) do |project_dir|
       gemfile = File.join(project_dir, "Gemfile")

@@ -7,6 +7,8 @@ module GemXray
     class GemfileEditor
       EditResult = Struct.new(:removed, :skipped, :dry_run, :backup_path, :preview, keyword_init: true)
 
+      BLOCK_START = /\A\s*(?:group|platforms?|install_if|source|path|git|github)\b.*\bdo\s*(?:\|[^|]*\|)?\s*\z/.freeze
+
       def initialize(gemfile_path)
         @gemfile_path = File.expand_path(gemfile_path)
       end
@@ -31,14 +33,13 @@ module GemXray
             else
               []
             end
-          original = lines[(line_number - 1)..(end_line - 1)]
-          preview_hunks << build_preview_hunk(result, original, replacement)
-
-          if comment
-            lines[(line_number - 1)..(end_line - 1)] = replacement
-          else
-            lines[(line_number - 1)..(end_line - 1)] = replacement
+          unless comment
+            line_number, end_line = enclosing_empty_blocks(lines, line_number, end_line)
+            end_line += 1 if blank_line?(lines, line_number - 1) && blank_line?(lines, end_line + 1)
           end
+          original = lines[(line_number - 1)..(end_line - 1)]
+          preview_hunks << build_preview_hunk(result.gem_name, line_number, original, replacement)
+          lines[(line_number - 1)..(end_line - 1)] = replacement
 
           removed << result.gem_name
         end
@@ -76,12 +77,29 @@ module GemXray
         line && line.match?(/^\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
       end
 
+      def blank_line?(lines, number)
+        number.between?(1, lines.length) && lines[number - 1].strip.empty?
+      end
+
+      # Widens the range over blocks that contain nothing but the removed entry.
+      def enclosing_empty_blocks(lines, first, last)
+        loop do
+          opener = (1...first).to_a.reverse.find { |number| !blank_line?(lines, number) }
+          closer = ((last + 1)..lines.length).find { |number| !blank_line?(lines, number) }
+          return [first, last] unless opener && closer
+          return [first, last] unless lines[opener - 1].match?(BLOCK_START) && lines[closer - 1].strip == "end"
+
+          first = opener
+          last = closer
+        end
+      end
+
       def comment_summary(result)
         "#{result.gem_name} - #{result.reasons.map(&:detail).join(' / ')}"
       end
 
-      def build_preview_hunk(result, original_lines, replacement_lines)
-        header = "@@ #{File.basename(gemfile_path)}:#{result.gemfile_line}-#{result.gemfile_end_line || result.gemfile_line} #{result.gem_name} @@"
+      def build_preview_hunk(gem_name, line_number, original_lines, replacement_lines)
+        header = "@@ #{File.basename(gemfile_path)}:#{line_number}-#{line_number + original_lines.length - 1} #{gem_name} @@"
         removed = Array(original_lines).map { |line| "-#{line.chomp}" }
         added = Array(replacement_lines).map { |line| "+#{line.chomp}" }
         ([header] + removed + added).join("\n")

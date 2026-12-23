@@ -82,7 +82,8 @@ module GemXray
       report = Scanner.new(config, cleanup_only: true).run
       print_warnings(report)
       cleanup_results = report.results.select(&:cleanup_candidate?)
-      candidates = config.auto_fix? ? cleanup_results.select(&:auto_removable?) : interactive_selection(cleanup_results)
+      selected = config.auto_fix? ? cleanup_results.select(&:auto_removable?) : interactive_selection(cleanup_results)
+      candidates = without_orphans(selected)
 
       if candidates.empty?
         out.puts("No removable gems were selected.")
@@ -106,7 +107,7 @@ module GemXray
       config = Config.load(options)
       report = Scanner.new(config, cleanup_only: true).run
       print_warnings(report)
-      cleanup_results = report.results.select(&:cleanup_candidate?)
+      cleanup_results = without_orphans(report.results.select(&:cleanup_candidate?))
       raise Error, "no PR candidates were found" if cleanup_results.empty?
 
       result = Editors::GithubPr.new(config).create(
@@ -276,8 +277,17 @@ module GemXray
       end
     end
 
+    def without_orphans(results)
+      removable = Result.removable_together(results)
+      (results - removable).each do |result|
+        out.puts("Kept: #{result.gem_name} (#{result.provided_by}, which brings it in, is being removed)")
+      end
+      removable
+    end
+
     def interactive_selection(results)
       results.filter_map do |result|
+        out.puts("#{result.gem_name} (#{result.type_label})", result.reasons.map { |reason| "  - #{reason.detail}" })
         out.print("Remove #{result.gem_name} (#{result.severity})? [y/N]: ")
         answer = stdin.gets.to_s.strip.downcase
         result if answer == "y" || answer == "yes"

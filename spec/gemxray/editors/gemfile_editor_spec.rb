@@ -86,4 +86,35 @@ RSpec.describe GemXray::Editors::GemfileEditor do
       expect(File.read(path)).to eq(%(gem "bar"\n))
     end
   end
+
+  it "removes blocks that held nothing else, but keeps blocks that still have entries" do
+    gemfile = <<~RUBY
+      gem "rails"
+
+      group :test do
+        platforms :mri do
+          gem "alone"
+        end
+      end
+
+      group :development do
+        gem "gone"
+        gem "kept"
+      end
+    RUBY
+    with_project("Gemfile" => gemfile) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      results = [GemXray::Result.new(gem_name: "alone", gemfile_line: 5), GemXray::Result.new(gem_name: "gone", gemfile_line: 10)]
+
+      described_class.new(path).apply(results, dry_run: false, comment: false)
+
+      expect(File.read(path)).to eq(<<~RUBY)
+        gem "rails"
+
+        group :development do
+          gem "kept"
+        end
+      RUBY
+    end
+  end
 end

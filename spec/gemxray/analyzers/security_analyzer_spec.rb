@@ -169,4 +169,19 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(analyzer.analyze(parser.parse)).to be_empty
     end
   end
+
+  it "leaves out ignored advisories by any of their identifiers" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (2.0.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"
+    files = { "Gemfile" => %(source "https://rubygems.org"\ngem "rack"\n), "Gemfile.lock" => lock }
+    with_project(files.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
+      count = lambda do |ignore|
+        security = { advisory_db_path: File.join(project_dir, "advisory-db"), ignore: ignore }
+        analyzer, parser = build_security_analyzer(project_dir, security: security)
+        analyzer.analyze(parser.parse).length
+      end
+
+      expect(count.call(["CVE-2000-0001"])).to eq(1)
+      expect(count.call(["cve-2020-8161"])).to eq(0)
+    end
+  end
 end
