@@ -5,7 +5,7 @@ module GemXray
     class UnusedAnalyzer < Base
       KNOWN_DEV_TOOLS = %w[
         annotate annotaterb better_errors binding_of_caller brakeman bundler-audit byebug codecov
-        database_consistency debug derailed_benchmarks erb_lint factory_bot factory_bot_rails faker foreman haml_lint
+        database_consistency debug derailed_benchmarks erb_lint factory_bot factory_bot_rails faker foreman gemxray haml_lint
         i18n-tasks irb kamal lefthook listen overcommit parallel_tests racc rake rbs reek rspec rspec-core rspec-rails
         flamegraph rb-fsevent rb-inotify rb-kqueue rbtrace memory_profiler ruby-lsp ruby-prof rubycritic slim_lint solargraph sorbet stackprof steep tapioca yard
       ].freeze

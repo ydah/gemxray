@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Scans of large projects use several processor cores.
+- Fix gemxray reporting itself as unused when it is in the Gemfile.
 - Fix text that the Gemfile prints ending up in JSON and YAML output.
 
 ## 0.4.0 (2026-12-23)

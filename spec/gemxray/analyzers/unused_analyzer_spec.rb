@@ -33,6 +33,14 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   describe "#analyze" do
+    it "does not report gemxray itself" do
+      with_project("Gemfile" => "") do |dir|
+        analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot)
+
+        expect(analyzer.analyze([build_gem_entry(name: "gemxray", groups: [:development])])).to eq([])
+      end
+    end
+
     it "reports gems not found in code as unused" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir)
