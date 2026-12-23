@@ -143,8 +143,8 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
   Checks against another Ruby version than the one the project uses. Run `gemxray scan --only version,missing --ruby 4.0` before an upgrade to find gems that the new version no longer ships as default gems.
 - `--severity info|warning|danger`
   Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from `clean`, `pr`, and `scan --ci`.
-- `--format terminal|json|yaml|github`
-  Controls output format for `scan`. `github` prints GitHub Actions annotations that point at the Gemfile. `clean` and `pr` currently accept the option because they share the same parser, but they do not render the report, so `--format` has no visible effect on those commands today.
+- `--format terminal|json|yaml|github|overrides`
+  Controls output format for `scan`. `overrides` prints settings that ignore the current findings, ready for `.gemxray.yml`. `github` prints GitHub Actions annotations that point at the Gemfile. `clean` and `pr` currently accept the option because they share the same parser, but they do not render the report, so `--format` has no visible effect on those commands today.
 - `--ci`
   Only changes `scan`. When enabled, `scan` exits with status `1` if any reported finding matches `--fail-on` or `ci_fail_on` from config. `clean` and `pr` currently accept the flag but do not use it.
 - `--fail-on info|warning|danger`
@@ -358,7 +358,7 @@ unmaintained:
 | --- | --- | --- |
 | `version` | `1` | Schema marker for future compatibility. Currently accepted but does not change behavior. |
 | `gemfile_path` | `Gemfile` or `gems.rb` | Path to the target Gemfile. Expanded from the current working directory. |
-| `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`, `github`. |
+| `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`, `github`, `overrides`. |
 | `only` | all | Restricts analysis to listed analyzers: `unused`, `redundant`, `version`, `missing`, `license`, `archive`, `security`, `deprecated`, `unmaintained`. |
 | `except` | `[]` | Analyzers to leave out. Accepts the same names as `only`. |
 | `ruby_version` | detected | Ruby version to check against. By default it comes from `Gemfile.lock`, `.ruby-version`, or `.tool-versions`, and otherwise from the Ruby that runs gemxray. |

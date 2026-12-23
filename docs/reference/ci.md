@@ -57,7 +57,9 @@ Status 1 means that there are findings, or that the command failed. See [Exit st
 
 ## Introduce it step by step
 
-An existing project often starts with many findings. To avoid a red build on day one:
+An existing project often starts with many findings. To avoid a red build on day one, you can [ignore the current findings](../output/#overrides) and fail the build only for new ones.
+
+To work through the findings instead:
 
 1. Run `gemxray scan` without `--ci`, and clean up what is easy.
 2. Fail the build for vulnerabilities only, with `--only security --ci`.

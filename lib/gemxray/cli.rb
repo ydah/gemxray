@@ -260,7 +260,7 @@ module GemXray
     end
 
     def common_options(parser, options)
-      parser.on("-f", "--format FORMAT", %w[terminal json yaml github], "output format") { |value| options[:format] = value }
+      parser.on("-f", "--format FORMAT", %w[terminal json yaml github overrides], "output format") { |value| options[:format] = value }
       parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
       parser.on("--only LIST", "comma separated analyzers (unused,redundant,version,missing,license,archive,security,deprecated,unmaintained)") do |value|
         options[:only] = value.split(",")
@@ -290,6 +290,7 @@ module GemXray
       when "json" then Formatters::Json.new
       when "yaml" then Formatters::Yaml.new
       when "github" then Formatters::Github.new(gemfile_path: config.gemfile_path)
+      when "overrides" then Formatters::Overrides.new(existing: config.overrides)
       else
         raise Error, "unknown format: #{config.format}"
       end

@@ -12,6 +12,7 @@ Select a format with `--format` or the `format` setting.
 | `json` | Scripts and other tools. |
 | `yaml` | The same data as `json`, in YAML. |
 | `github` | Annotations in GitHub Actions. |
+| `overrides` | Settings that ignore the current findings. |
 
 The report goes to standard output. Warnings about the run itself, such as a failed request, go to standard error.
 
@@ -81,3 +82,23 @@ $ gemxray scan --format json | jq -r '.results[] | select(.severity == "danger")
 ```
 
 [Continuous integration](../ci/) has a complete workflow.
+
+## Overrides
+
+`--format overrides` turns the current findings into settings that ignore them. It is available in versions after 0.4.0. Use it to start with a clean report in an existing project:
+
+```console
+$ gemxray scan --format overrides >> .gemxray.yml
+```
+
+```yaml
+overrides:
+  nokogiri:
+    ignore:
+    - unused
+    - redundant
+```
+
+From then on, a scan reports only what is new. If your file already has `overrides`, the output repeats them. Delete the old block after you add the new one.
+
+Vulnerabilities are never ignored. The output lists them as comments, so that you can update those gems.

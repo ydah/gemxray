@@ -70,7 +70,7 @@ gemxray scans the whole project except for hidden directories, `node_modules`, `
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `format` | `terminal` | `terminal`, `json`, `yaml`, or `github`. |
+| `format` | `terminal` | `terminal`, `json`, `yaml`, `github`, or `overrides`. |
 | `ci` | `false` | Same as `--ci`. |
 | `ci_fail_on` | `warning` | Same as `--fail-on`. |
 
