@@ -47,6 +47,17 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "keeps looking up other gems after one has no package for this platform" do
+    mismatch = Gem::PlatformMismatch.new("native_only", Gem::Version.new("1.0.0"))
+    spec_fetcher = instance_double(Gem::SpecFetcher, spec_for_dependency: [[], [mismatch]])
+    resolver = described_class.new(spec_fetcher: spec_fetcher, remote_fetcher: instance_double(Gem::RemoteFetcher))
+
+    resolver.constant_candidates_for("native_only")
+    resolver.constant_candidates_for("another_missing_gem")
+
+    expect(spec_fetcher).to have_received(:spec_for_dependency).twice
+  end
+
   def build_remote_gem(dir, name, version)
     lib_dir = File.join(dir, "build", "lib")
     FileUtils.mkdir_p(lib_dir)

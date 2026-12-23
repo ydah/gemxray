@@ -83,11 +83,13 @@ module GemXray
       dependency = Gem::Dependency.new(gem_name, version_requirement || ">= 0")
       found, errors = spec_fetcher.spec_for_dependency(dependency)
       if found.empty?
-        @remote_fetch_available = false if errors.any?
+        @remote_fetch_available = false if errors.any? { |error| error.is_a?(Gem::SourceFetchProblem) }
         return @remote_package_cache[key] = nil
       end
 
       spec, source = found.max_by { |(remote_spec, _)| remote_spec.version }
+      # RubyGems silently downloads into the user's gem directory when the target does not exist.
+      FileUtils.mkdir_p(cache_download_dir)
       gem_path = remote_fetcher.download(spec, source.uri, cache_download_dir)
       unpacked_path = unpack_gem(spec, gem_path)
       @remote_package_cache[key] = RemotePackage.new(full_gem_path: unpacked_path, require_paths: Array(spec.require_paths))
