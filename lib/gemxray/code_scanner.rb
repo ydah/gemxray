@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "find"
+require "etc"
 require "ripper"
 require "set"
 
@@ -8,12 +8,15 @@ module GemXray
   class CodeScanner
     SCAN_EXTENSIONS = %w[
       .rb .erb .haml .slim .rake .thor .gemspec .ru .jbuilder .builder .arb .axlsx .prawn .rabl
-    ].freeze
+    ].to_set.freeze
     RUBY_EXTENSIONS = (SCAN_EXTENSIONS - %w[.erb .haml .slim]).freeze
     ROOT_RUBY_FILES = %w[Gemfile Rakefile Capfile Guardfile Dangerfile Steepfile Thorfile *.gemspec *.ru].freeze
     # Hidden directories are left out as well. The second list only applies to the top of the project.
     PRUNED_DIRECTORIES = %w[node_modules vendor tmp].freeze
     PRUNED_ROOT_DIRECTORIES = %w[coverage log public storage].freeze
+    # Starting a process only pays off when there is enough to read.
+    MIN_FILES_PER_PROCESS = 500
+    MAX_PROCESSES = 8
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
       .*.yml .*.yaml .rspec .yardopts .pryrc .irbrc .simplecov lefthook.yml Procfile* Dockerfile* Capfile Guardfile
@@ -131,7 +134,7 @@ module GemXray
 
     def scan
       files = scan_files
-      payloads = files.filter_map { |path| scan_file(path) }
+      payloads = scan_in_processes(files)
 
       Snapshot.new(
         requires: collect(payloads, :requires),
@@ -164,15 +167,50 @@ module GemXray
       ([config.project_root, *extra].flat_map { |dir| source_files_in(dir) } + root_glob(ROOT_RUBY_FILES)).uniq
     end
 
-    def source_files_in(directory)
-      Find.find(directory).select do |path|
-        if File.directory?(path)
-          Find.prune if path != directory && pruned?(path)
-          next false
-        end
+    def scan_in_processes(files)
+      count = [Etc.nprocessors, MAX_PROCESSES, files.length / MIN_FILES_PER_PROCESS].min
+      return scan_all(files) if count < 2 || !Process.respond_to?(:fork)
 
-        SCAN_EXTENSIONS.include?(File.extname(path))
+      files.each_slice((files.length / count.to_f).ceil).map { |slice| [slice, *fork_scan(slice)] }.flat_map do |slice, reader, pid|
+        result = reader.read
+        _pid, status = Process.wait2(pid)
+        status.success? ? Marshal.load(result) : scan_all(slice)
+      ensure
+        reader.close
       end
+    end
+
+    def fork_scan(files)
+      reader, writer = IO.pipe(binmode: true)
+      pid = fork do
+        done = false
+        reader.close
+        writer.write(Marshal.dump(scan_all(files)))
+        writer.close
+        done = true
+      ensure
+        # Leaves out at_exit handlers, which belong to the parent.
+        exit!(done)
+      end
+      writer.close
+      [reader, pid]
+    end
+
+    def scan_all(files)
+      files.filter_map { |path| scan_file(path) }
+    end
+
+    # The extension is checked first because it saves asking the file system about most entries.
+    def source_files_in(directory)
+      Dir.children(directory).sort.flat_map do |name|
+        path = "#{directory}/#{name}"
+        next [path] if SCAN_EXTENSIONS.include?(File.extname(name))
+        next [] if pruned?(path) || !File.directory?(path) || File.symlink?(path)
+
+        source_files_in(path)
+      end
+    rescue SystemCallError
+      []
     end
 
     def pruned?(path)

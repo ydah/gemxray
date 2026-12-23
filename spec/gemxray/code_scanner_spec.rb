@@ -30,6 +30,29 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "finds the same in several processes, even when one of them fails" do
+      files = (1..6).to_h { |number| ["lib/file#{number}.rb", %(require "gem#{number}"\nGem#{number}::Client.new\n)] }
+
+      with_project(files.merge("Gemfile" => "")) do |dir|
+        expected = described_class.new(build_config(dir)).scan
+        stub_const("GemXray::CodeScanner::MIN_FILES_PER_PROCESS", 2)
+        allow(Etc).to receive(:nprocessors).and_return(3)
+        parent = Process.pid
+        scanner = described_class.new(build_config(dir))
+        allow(scanner).to receive(:fork_scan).and_wrap_original { |original, slice| original.call(slice) }
+        allow(scanner).to receive(:scan_file).and_wrap_original do |original, path|
+          raise "broken" if Process.pid != parent && path.end_with?("file3.rb")
+
+          original.call(path)
+        end
+        snapshot = nil
+
+        expect { snapshot = scanner.scan }.not_to output.to_stdout_from_any_process
+        expect(scanner).to have_received(:fork_scan).exactly(3).times
+        expect(snapshot).to have_attributes(requires: expected.requires, constants: expected.constants, files: expected.files)
+      end
+    end
+
     it "scans the whole project except for generated, hidden, and vendored directories" do
       files = %w[
         plugins/a/plugin.rb core/lib/b.rb app/public/c.rb
