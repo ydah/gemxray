@@ -24,12 +24,12 @@ module GemXray
       "dalli" => %w[mem_cache_store],
       "google-cloud-storage" => %w[GCS],
       "aws-sdk-s3" => %w[S3],
+      "hiredis-client" => %w[hiredis],
       "image_processing" => %w[has_one_attached has_many_attached],
       "pg" => %w[postgresql postgis],
       "redis" => %w[redis_cache_store],
       "ruby-vips" => %w[vips],
-      "selenium-webdriver" => %w[driven_by],
-      "thruster" => %w[thrust]
+      "selenium-webdriver" => %w[driven_by]
     }.freeze
     ALIAS_PATTERN = /\b(?:#{Regexp.union(MENTION_ALIASES.values.flatten.uniq).source})\b/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.

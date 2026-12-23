@@ -6,6 +6,7 @@ RSpec.describe "scan and clean integration" do
   before do
     security_fetcher = instance_double(GemXray::SecurityAdvisoryFetcher, fetch: [])
     allow(GemXray::SecurityAdvisoryFetcher).to receive(:new).and_return(security_fetcher)
+    stub_installed_gems({ "net-imap" => { "net/imap.rb" => "module Net\n  class IMAP\n  end\nend\n" } }, [], "0.4.9")
     deprecated_info = GemXray::DeprecatedGemFetcher::GemDeprecationInfo.new(
       name: "gem",
       version: "1.0.0",

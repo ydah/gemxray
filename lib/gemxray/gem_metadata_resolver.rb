@@ -7,8 +7,17 @@ require "rubygems/spec_fetcher"
 
 module GemXray
   class GemMetadataResolver
-    CONSTANT_PATTERN = /^\s*(?:class|module)\s+([A-Z][A-Za-z0-9_:]*)/.freeze
-    RemotePackage = Struct.new(:full_gem_path, :require_paths, keyword_init: true)
+    CONSTANT_PATTERN = /^([ \t]*)(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
+    RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
+    EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|\b[A-Z][\w:]*\.(?:include|prepend|extend|class_eval)\b/.freeze
+    MAX_FILES = 500
+    # Many gems reopen these, so only their members identify a particular gem.
+    SHARED_NAMESPACES = %w[
+      ActionCable ActionController ActionDispatch ActionMailer ActionPack ActionText ActionView ActiveJob ActiveModel
+      ActiveRecord ActiveStorage ActiveSupport Rack Rails
+    ].freeze
+    Profile = Struct.new(:require_paths, :executables, :constants, :railtie, :extends_others, keyword_init: true)
+    RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, keyword_init: true)
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
@@ -16,38 +25,36 @@ module GemXray
       @cache_dir = cache_dir
       @spec_fetcher = spec_fetcher
       @remote_fetcher = remote_fetcher
-      @constant_cache = {}
-      @railtie_cache = {}
+      @profiles = {}
       @remote_package_cache = {}
       @remote_fetch_available = true
       @spec_lookup = Mutex.new
     end
 
     def constant_candidates_for(gem_name, version_requirement: nil)
-      @constant_cache[cache_key(gem_name, version_requirement)] ||= begin
-        defaults = default_constant_candidates(gem_name)
-        discovered = gem_sources_for(gem_name, version_requirement).flat_map do |spec|
-          extract_constants(spec, gem_name)
-        end
-        (defaults + discovered).uniq
-      rescue StandardError
-        default_constant_candidates(gem_name)
-      end
+      profile = profile_for(gem_name, version_requirement)
+      (default_constant_candidates(gem_name) + (profile ? profile.constants : [])).uniq
+    end
+
+    # The paths that can be passed to +require+ once the gem is loaded.
+    def require_paths_for(gem_name, version_requirement: nil)
+      profile_for(gem_name, version_requirement)&.require_paths || []
+    end
+
+    def executables_for(gem_name, version_requirement: nil)
+      profile_for(gem_name, version_requirement)&.executables || []
     end
 
     def railtie?(gem_name, version_requirement: nil)
-      key = cache_key(gem_name, version_requirement)
-      return @railtie_cache[key] if @railtie_cache.key?(key)
+      profile_for(gem_name, version_requirement)&.railtie || false
+    end
 
-      @railtie_cache[key] = gem_sources_for(gem_name, version_requirement).any? do |spec|
-        all_ruby_files_for(spec, gem_name).any? do |path|
-          File.read(path, encoding: "utf-8").match?(/Rails::(?:Railtie|Engine)/)
-        rescue StandardError
-          false
-        end
-      end
-    rescue StandardError
-      @railtie_cache[key] = false
+    # Explains why a missing reference does not prove that the gem is unused, or nil when it does.
+    def usage_blind_spot(gem_name, version_requirement: nil)
+      profile = profile_for(gem_name, version_requirement)
+      return "the gem could not be inspected" unless profile
+
+      "the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?
     end
 
     private
@@ -58,21 +65,36 @@ module GemXray
       "#{gem_name}@#{version_requirement || 'latest'}"
     end
 
-    def gem_sources_for(gem_name, version_requirement)
-      installed = installed_specs_for(gem_name, version_requirement)
-      return installed unless installed.empty?
+    # nil when the gem is neither installed nor downloadable.
+    def profile_for(gem_name, version_requirement)
+      key = cache_key(gem_name, version_requirement)
+      return @profiles[key] if @profiles.key?(key)
 
-      remote_package = remote_package_for(gem_name, version_requirement)
-      remote_package ? [remote_package] : []
+      source = installed_spec_for(gem_name, version_requirement) || remote_package_for(gem_name, version_requirement)
+      @profiles[key] = source && build_profile(source)
     end
 
-    def installed_specs_for(gem_name, version_requirement)
+    def build_profile(source)
+      roots = source.require_paths.map { |path| File.join(source.full_gem_path, path) }
+      files = roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }.first(MAX_FILES)
+      contents = files.filter_map { |root, path| read_source(File.join(root, path)) }
+
+      # "Net" merely holds Net::IMAP, whereas a reopened Enumerable without members of its own is an extension.
+      shared, constants = contents.flat_map { |content| extract_constants(content) }.uniq.partition { |name| shared?(name) }
+
+      Profile.new(
+        require_paths: files.map { |_root, path| path.delete_suffix(".rb") },
+        executables: Array(source.executables),
+        constants: constants,
+        railtie: contents.any? { |content| content.match?(RAILTIE_PATTERN) },
+        extends_others: shared.any? { |name| constants.none? { |constant| constant.start_with?("#{name}::") } } ||
+                         contents.any? { |content| content.match?(EXTENSION_PATTERN) }
+      )
+    end
+
+    def installed_spec_for(gem_name, version_requirement)
       requirement = build_requirement(version_requirement)
-      Gem::Specification.find_all_by_name(gem_name).select do |spec|
-        requirement.satisfied_by?(spec.version)
-      end
-    rescue StandardError
-      []
+      Gem::Specification.find_all_by_name(gem_name).find { |spec| requirement.satisfied_by?(spec.version) }
     end
 
     def remote_package_for(gem_name, version_requirement)
@@ -93,7 +115,9 @@ module GemXray
       FileUtils.mkdir_p(cache_download_dir)
       gem_path = remote_fetcher.download(spec, source.uri, cache_download_dir)
       unpacked_path = unpack_gem(spec, gem_path)
-      @remote_package_cache[key] = RemotePackage.new(full_gem_path: unpacked_path, require_paths: Array(spec.require_paths))
+      @remote_package_cache[key] = RemotePackage.new(
+        full_gem_path: unpacked_path, require_paths: Array(spec.require_paths), executables: Array(spec.executables)
+      )
     rescue Gem::RemoteFetcher::FetchError, Gem::GemNotFoundException
       @remote_fetch_available = false
       @remote_package_cache[key] = nil
@@ -135,44 +159,25 @@ module GemXray
       [camelized.join, camelized.join("::")].uniq
     end
 
-    def extract_constants(spec, gem_name)
-      gem_files_for(spec, gem_name).flat_map do |path|
-        File.readlines(path, chomp: true, encoding: "utf-8").filter_map do |line|
-          line[CONSTANT_PATTERN, 1]
-        end
-      rescue StandardError
-        []
-      end.uniq
+    # Indentation gives the nesting, which avoids parsing every file of a gem.
+    def extract_constants(content)
+      nesting = []
+      content.scan(CONSTANT_PATTERN).map do |indent, name|
+        nesting.pop while nesting.any? && nesting.last.first >= indent.length
+        nesting.push([indent.length, name])
+        nesting.map(&:last).join("::")
+      end
     end
 
-    def gem_files_for(spec, gem_name)
-      require_roots = spec.require_paths.map { |path| File.join(spec.full_gem_path, path) }
-      candidates = preferred_entry_files(require_roots, gem_name)
-      return candidates unless candidates.empty?
-
-      all_ruby_files_for(spec, gem_name)
+    # Constants that already exist here belong to Ruby itself rather than to the gem.
+    def shared?(name)
+      !name.include?("::") && (SHARED_NAMESPACES.include?(name) || Object.const_defined?(name))
     end
 
-    def all_ruby_files_for(spec, gem_name)
-      require_roots = spec.require_paths.map { |path| File.join(spec.full_gem_path, path) }
-      preferred_entry_files(require_roots, gem_name) + require_roots.flat_map do |root|
-        Dir.glob(File.join(root, "**/*.rb"))
-      end.take(100)
-    end
-
-    def preferred_entry_files(require_roots, gem_name)
-      basenames = [
-        gem_name,
-        gem_name.tr("-", "/"),
-        gem_name.tr("-", "_")
-      ].uniq
-
-      basenames.flat_map do |basename|
-        require_roots.filter_map do |root|
-          path = File.join(root, "#{basename}.rb")
-          path if File.exist?(path)
-        end
-      end.uniq
+    def read_source(path)
+      File.read(path, encoding: "utf-8").scrub
+    rescue SystemCallError
+      nil
     end
 
     def camelize(value)

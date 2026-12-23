@@ -7,7 +7,7 @@ module GemXray
         annotate annotaterb better_errors binding_of_caller brakeman bundler-audit byebug codecov
         database_consistency debug derailed_benchmarks erb_lint factory_bot factory_bot_rails faker foreman haml_lint
         i18n-tasks irb kamal lefthook listen overcommit parallel_tests racc rake rbs reek rspec rspec-core rspec-rails
-        ruby-lsp ruby-prof rubycritic slim_lint solargraph sorbet stackprof steep tapioca yard
+        rbtrace memory_profiler ruby-lsp ruby-prof rubycritic slim_lint solargraph sorbet stackprof steep tapioca yard
       ].freeze
       # Plugins of these tools are loaded by the tool itself.
       DEV_TOOL_FAMILIES = /\A(?:capistrano|guard|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
@@ -18,23 +18,34 @@ module GemXray
           next if known_dev_tool?(gem_entry.name)
           next if gem_used?(gem_entry)
 
-          detail =
-            if gem_entry.development_group?
-              "no usage found in code (group :development / :test)"
-            else
-              "no require or constant reference was found in the scanned code"
-            end
+          blind_spot = usage_blind_spot(gem_entry, gems)
 
           build_result(
             gem_entry: gem_entry,
             type: :unused,
-            severity: gem_entry.development_group? ? :warning : :danger,
-            detail: detail
+            severity: gem_entry.development_group? || blind_spot ? :warning : :danger,
+            detail: detail_for(gem_entry, blind_spot)
           )
         end
       end
 
       private
+
+      def usage_blind_spot(gem_entry, gems)
+        host = gems.find { |other| gem_entry.name.start_with?("#{other.name}-", "#{other.name}_") }
+        return "it looks like a plugin of #{host.name}" if host
+
+        gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))
+      end
+
+      def detail_for(gem_entry, blind_spot)
+        detail = if gem_entry.development_group?
+                   "no usage found in code (group :development / :test)"
+                 else
+                   "no require or constant reference was found in the scanned code"
+                 end
+        blind_spot ? "#{detail}; verify manually because #{blind_spot}" : detail
+      end
 
       def known_dev_tool?(gem_name)
         KNOWN_DEV_TOOLS.include?(gem_name) || gem_name.match?(DEV_TOOL_FAMILIES)
@@ -45,8 +56,19 @@ module GemXray
         code_snapshot.require_used?(require_candidates(gem_entry)) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
           code_snapshot.mentioned?(gem_entry.name) ||
-          code_snapshot.constant_used?(constant_candidates(gem_entry)) ||
+          used_through_package?(gem_entry) ||
           autoloaded_gem?(gem_entry)
+      end
+
+      def used_through_package?(gem_entry)
+        version = metadata_version(gem_entry)
+        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: version)
+        executables = gem_metadata_resolver.executables_for(gem_entry.name, version_requirement: version)
+        code_snapshot.constant_used?(constants) ||
+          executables.any? { |name| code_snapshot.mentioned?(name) } ||
+          code_snapshot.requires.intersect?(
+            gem_metadata_resolver.require_paths_for(gem_entry.name, version_requirement: version).to_set
+          )
       end
     end
   end

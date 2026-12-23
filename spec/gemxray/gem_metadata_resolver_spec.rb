@@ -11,7 +11,8 @@ RSpec.describe GemXray::GemMetadataResolver do
       FileUtils.mkdir_p(lib_dir)
       File.write(File.join(lib_dir, "fancy_thing.rb"), "module FancyThing\n  class Engine < Rails::Engine; end\nend\n")
 
-      spec = Struct.new(:full_gem_path, :require_paths, :version).new(dir, ["lib"], Gem::Version.new("1.0.0"))
+      spec = Struct.new(:full_gem_path, :require_paths, :executables, :version)
+                   .new(dir, ["lib"], [], Gem::Version.new("1.0.0"))
 
       allow(Gem::Specification).to receive(:find_all_by_name).with("fancy_thing").and_return([spec])
 
@@ -56,6 +57,35 @@ RSpec.describe GemXray::GemMetadataResolver do
     resolver.constant_candidates_for("another_missing_gem")
 
     expect(spec_fetcher).to have_received(:spec_for_dependency).twice
+  end
+
+  it "qualifies constants and leaves out namespaces that Ruby or Rails owns" do
+    stub_installed_gems(
+      "json-tool" => {
+        "json-tool.rb" => %(require "json/tool"\n),
+        "json/tool.rb" => "module JSON\n  class Tool\n    class Error < StandardError; end\n  end\nend\n"
+      }
+    )
+    resolver = described_class.new
+
+    constants = resolver.constant_candidates_for("json-tool")
+
+    expect(constants).to include("JSON::Tool", "JSON::Tool::Error")
+    expect(constants).not_to include("JSON", "Error")
+    expect(resolver.require_paths_for("json-tool")).to contain_exactly("json-tool", "json/tool")
+    expect(resolver.usage_blind_spot("json-tool")).to be_nil
+  end
+
+  it "explains when missing references prove nothing" do
+    stub_installed_gems(
+      "native_patch" => { "native_patch.rb" => %(require "native_patch/native_patch"\n) },
+      "grouping" => { "grouping.rb" => "module Grouping\nend\nmodule Enumerable\n  def group_nicely; end\nend\n" },
+      "hooked" => { "hooked.rb" => "module Hooked\nend\nActiveSupport.on_load(:active_record) { extend Hooked }\n" }
+    )
+    resolver = described_class.new
+
+    expect(%w[native_patch grouping hooked].map { |name| resolver.usage_blind_spot(name) }).to all(include("extends other code"))
+    expect(resolver.usage_blind_spot("private_gem")).to include("could not be inspected")
   end
 
   def build_remote_gem(dir, name, version)

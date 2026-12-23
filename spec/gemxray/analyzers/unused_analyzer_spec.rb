@@ -11,17 +11,18 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     )
   end
 
-  def build_snapshot(requires: Set.new, constants: Set.new, dependency_names: Set.new)
+  def build_snapshot(requires: Set.new, constants: Set.new, dependency_names: Set.new, mentions: Set.new)
     GemXray::CodeScanner::Snapshot.new(
       requires: requires,
       constants: constants,
       dependency_names: dependency_names,
+      mentions: mentions,
       files: []
     )
   end
 
   def build_analyzer(config:, snapshot:)
-    parser = instance_double(GemXray::GemfileParser)
+    parser = instance_double(GemXray::GemfileParser, resolved_version: nil)
     described_class.new(
       config: config,
       gemfile_parser: parser,
@@ -135,11 +136,54 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         snapshot = build_snapshot
         analyzer = build_analyzer(config: config, snapshot: snapshot)
 
+        stub_installed_gems("unused_prod_gem" => { "unused_prod_gem.rb" => "module UnusedProdGem\nend\n" })
         gems = [build_gem_entry(name: "unused_prod_gem")]
         results = analyzer.analyze(gems)
 
         expect(results.first.severity).to eq(:danger)
         expect(results.first.reasons.first.detail).to include("no require or constant reference")
+      end
+    end
+
+    it "only warns when the gem cannot be inspected" do
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot)
+
+        result = analyzer.analyze([build_gem_entry(name: "private_gem")]).first
+
+        expect(result.severity).to eq(:warning)
+        expect(result.reasons.first.detail).to include("could not be inspected")
+      end
+    end
+
+    it "only warns about plugins of another gem in the Gemfile" do
+      stub_installed_gems({ "puma-stats" => { "puma/stats.rb" => "module PumaStats\nend\n" } })
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["puma"])))
+
+        results = analyzer.analyze([build_gem_entry(name: "puma"), build_gem_entry(name: "puma-stats")])
+
+        expect(results.map(&:gem_name)).to eq(["puma-stats"])
+        expect(results.first.severity).to eq(:warning)
+        expect(results.first.reasons.first.detail).to include("plugin of puma")
+      end
+    end
+
+    it "finds usage through the files and executables that the gem ships" do
+      stub_installed_gems(
+        { "multi-tool" => { "other_name/entry.rb" => "module OtherName\nend\n" } }, ["multi"]
+      )
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        config = build_config(dir)
+        used = [
+          build_snapshot(requires: Set.new(["other_name/entry"])),
+          build_snapshot(constants: Set.new(["OtherName::Thing"])),
+          build_snapshot(mentions: Set.new(["multi"]))
+        ]
+
+        used.each do |snapshot|
+          expect(build_analyzer(config: config, snapshot: snapshot).analyze([build_gem_entry(name: "multi-tool")])).to be_empty
+        end
       end
     end
 

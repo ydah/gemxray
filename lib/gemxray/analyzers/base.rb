@@ -82,14 +82,14 @@ module GemXray
         gem_entry.require_names.uniq
       end
 
-      def constant_candidates(gem_entry)
-        gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: gem_entry.version)
+      def metadata_version(gem_entry)
+        (gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version)&.to_s
       end
 
       def autoloaded_gem?(gem_entry)
         return true if AUTOLOADED_GEMS.include?(gem_entry.name)
 
-        gem_metadata_resolver.railtie?(gem_entry.name, version_requirement: gem_entry.version)
+        gem_metadata_resolver.railtie?(gem_entry.name, version_requirement: metadata_version(gem_entry))
       end
     end
   end
