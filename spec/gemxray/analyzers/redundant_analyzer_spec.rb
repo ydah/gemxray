@@ -39,4 +39,31 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
       expect(result).to be_nil
     end
   end
+
+  it "only counts parents that are installed whenever the gem is" do
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          rack (3.0.0)
+          rack-test (2.1.0)
+            rack (>= 1.3)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        rack
+        rack-test
+    LOCK
+    redundant_names = lambda do |gemfile|
+      with_project("Gemfile" => gemfile, "Gemfile.lock" => lock) do |dir|
+        GemXray::Scanner.new(build_config(dir, only: ["redundant"])).run.results.map(&:gem_name)
+      end
+    end
+
+    expect(redundant_names.call(%(gem "rack"\ngem "rack-test", group: :test\n))).to eq([])
+    expect(redundant_names.call(%(gem "rack", group: :test\ngem "rack-test", group: :test\n))).to eq(["rack"])
+    expect(redundant_names.call(%(gem "rack", group: :test\ngem "rack-test"\n))).to eq(["rack"])
+  end
 end

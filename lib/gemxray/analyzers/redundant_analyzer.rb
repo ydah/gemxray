@@ -4,14 +4,12 @@ module GemXray
   module Analyzers
     class RedundantAnalyzer < Base
       def analyze(gems)
-        gem_names = gems.map(&:name)
-
         gems.filter_map do |gem_entry|
           next if skipped?(gem_entry)
 
           path = dependency_resolver.find_parent(
             target: gem_entry.name,
-            roots: gem_names - [gem_entry.name],
+            roots: gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name),
             max_depth: config.redundant_depth
           )
           next unless path
@@ -40,6 +38,14 @@ module GemXray
       end
 
       private
+
+      # A parent in :test does not provide the gem when only the default group is installed.
+      def installed_with?(parent, gem_entry)
+        return false if parent.name == gem_entry.name
+        return true if parent.groups.empty?
+
+        gem_entry.groups.any? && (gem_entry.groups - parent.groups).empty?
+      end
 
       def compatible_dependency?(gem_entry, edge)
         return true unless gem_entry.pinned_version?
