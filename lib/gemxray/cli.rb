@@ -54,9 +54,11 @@ module GemXray
       return "help" if %w[-h --help].include?(@argv.first)
       return "scan" if @argv.first.start_with?("-")
 
-      return @argv.shift if COMMANDS.include?(@argv.first)
+      command = @argv.shift
+      return command if COMMANDS.include?(command)
 
-      "scan"
+      suggestion = DidYouMean::SpellChecker.new(dictionary: COMMANDS).correct(command).first if defined?(DidYouMean)
+      raise Error, "unknown command: #{command}#{" (did you mean #{suggestion}?)" if suggestion}"
     end
 
     def run_scan(argv)
@@ -76,6 +78,7 @@ module GemXray
       options = parse_clean_options(argv)
       config = Config.load(options)
       report = Scanner.new(config, cleanup_only: true).run
+      print_warnings(report)
       cleanup_results = report.results.select(&:cleanup_candidate?)
       candidates = config.auto_fix? ? cleanup_results.select(&:auto_removable?) : interactive_selection(cleanup_results)
 
@@ -100,6 +103,7 @@ module GemXray
       options = parse_pr_options(argv)
       config = Config.load(options)
       report = Scanner.new(config, cleanup_only: true).run
+      print_warnings(report)
       cleanup_results = report.results.select(&:cleanup_candidate?)
       raise Error, "no PR candidates were found" if cleanup_results.empty?
 

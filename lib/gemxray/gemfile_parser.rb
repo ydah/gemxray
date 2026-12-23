@@ -8,14 +8,17 @@ module GemXray
 
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
 
-    attr_reader :gemfile_path, :lockfile_path
+    attr_reader :gemfile_path, :lockfile_path, :warnings
 
     def initialize(gemfile_path)
       @gemfile_path = File.expand_path(gemfile_path)
       @lockfile_path = "#{@gemfile_path}.lock"
+      @warnings = []
     end
 
     def parse
+      raise Error, "Gemfile not found: #{gemfile_path}" unless File.file?(gemfile_path)
+
       @parse ||= begin
         dependencies = bundler_dependencies
         metadata = source_metadata.group_by(&:name)
@@ -89,7 +92,9 @@ module GemXray
       dsl.eval_gemfile(gemfile_path)
       own_names = dsl.gemspecs.map(&:name)
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
-    rescue StandardError
+    rescue StandardError => e
+      reason = e.message.lines.map(&:strip).find { |line| !line.empty? }
+      warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{reason}"
       []
     end
 

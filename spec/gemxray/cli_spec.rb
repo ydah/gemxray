@@ -288,6 +288,21 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "rejects unknown commands instead of scanning" do
+    err = StringIO.new
+
+    expect(described_class.start(["sacn"], out: StringIO.new, err: err, stdin: StringIO.new)).to eq(1)
+    expect(err.string).to include("unknown command: sacn")
+  end
+
+  it "explains that the Gemfile is missing" do
+    err = StringIO.new
+    code = described_class.start(["scan", "--gemfile", "/nonexistent/Gemfile"], out: StringIO.new, err: err, stdin: StringIO.new)
+
+    expect(code).to eq(1)
+    expect(err.string).to eq("Error: Gemfile not found: /nonexistent/Gemfile\n")
+  end
+
   it "writes a starter config with init" do
     with_project("Gemfile" => 'source "https://rubygems.org"') do |project_dir|
       out = StringIO.new
@@ -359,6 +374,7 @@ RSpec.describe GemXray::CLI do
     with_project(sample_project_files) do |project_dir|
       report = instance_double(
         GemXray::Report,
+        warnings: [],
         results: [
           GemXray::Result.new(
             gem_name: "net-imap",

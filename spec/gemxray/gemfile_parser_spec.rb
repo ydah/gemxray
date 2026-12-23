@@ -59,4 +59,13 @@ RSpec.describe GemXray::GemfileParser do
       expect(gems.map(&:name)).to contain_exactly("minitest", "rake")
     end
   end
+
+  it "warns when it has to read the Gemfile without evaluating it" do
+    with_project("Gemfile" => %(gem "rake"\nraise "boom"\n)) do |project_dir|
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+
+      expect(parser.parse.map(&:name)).to eq(["rake"])
+      expect(parser.warnings).to include(/could not be evaluated.*boom/)
+    end
+  end
 end

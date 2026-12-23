@@ -38,7 +38,8 @@ module GemXray
       },
       archive: {
         enabled: true,
-        github_token_env: "GITHUB_TOKEN"
+        github_token_env: "GITHUB_TOKEN",
+        overrides: {}
       },
       security: {
         enabled: true,
@@ -113,23 +114,38 @@ module GemXray
         overrides: {}
     YAML
 
-    attr_reader :config_path, :cache_ttl, :gemfile_path, :format, :only, :severity_threshold, :whitelist,
+    attr_reader :warnings, :config_path, :cache_ttl, :gemfile_path, :format, :only, :severity_threshold, :whitelist,
                 :scan_dirs, :overrides, :redundant_depth, :github, :ci_fail_threshold,
                 :license, :archive, :security, :deprecated, :unmaintained
 
     def self.load(options = {})
       raw_options = symbolize_keys(options)
-      config_path = raw_options.delete(:config_path) || DEFAULT_CONFIG_PATH
+      explicit_path = raw_options.delete(:config_path)
+      raise Error, "config file not found: #{explicit_path}" if explicit_path && !File.file?(explicit_path)
+
+      config_path = explicit_path || DEFAULT_CONFIG_PATH
       file_options = load_file_config(config_path)
       merged = deep_merge(DEFAULTS, deep_merge(file_options, raw_options))
 
-      new(merged, config_path: config_path)
+      new(merged, config_path: config_path, warnings: unknown_key_warnings(file_options, config_path))
     end
 
     def self.load_file_config(path)
       return {} unless path && File.exist?(path)
 
-      symbolize_keys(YAML.safe_load(File.read(path), aliases: true) || {})
+      options = symbolize_keys(YAML.safe_load(File.read(path), aliases: true) || {})
+      raise Error, "#{path} must contain a mapping of settings" unless options.is_a?(Hash)
+
+      options
+    rescue Psych::Exception => e
+      raise Error, "#{path} is not valid YAML: #{e.message}"
+    end
+
+    def self.unknown_key_warnings(options, path)
+      nested = options.select { |key, value| DEFAULTS[key].is_a?(Hash) && DEFAULTS[key].any? && value.is_a?(Hash) }
+      unknown = options.keys - DEFAULTS.keys - [:version]
+      unknown += nested.flat_map { |key, value| (value.keys - DEFAULTS[key].keys).map { |name| "#{key}.#{name}" } }
+      unknown.map { |name| "unknown setting in #{path}: #{name}" }
     end
 
     def self.symbolize_keys(value)
@@ -151,14 +167,17 @@ module GemXray
           deep_merge(left_value, right_value)
         elsif left_value.is_a?(Array) && right_value.is_a?(Array)
           (left_value + right_value).uniq
+        elsif right_value.nil? && left_value.is_a?(Enumerable)
+          left_value
         else
           right_value
         end
       end
     end
 
-    def initialize(options, config_path:)
+    def initialize(options, config_path:, warnings: [])
       @config_path = config_path
+      @warnings = warnings
       @gemfile_path = File.expand_path(options.fetch(:gemfile_path))
       @format = options.fetch(:format).to_s
       @only = normalize_only(options[:only])
@@ -166,7 +185,7 @@ module GemXray
       @ci_fail_threshold = normalize_severity(options.fetch(:ci_fail_on))
       @whitelist = Array(options[:whitelist]).map(&:to_s).uniq
       @scan_dirs = (DEFAULT_SCAN_DIRS + Array(options[:scan_dirs]).map(&:to_s)).uniq
-      @overrides = options.fetch(:overrides, {})
+      @overrides = validate_overrides(options.fetch(:overrides))
       @redundant_depth = options.fetch(:redundant_depth).to_i
       @cache_ttl = options.fetch(:cache_ttl).to_i
       @github = options.fetch(:github)
@@ -314,6 +333,14 @@ module GemXray
     end
 
     private
+
+    def validate_overrides(overrides)
+      overrides.each do |gem_name, override|
+        next if override.is_a?(Hash)
+
+        raise Error, "overrides.#{gem_name} must be a mapping such as { severity: ignore }"
+      end
+    end
 
     def github_token(section)
       name = section.fetch(:github_token_env, "GITHUB_TOKEN")

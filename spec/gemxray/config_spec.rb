@@ -57,6 +57,34 @@ RSpec.describe GemXray::Config do
       end
     end
 
+    def load_yaml(content)
+      with_project("Gemfile" => "", ".gemxray.yml" => content) { |dir| build_config(dir) }
+    end
+
+    it "rejects config files that cannot be used" do
+      expect { described_class.load(config_path: "/nonexistent.yml") }.to raise_error(GemXray::Error, /not found/)
+      expect { load_yaml("whitelist: [a\n") }.to raise_error(GemXray::Error, /not valid YAML/)
+      expect { load_yaml("- a\n") }.to raise_error(GemXray::Error, /must contain a mapping/)
+      expect { load_yaml("overrides:\n  rake: ignore\n") }.to raise_error(GemXray::Error, /overrides.rake must be a mapping/)
+    end
+
+    it "keeps the defaults of sections that are left empty" do
+      config = load_yaml("overrides:\ngithub:\nwhitelist:\n")
+
+      expect(config.github_base_branch).to eq("main")
+      expect(config.ignore_gem?("rake")).to be_falsey
+    end
+
+    it "warns about settings it does not know" do
+      warnings = load_yaml("version: 1\nlicence:\n  enabled: false\nlicense:\n  allow: [MIT]\n").warnings
+
+      expect(warnings).to contain_exactly(/: licence\z/, /: license\.allow\z/)
+    end
+
+    it "ships a template without unknown settings" do
+      expect(load_yaml(described_class::TEMPLATE).warnings).to be_empty
+    end
+
     it "raises on unknown severity" do
       expect {
         described_class.load(gemfile_path: "/tmp/Gemfile", severity: "critical")

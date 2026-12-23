@@ -42,7 +42,7 @@ module GemXray
         rails_version: gemfile_parser.rails_version(gems),
         scanned_at: Time.now.iso8601,
         results: sorted,
-        warnings: analyzers.flat_map(&:warnings) + failure_warnings(http)
+        warnings: config.warnings + gemfile_parser.warnings + analyzers.flat_map(&:warnings) + failure_warnings(http)
       )
     ensure
       http&.close

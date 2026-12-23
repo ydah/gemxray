@@ -197,12 +197,10 @@ module ProjectFixtureHelper
   end
 
   def build_config(project_dir, **options)
-    GemXray::Config.load(
-      {
-        gemfile_path: File.join(project_dir, "Gemfile"),
-        config_path: File.join(project_dir, ".gemxray.yml")
-      }.merge(options)
-    )
+    config_path = File.join(project_dir, ".gemxray.yml")
+    paths = { gemfile_path: File.join(project_dir, "Gemfile") }
+    paths[:config_path] = config_path if File.exist?(config_path)
+    GemXray::Config.load(paths.merge(options))
   end
 end
 
