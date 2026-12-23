@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Scans of large projects use several processor cores.
+- The last line of the terminal report is now in English, `Total: 5 (DANGER: 2, …)` instead of `検出: 5件 (DANGER: 2, …)`.
 - Fix gemxray reporting itself as unused when it is in the Gemfile.
 - Fix text that the Gemfile prints ending up in JSON and YAML output.
 

@@ -25,7 +25,7 @@ module GemXray
 
         summary = report.summary
         lines << SEPARATOR
-        lines << "検出: #{summary[:total]}件 (DANGER: #{summary[:danger]}, WARNING: #{summary[:warning]}, INFO: #{summary[:info]})"
+        lines << "Total: #{summary[:total]} (DANGER: #{summary[:danger]}, WARNING: #{summary[:warning]}, INFO: #{summary[:info]})"
         lines.join("\n")
       end
     end

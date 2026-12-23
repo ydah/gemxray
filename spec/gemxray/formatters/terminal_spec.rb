@@ -25,7 +25,7 @@ RSpec.describe GemXray::Formatters::Terminal do
     expect(output).to include("[DANGER] net-imap")
     expect(output).to include("├─ unused")
     expect(output).to include("└─ via mail")
-    expect(output).to include("検出: 1件")
+    expect(output).to include("Total: 1 (DANGER: 1, WARNING: 0, INFO: 0)")
   end
 
   it "shows suggestions that go beyond removing the entry" do
