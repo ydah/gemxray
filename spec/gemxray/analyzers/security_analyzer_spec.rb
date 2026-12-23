@@ -184,4 +184,32 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(count.call(["cve-2020-8161"])).to eq(0)
     end
   end
+
+  it "names the Gemfile entry that installs a vulnerable indirect dependency" do
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          dashboard (1.0.0)
+            sinatra
+          rack (2.0.8)
+          sinatra (2.0.0)
+            rack
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        dashboard
+    LOCK
+    files = { "Gemfile" => %(source "https://rubygems.org"\ngem "dashboard"\n), "Gemfile.lock" => lock }
+    with_project(files.merge(advisory_db_files(gem_name: "rack"))) do |dir|
+      config = build_config(dir, only: ["security"], security: { advisory_db_path: File.join(dir, "advisory-db") })
+
+      result = GemXray::Scanner.new(config).run.results.first
+
+      expect(result.reasons.map(&:detail)).to include("installed through dashboard -> sinatra -> rack")
+      expect(result.suggestion).to end_with("or update dashboard")
+    end
+  end
 end

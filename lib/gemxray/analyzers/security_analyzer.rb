@@ -23,7 +23,7 @@ module GemXray
           end
           next if advisories.empty?
 
-          build_security_result(gem_entry, version, advisories)
+          build_security_result(gem_entry, version, advisories, path_to(gem_entry, gems))
         end
       rescue SecurityAdvisoryFetcher::UnavailableError => e
         warnings << e.message
@@ -55,14 +55,21 @@ module GemXray
         )
       end
 
-      def build_security_result(gem_entry, version, advisories)
+      # The chain from a Gemfile entry to a gem that is only installed as a dependency.
+      def path_to(gem_entry, gems)
+        return if gem_entry.line_number || dependency_resolver.nil? || gems.any? { |direct| direct.name == gem_entry.name }
+
+        dependency_resolver.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)&.fetch(:gems)
+      end
+
+      def build_security_result(gem_entry, version, advisories, path)
         first, *rest = advisories
         result = build_result(
           gem_entry: gem_entry,
           type: :security_vulnerability,
           severity: :danger,
           detail: detail_for(gem_entry, version, first),
-          suggestion: suggestion_for(gem_entry, advisories)
+          suggestion: suggestion_for(gem_entry, advisories, path)
         )
 
         rest.each do |advisory|
@@ -70,6 +77,12 @@ module GemXray
             type: :security_vulnerability,
             severity: :danger,
             detail: detail_for(gem_entry, version, advisory)
+          )
+        end
+
+        if path
+          result.add_reason(
+            type: :security_vulnerability, severity: :danger, detail: "installed through #{path.join(' -> ')}"
           )
         end
 
@@ -81,10 +94,10 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}; patched versions: #{advisory.patched_versions_text}"
       end
 
-      def suggestion_for(gem_entry, advisories)
+      def suggestion_for(gem_entry, advisories, path)
         patched_versions = advisories.flat_map(&:patched_versions).uniq
         patched_hint = patched_versions.empty? ? "" : " (#{patched_versions.join(', ')})"
-        "Update #{gem_entry.name} to a patched version#{patched_hint} or update the dependency that brings it in"
+        "Update #{gem_entry.name} to a patched version#{patched_hint} or update #{path ? path.first : 'the dependency that brings it in'}"
       end
     end
   end
