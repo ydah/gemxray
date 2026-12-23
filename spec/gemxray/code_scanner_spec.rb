@@ -206,13 +206,14 @@ RSpec.describe GemXray::CodeScanner do
         "config/database.yml" => "default:\n  adapter: postgresql\n  # adapter: mysql2\n",
         "config/puma.rb" => "threads 1, 5\n",
         "Procfile" => "worker: bundle exec sidekiq\n",
+        "docker_start.sh" => "exec bundle exec good_job start\n",
         "bin/thrust" => %(load Gem.bin_path("thruster", "thrust")\n),
         "app/models/user.rb" => "has_secure_password\n",
         "app/views/index.html.haml" => "%p\n"
       ) do |dir|
         snapshot = described_class.new(build_config(dir)).scan
 
-        expect(%w[pg puma sidekiq thruster bcrypt haml]).to all(satisfy { |name| snapshot.mentioned?(name) })
+        expect(%w[pg puma sidekiq good_job thruster bcrypt haml]).to all(satisfy { |name| snapshot.mentioned?(name) })
         expect(snapshot.mentioned?("mysql2")).to be(false)
       end
     end

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `clean --auto-fix` no longer removes gems that work without being named in the code: those that add validators or helpers to Rails, register with or configure another library, or are picked up by ExecJS or MultiJSON. `unused` now reports them as `warning` instead of `danger`.
+- `unused` finds commands in shell scripts at the top of the project, such as `docker_start.sh`.
+
 ## 0.5.0 (2026-12-24)
 
 - Add `--format overrides`, which prints settings that ignore the current findings. An existing project can start with a clean report and only hear about new findings. Vulnerabilities are never ignored.

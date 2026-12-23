@@ -169,11 +169,17 @@ RSpec.describe GemXray::GemMetadataResolver do
       "grouping" => { "grouping.rb" => "module Grouping\nend\nmodule Enumerable\n  def group_nicely; end\nend\n" },
       "hooked" => { "hooked.rb" => "module Hooked\nend\nActiveSupport.on_load(:active_record) { extend Hooked }\n" },
       "login" => { "login.rb" => %(class Login\nend\nNet::IMAP.add_authenticator("LOGIN2", Login)\n) },
-      "registry" => { "registry.rb" => "class Registry\nend\nRegistry.register(:default)\n" }
+      "tracker" => { "tracker.rb" => "class Tracker\nend\nHost::Registry.add_issue_tracker(Tracker)\n" },
+      "tool_vendored" => { "tool_vendored.rb" => "module ToolVendored\nend\nTool.command = '/bin/tool'\n" },
+      "form_errors" => { "form_errors.rb" => "class ActionView::Base\n  include Messages\nend\n" },
+      "isbn" => { "isbn.rb" => "module Isbn\n  class IsbnFormatValidator < ActiveModel::EachValidator\n  end\nend\n" },
+      "helpers" => { "helpers.rb" => "module Extra\nend\nHost::Helpers.send(:include, Extra)\n" },
+      "registry" => { "registry.rb" => "class Registry\nend\nRegistry.register(:default)\nRegistry.size = 1\n# Other.size = 1\nRack::Mime == 1\n" }
     )
     resolver = described_class.new
 
-    expect(%w[native_patch grouping hooked login].map { |name| resolver.usage_blind_spot(name) }).to all(include("extends other code"))
+    extensions = %w[native_patch grouping hooked login tracker tool_vendored form_errors isbn helpers]
+    expect(extensions.reject { |name| resolver.usage_blind_spot(name).to_s.include?("extends other code") }).to eq([])
     expect(resolver.usage_blind_spot("registry")).to be_nil
     expect(resolver.usage_blind_spot("private_gem")).to include("could not be inspected")
   end

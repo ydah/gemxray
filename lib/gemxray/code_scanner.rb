@@ -19,7 +19,7 @@ module GemXray
     MAX_PROCESSES = 8
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
-      .*.yml .*.yaml .rspec .yardopts .pryrc .irbrc .simplecov lefthook.yml Procfile* Dockerfile* Capfile Guardfile
+      .*.yml .*.yaml .rspec .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
       bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
     ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze

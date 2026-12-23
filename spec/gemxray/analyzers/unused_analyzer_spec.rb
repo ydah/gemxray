@@ -199,6 +199,23 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "only warns about gems that an installed gem picks up by itself" do
+      stub_installed_gems({ "mini_racer" => { "mini_racer.rb" => "module MiniRacer\nend\n" } })
+      with_project("Gemfile" => "") do |dir|
+        result = lambda do |locked|
+          parser = instance_double(GemXray::GemfileParser)
+          allow(parser).to receive(:resolved_version) { |name| Gem::Version.new("1.0.0") if locked.include?(name) }
+          described_class.new(config: build_config(dir), gemfile_parser: parser, code_snapshot: build_snapshot,
+                              gem_metadata_resolver: GemXray::GemMetadataResolver.new)
+                         .analyze([build_gem_entry(name: "mini_racer")]).first
+        end
+
+        expect(result.call(%w[mini_racer]).severity).to eq(:danger)
+        expect(result.call(%w[mini_racer execjs])).to have_attributes(severity: :warning)
+        expect(result.call(%w[mini_racer execjs]).reasons.first.detail).to include("execjs uses it when it is installed")
+      end
+    end
+
     it "looks into the components of a gem that only bundles others" do
       stub_installed_gems(
         { "pager" => { "pager.rb" => %(require "pager-core"\n) }, "pager-core" => { "pager-core.rb" => "module Paging\nend\n" } }

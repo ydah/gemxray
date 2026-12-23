@@ -12,6 +12,9 @@ module GemXray
       # Plugins of these tools are loaded by the tool itself.
       DEV_TOOL_FAMILIES = /\A(?:capistrano|danger|guard|pronto|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
 
+      # Libraries that try to load these gems and work without them.
+      OPTIONAL_BACKENDS = { "mini_racer" => "execjs", "therubyracer" => "execjs", "oj" => "multi_json", "yajl-ruby" => "multi_json" }.freeze
+
       def initialize(**)
         super
         @requirers_lock = Mutex.new
@@ -39,6 +42,9 @@ module GemXray
       def usage_blind_spot(gem_entry, gems)
         host = gems.find { |other| gem_entry.name.start_with?("#{other.name}-", "#{other.name}_") }
         return "it looks like a plugin of #{host.name}" if host
+
+        library = OPTIONAL_BACKENDS[gem_entry.name]
+        return "#{library} uses it when it is installed" if library && gemfile_parser.resolved_version(library)
 
         undeclared_need(gem_entry, gems) ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))
