@@ -8,9 +8,11 @@ require "rubygems/spec_fetcher"
 
 module GemXray
   class GemMetadataResolver
-    CONSTANT_PATTERN = /^([ \t]*)(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
+    # Matching the line break is much faster than ^, so the content needs a leading one.
+    CONSTANT_PATTERN = /\n([ \t]*+)(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
     EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|\b[A-Z][\w:]*\.(?:include|prepend|extend|class_eval)\b/.freeze
+    METHOD_DEFINITION_PATTERN = /\bdef (?:self\.)?([a-z][a-z0-9]*_\w+)/.freeze
     MAX_FILES = 500
     MAX_FAILURES = 3
     MANIFEST = ".gemxray.json"
@@ -19,7 +21,7 @@ module GemXray
       ActionCable ActionController ActionDispatch ActionMailer ActionPack ActionText ActionView ActiveJob ActiveModel
       ActiveRecord ActiveStorage ActiveSupport Rack Rails
     ].freeze
-    Profile = Struct.new(:require_paths, :requires, :executables, :constants, :railtie, :extends_others, keyword_init: true)
+    Profile = Struct.new(:require_paths, :requires, :executables, :constants, :method_names, :railtie, :extends_others, keyword_init: true)
     RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, keyword_init: true)
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
@@ -58,6 +60,13 @@ module GemXray
 
     def executables_for(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.executables || []
+    end
+
+    # Methods such as has_closure_tree that share a word with the name of the gem, which rules out chance matches.
+    def characteristic_methods_for(gem_name, version_requirement: nil)
+      words = gem_name.downcase.split(/[-_]/).select { |word| word.length >= 4 }
+      names = profile_for(gem_name, version_requirement)&.method_names || []
+      names.select { |name| words.any? { |word| name.delete("_").include?(word) } }
     end
 
     def railtie?(gem_name, version_requirement: nil)
@@ -102,6 +111,7 @@ module GemXray
         requires: contents.flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
         executables: Array(source.executables),
         constants: constants,
+        method_names: contents.flat_map { |content| content.scan(METHOD_DEFINITION_PATTERN).flatten }.uniq,
         railtie: contents.any? { |content| content.match?(RAILTIE_PATTERN) },
         extends_others: shared.any? { |name| constants.none? { |constant| constant.start_with?("#{name}::") } } ||
                          contents.any? { |content| content.match?(EXTENSION_PATTERN) }
@@ -156,6 +166,8 @@ module GemXray
       # RubyGems silently downloads into the user's gem directory when the target does not exist.
       FileUtils.mkdir_p(cache_download_dir)
       unpack_gem(spec, remote_fetcher.download(spec, source_uri, cache_download_dir))
+    ensure
+      FileUtils.rm_f(File.join(cache_download_dir, "cache", spec.file_name))
     end
 
     def exact_version?(value)
@@ -224,7 +236,7 @@ module GemXray
     # Indentation gives the nesting, which avoids parsing every file of a gem.
     def extract_constants(content)
       nesting = []
-      content.scan(CONSTANT_PATTERN).map do |indent, name|
+      "\n#{content}".scan(CONSTANT_PATTERN).map do |indent, name|
         nesting.pop while nesting.any? && nesting.last.first >= indent.length
         nesting.push([indent.length, name])
         nesting.map(&:last).join("::")

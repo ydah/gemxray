@@ -21,6 +21,9 @@
 - `clean --auto-fix` only removes a gem when the removal finding itself is `danger`.
 - Fix `unused` reporting gems that are used through namespaced constants, executables, config files, database adapters, or files whose names differ from the gem name.
 - `unused` scans the whole project instead of a fixed list of directories, so gems used in places such as `plugins/` or the components of a monorepo are recognized. `scan_dirs` is only needed for directories that are left out, such as `vendor/engines`.
+- `unused` recognizes declarations that a gem adds to other classes, such as `has_closure_tree` or `counter_culture`, and adapters in templates such as `config/database.yml.mysql`.
+- `unused` only warns about gems that another gem requires without declaring the dependency, such as `daemons` for `delayed_job`, and names that gem.
+- `missing` leaves out scripts with a shebang, which may run without Bundler.
 - `unused` recognizes gems like `kaminari` through the components they bundle, and only warns about gems that ship with Ruby, because other gems may need them.
 - `unused` reports gems that cannot be inspected, extend other code, or plug into another gem as `warning` instead of `danger`.
 - Fix `version` recommending the removal of bundled gems, which Bundler only loads when the Gemfile lists them. The gem lists now ship with gemxray, so no download is needed.

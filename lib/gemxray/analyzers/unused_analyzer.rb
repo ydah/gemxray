@@ -10,7 +10,12 @@ module GemXray
         flamegraph rb-fsevent rb-inotify rb-kqueue rbtrace memory_profiler ruby-lsp ruby-prof rubycritic slim_lint solargraph sorbet stackprof steep tapioca yard
       ].freeze
       # Plugins of these tools are loaded by the tool itself.
-      DEV_TOOL_FAMILIES = /\A(?:capistrano|guard|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
+      DEV_TOOL_FAMILIES = /\A(?:capistrano|danger|guard|pronto|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
+
+      def initialize(**)
+        super
+        @requirers_lock = Mutex.new
+      end
 
       def analyze(gems)
         concurrent_filter_map(gems) do |gem_entry|
@@ -35,16 +40,28 @@ module GemXray
         host = gems.find { |other| gem_entry.name.start_with?("#{other.name}-", "#{other.name}_") }
         return "it looks like a plugin of #{host.name}" if host
 
-        return "other gems may need it because it ships with Ruby" if silently_needed?(gem_entry, gems)
-
-        gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        undeclared_need(gem_entry, gems) ||
+          gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))
       end
 
-      # Gems tend to require bundled gems without declaring them, which only matters when nothing else installs them.
-      def silently_needed?(gem_entry, gems)
-        return false unless stdgems_client&.bundled_gem?(gem_entry.name)
+      # Gems may require others without declaring them, which only matters when nothing else installs those.
+      def undeclared_need(gem_entry, gems)
+        return if dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
+        return "other gems may need it because it ships with Ruby" if stdgems_client&.bundled_gem?(gem_entry.name)
+        return if gem_entry.development_group?
 
-        dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY).nil?
+        requirers = requirers_among(gems).values_at(*require_candidates(gem_entry)).compact.flatten - [gem_entry.name]
+        "#{requirers.first} requires it without declaring the dependency" if requirers.any?
+      end
+
+      # Maps each required feature to the gems that require it. All gems are inspected once, and only when needed.
+      def requirers_among(gems)
+        @requirers_lock.synchronize do
+          @requirers ||= concurrent_filter_map(gems) do |gem_entry|
+            features = gem_metadata_resolver.requires_of(gem_entry.name, version_requirement: metadata_version(gem_entry))
+            features&.map { |feature| [feature, gem_entry.name] }
+          end.flatten(1).group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
+        end
       end
 
       def detail_for(gem_entry, blind_spot)
@@ -82,7 +99,9 @@ module GemXray
       def used_through_package?(gem_name, version)
         constants = gem_metadata_resolver.constant_candidates_for(gem_name, version_requirement: version)
         executables = gem_metadata_resolver.executables_for(gem_name, version_requirement: version)
+        methods = gem_metadata_resolver.characteristic_methods_for(gem_name, version_requirement: version)
         code_snapshot.constant_used?(constants) ||
+          code_snapshot.method_names.intersect?(methods.to_set) ||
           executables.any? { |name| code_snapshot.mentioned?(name) } ||
           code_snapshot.requires.intersect?(
             gem_metadata_resolver.require_paths_for(gem_name, version_requirement: version).to_set

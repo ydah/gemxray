@@ -55,6 +55,10 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan({ "lib/export.rb" => %(require("csv")\n) }).map(&:gem_name)).to eq(["csv"])
   end
 
+  it "leaves out scripts that are run directly" do
+    expect(scan({ "extra/tool.rb" => %(#!/usr/bin/env ruby\nrequire "getoptlong"\n) })).to be_empty
+  end
+
   it "stays silent without a lockfile" do
     with_project("Gemfile" => "", "lib/export.rb" => %(require "csv"\n)) do |dir|
       expect(GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results).to be_empty

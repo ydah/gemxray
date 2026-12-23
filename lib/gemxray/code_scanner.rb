@@ -17,18 +17,20 @@ module GemXray
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
       .*.yml .*.yaml .rspec .yardopts .pryrc .irbrc .simplecov lefthook.yml Procfile* Dockerfile* Capfile Guardfile
-      bin/* script/* config/*.rb config/*.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
+      bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
     ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {
-      "bcrypt" => %w[has_secure_password],
+      "bcrypt" => %w[has_secure_password BCrypt],
       "capybara" => %w[driven_by],
       "dalli" => %w[mem_cache_store],
+      "fog-aws" => %w[fog_credentials fog_provider],
       "google-cloud-storage" => %w[GCS],
       "aws-sdk-s3" => %w[S3],
       "hiredis-client" => %w[hiredis],
       "image_processing" => %w[has_one_attached has_many_attached],
+      "omniauth" => %w[omniauthable],
       "pg" => %w[postgresql postgis],
       "redis" => %w[redis_cache_store],
       "ruby-vips" => %w[vips],
@@ -45,16 +47,20 @@ module GemXray
       )
     /x.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
+    # Calls at the start of a line, such as class-level declarations, and calls with a receiver.
+    METHOD_PATTERN = /(?:\n[ \t]*+|\.)([a-z][a-z0-9]*+_\w+)/.freeze
     GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([^"']+)["']/.freeze
 
     class Snapshot
-      attr_reader :requires, :constants, :dependency_names, :mentions, :files
+      attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :files
 
-      def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, require_locations: [])
+      def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, method_names: Set.new,
+                     require_locations: [])
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
         @mentions = mentions
+        @method_names = method_names
         @files = files
         @require_locations = require_locations
         @require_index = expand_prefixes(requires, "/").to_set
@@ -129,6 +135,7 @@ module GemXray
         constants: collect(payloads, :constants),
         dependency_names: collect(payloads, :dependency_names),
         mentions: collect(payloads, :mentions).merge(mention_files.flat_map { |path| scan_mentions(path) }),
+        method_names: collect(payloads, :method_names),
         files: files,
         require_locations: require_locations(payloads)
       )
@@ -142,9 +149,9 @@ module GemXray
       payloads.each_with_object(Set.new) { |payload, values| values.merge(payload.fetch(key)) }
     end
 
-    # Files that rescue LoadError cope with a library that is not there.
+    # Files that rescue LoadError cope with a library that is not there, and scripts may run without Bundler.
     def require_locations(payloads)
-      payloads.reject { |payload| payload.fetch(:rescues_load_error) }.flat_map do |payload|
+      payloads.reject { |payload| payload.fetch(:standalone) }.flat_map do |payload|
         payload.fetch(:requires).map { |feature| [feature, payload.fetch(:path)] }
       end
     end
@@ -188,10 +195,12 @@ module GemXray
       return unless content
 
       extension = File.extname(path)
+      standalone = content.include?("LoadError") || content.start_with?("#!")
       content = strip_comment_lines(content) if ruby_file?(path)
       {
         path: path,
-        rescues_load_error: content.include?("LoadError"),
+        standalone: standalone,
+        method_names: content.scan(METHOD_PATTERN).flatten.uniq,
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq,
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,

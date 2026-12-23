@@ -157,6 +157,35 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "recognizes declarations that the gem adds to other classes" do
+      code = "module ClosureTree\n  def has_closure_tree; end\n  def update_order_value; end\nend\n"
+      stub_installed_gems({ "closure_tree" => { "closure_tree.rb" => code } })
+      with_project("Gemfile" => %(source "https://rubygems.org"\ngem "closure_tree"\n)) do |dir|
+        unused = lambda do |source|
+          FileUtils.mkdir_p(File.join(dir, "app"))
+          File.write(File.join(dir, "app/item.rb"), source)
+          GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results.map(&:gem_name)
+        end
+
+        expect(unused.call("class Item\n  has_closure_tree\nend\n")).to be_empty
+        expect(unused.call("class Item\n  # has_closure_tree\n  update_order_value\nend\n")).to eq(["closure_tree"])
+      end
+    end
+
+    it "only warns about gems that another gem requires without declaring them" do
+      stub_installed_gems(
+        { "settings" => { "settings.rb" => %(def toml\n  require "toml-parser"\nend\n) },
+          "toml-parser" => { "toml-parser.rb" => "module Toml\nend\n" } }
+      )
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["settings"])))
+        result = analyzer.analyze([build_gem_entry(name: "settings"), build_gem_entry(name: "toml-parser")]).first
+
+        expect(result).to have_attributes(gem_name: "toml-parser", severity: :warning)
+        expect(result.reasons.first.detail).to include("settings requires it without declaring the dependency")
+      end
+    end
+
     it "looks into the components of a gem that only bundles others" do
       stub_installed_gems(
         { "pager" => { "pager.rb" => %(require "pager-core"\n) }, "pager-core" => { "pager-core.rb" => "module Paging\nend\n" } }
