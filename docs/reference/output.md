@@ -26,7 +26,7 @@ $ gemxray scan --only security --format json
 
 ```json
 {
-  "version": "0.5.0",
+  "version": "0.5.1",
   "ruby_version": "3.4.9",
   "rails_version": "8.1.4.1",
   "scanned_at": "2026-12-23T23:28:22+09:00",
