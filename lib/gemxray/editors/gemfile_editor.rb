@@ -73,7 +73,7 @@ module GemXray
       attr_reader :gemfile_path
 
       def gem_line?(line, gem_name)
-        line && line.match?(/^\s*gem\s+["']#{Regexp.escape(gem_name)}["']/)
+        line && line.match?(/^\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
       end
 
       def comment_summary(result)

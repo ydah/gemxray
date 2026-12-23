@@ -162,6 +162,8 @@ module GemXray
 
         message = [stderr, stdout].map(&:strip).reject(&:empty?).first
         raise Error, "#{command.join(' ')} failed: #{message}"
+      rescue Errno::ENOENT
+        raise Error, "#{command.first} is not installed"
       end
 
       def relative_path(path)
@@ -182,13 +184,14 @@ module GemXray
         config.github_labels.each { |label| command += ["--label", label] }
         config.github_reviewers.each { |reviewer| command += ["--reviewer", reviewer] }
         run!(*command).strip
-      rescue Error
+      rescue Error => e
+        @gh_failure = e.message
         nil
       end
 
       def create_pull_request_with_api(title:, body:, branch_name:)
         token = ENV["GH_TOKEN"] || ENV["GITHUB_TOKEN"]
-        raise Error, "gh is unavailable and no GitHub token is configured for API fallback" if token.to_s.empty?
+        raise Error, "#{@gh_failure} (set GH_TOKEN or GITHUB_TOKEN to use the GitHub API instead)" if token.to_s.empty?
 
         client = GithubApiClient.new(token: token, repository: repository_slug)
         client.create_pull_request(

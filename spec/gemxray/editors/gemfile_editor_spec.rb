@@ -74,4 +74,16 @@ RSpec.describe GemXray::Editors::GemfileEditor do
       expect(File.read(gemfile_path)).to eq(before)
     end
   end
+
+  it "removes entries written with parentheses" do
+    with_project("Gemfile" => %(gem("foo", "1.0")\ngem "bar"\n)) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      result = GemXray::Result.new(gem_name: "foo", gemfile_line: 1)
+
+      outcome = described_class.new(path).apply([result], dry_run: false, comment: false)
+
+      expect(outcome.removed).to eq(["foo"])
+      expect(File.read(path)).to eq(%(gem "bar"\n))
+    end
+  end
 end

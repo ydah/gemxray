@@ -246,4 +246,13 @@ RSpec.describe GemXray::Editors::GithubPr do
       expect(client).to have_received(:create_pull_request)
     end
   end
+
+  it "treats a missing executable as a failure that can be handled" do
+    with_project(sample_project_files) do |project_dir|
+      pr = described_class.new(build_config(project_dir))
+
+      expect { pr.send(:run!, "gemxray-no-such-command") }
+        .to raise_error(GemXray::Error, "gemxray-no-such-command is not installed")
+    end
+  end
 end
