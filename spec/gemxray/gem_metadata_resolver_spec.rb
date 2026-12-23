@@ -88,6 +88,27 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "looks up the newest matching version of a single gem and reuses its package" do
+    Dir.mktmpdir("gem-metadata") do |dir|
+      gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")
+      allow(Gem::RemoteFetcher.fetcher).to receive(:fetch_path) do |uri|
+        expect(uri.to_s).to end_with("/info/fancy_remote")
+        "---\n1.2.2 |checksum:a\n1.2.3 |checksum:b\n2.0.0 |checksum:c\n"
+      end
+      remote_fetcher = instance_double(Gem::RemoteFetcher)
+      allow(remote_fetcher).to receive(:download) do |spec, _uri, _dir|
+        expect(spec.full_name).to eq("fancy_remote-1.2.3")
+        gem_path
+      end
+
+      2.times do
+        resolver = described_class.new(cache_dir: File.join(dir, "cache"), remote_fetcher: remote_fetcher)
+        expect(resolver.railtie?("fancy_remote", version_requirement: "~> 1.2")).to be(true)
+      end
+      expect(remote_fetcher).to have_received(:download).once
+    end
+  end
+
   it "downloads a gem once when several threads ask for it" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")

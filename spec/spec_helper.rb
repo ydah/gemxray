@@ -237,6 +237,7 @@ RSpec.configure do |config|
       instance_double(Gem::RemoteFetcher).tap do |fetcher|
         failure = Gem::RemoteFetcher::FetchError.new(offline.message, "https://rubygems.org/")
         allow(fetcher).to receive(:download).and_raise(failure)
+        allow(fetcher).to receive(:fetch_path).and_raise(failure)
       end
     )
     allow(Gem::SpecFetcher).to receive(:fetcher).and_return(

@@ -4,6 +4,7 @@ require "fileutils"
 require "json"
 require "rubygems/package"
 require "rubygems/remote_fetcher"
+require "rubygems/resolver"
 require "rubygems/spec_fetcher"
 
 module GemXray
@@ -146,7 +147,9 @@ module GemXray
         return
       end
 
-      package_by_version(gem_name, version_requirement) || package_from_index(gem_name, version_requirement)
+      package_by_version(gem_name, version_requirement) ||
+        newest_package(gem_name, version_requirement) ||
+        package_from_index(gem_name, version_requirement)
     rescue Gem::RemoteFetcher::FetchError
       @unreachable << gem_name
       nil
@@ -161,6 +164,16 @@ module GemXray
       download(Gem::Specification.new(gem_name, version), Gem.sources.first.uri)
     rescue Gem::RemoteFetcher::FetchError
       nil
+    end
+
+    # Asks for the versions of a single gem, because the index of all gems takes seconds to load.
+    def newest_package(gem_name, version_requirement)
+      return if exact_version?(version_requirement) || Gem.sources.first.uri.host != "rubygems.org"
+
+      dependency = Gem::Dependency.new(gem_name, build_requirement(version_requirement))
+      version = Gem::Resolver::APISet.new.find_all(Gem::Resolver::DependencyRequest.new(dependency, nil))
+                     .select(&:installable_platform?).map(&:version).max&.to_s
+      extracted_package(gem_name, version) || package_by_version(gem_name, version)
     end
 
     def package_from_index(gem_name, version_requirement)
