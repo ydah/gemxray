@@ -17,7 +17,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     }
   end
 
-  def build_security_analyzer(project_dir, **options)
+  def build_security_analyzer(project_dir, http: FakeHttp.new, **options)
     parser = GemXray::GemfileParser.new(File.join(project_dir, "Gemfile"))
     config_options = {
       only: ["security"],
@@ -28,7 +28,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       }
     }.merge(options)
     config = build_config(project_dir, **config_options)
-    [described_class.new(config: config, gemfile_parser: parser), parser]
+    [described_class.new(config: config, gemfile_parser: parser, http: http), parser]
   end
 
   it "reports vulnerable direct dependencies using the locked version" do
@@ -127,6 +127,22 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
 
       File.write(File.join(project_dir, "advisory-db/gems/rack/2020-4.yml"), "---\ngem: rack\ncve: 2020-4\ntitle: Open\n")
       expect(analyzer.analyze(parser.parse).first.suggestion).to include("Consider replacing rack")
+    end
+  end
+
+  it "prefers the final release over the prerelease that an advisory names" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (2.0.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"
+    files = { "Gemfile" => %(source "https://rubygems.org"\ngem "rack"\n), "Gemfile.lock" => lock }
+            .merge(advisory_db_files(gem_name: "rack", patched_versions: [">= 3.0.0.rc1"]))
+    with_project(files) do |project_dir|
+      suggestion = lambda do |index|
+        http = FakeHttp.new("https://index.rubygems.org/info/rack" => index)
+        analyzer, parser = build_security_analyzer(project_dir, http: http)
+        analyzer.analyze(parser.parse).first.suggestion
+      end
+
+      expect(suggestion.call("---\n3.0.0.rc1 |checksum:a\n3.0.0 |checksum:b\n")).to start_with("Update rack to 3.0.0,")
+      expect(suggestion.call("---\n3.0.0.rc1 |checksum:a\n")).to start_with("Update rack to 3.0.0.rc1,")
     end
   end
 

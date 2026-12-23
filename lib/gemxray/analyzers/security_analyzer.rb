@@ -22,7 +22,8 @@ module GemXray
           advisories = known.select { |advisory| advisory.vulnerable?(version) }
           next if advisories.empty?
 
-          build_security_result(gem_entry, version, advisories, lowest_fix(version, known), path_to(gem_entry, gems))
+          fix = final_release(gem_entry, lowest_fix(version, known), known)
+          build_security_result(gem_entry, version, advisories, fix, path_to(gem_entry, gems))
         end
       rescue SecurityAdvisoryFetcher::UnavailableError => e
         warnings << e.message
@@ -67,6 +68,16 @@ module GemXray
         candidates = advisories.flat_map(&:named_fixes).select { |fix| fix > Gem::Version.new(version) }
         candidates.reject { |fix| advisories.any? { |advisory| advisory.vulnerable?(fix) } }
                   .min_by { |fix| [fix.prerelease? ? 1 : 0, fix] }
+      end
+
+      # Advisories name the first fixed version, which may be a prerelease of a version that is out by now.
+      def final_release(gem_entry, fix, advisories)
+        return fix unless fix&.prerelease? && gemfile_parser.from_rubygems_org?(gem_entry)
+
+        release = fix.release
+        index = http.get("#{DeprecatedGemFetcher::COMPACT_INDEX}#{gem_entry.name}")
+        published = index.success? && index.body.match?(/^#{Regexp.escape(release.to_s)}[ -]/)
+        published && advisories.none? { |advisory| advisory.vulnerable?(release) } ? release : fix
       end
 
       def build_security_result(gem_entry, version, advisories, fix, path)
