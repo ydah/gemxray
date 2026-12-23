@@ -12,6 +12,7 @@ module GemXray
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
     EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|\b[A-Z][\w:]*\.(?:include|prepend|extend|class_eval)\b/.freeze
     MAX_FILES = 500
+    MAX_FAILURES = 3
     MANIFEST = ".gemxray.json"
     # Many gems reopen these, so only their members identify a particular gem.
     SHARED_NAMESPACES = %w[
@@ -29,8 +30,15 @@ module GemXray
       @remote_fetcher = remote_fetcher
       @unpublished = unpublished
       @profiles = {}
-      @remote_fetch_available = true
+      @unreachable = []
       @spec_lookup = Mutex.new
+    end
+
+    def warnings
+      return [] if @unreachable.empty?
+
+      names = @unreachable.uniq.sort
+      ["#{names.length} gems could not be downloaded for inspection, so findings about them are less certain: #{names.join(', ')}"]
     end
 
     def constant_candidates_for(gem_name, version_requirement: nil)
@@ -108,29 +116,55 @@ module GemXray
     def remote_package_for(gem_name, version_requirement)
       extracted = extracted_package(gem_name, version_requirement)
       return extracted if extracted
-      return if @unpublished.include?(gem_name) || !@remote_fetch_available
+      return if @unpublished.include?(gem_name)
 
-      dependency = Gem::Dependency.new(gem_name, build_requirement(version_requirement))
-      found, errors = @spec_lookup.synchronize { spec_fetcher.spec_for_dependency(dependency) }
-      if found.empty?
-        @remote_fetch_available = false if errors.any? { |error| error.is_a?(Gem::SourceFetchProblem) }
+      if @unreachable.length >= MAX_FAILURES
+        @unreachable << gem_name
         return
       end
 
-      spec, source = found.max_by { |(remote_spec, _)| remote_spec.version }
-      # RubyGems silently downloads into the user's gem directory when the target does not exist.
-      FileUtils.mkdir_p(cache_download_dir)
-      unpack_gem(spec, remote_fetcher.download(spec, source.uri, cache_download_dir))
-    rescue Gem::RemoteFetcher::FetchError, Gem::GemNotFoundException
-      @remote_fetch_available = false
+      package_by_version(gem_name, version_requirement) || package_from_index(gem_name, version_requirement)
+    rescue Gem::RemoteFetcher::FetchError
+      @unreachable << gem_name
       nil
     rescue StandardError
       nil
     end
 
+    # The file name follows from the version, which saves downloading and searching the index of all gems.
+    def package_by_version(gem_name, version)
+      return unless exact_version?(version)
+
+      download(Gem::Specification.new(gem_name, version), Gem.sources.first.uri)
+    rescue Gem::RemoteFetcher::FetchError
+      nil
+    end
+
+    def package_from_index(gem_name, version_requirement)
+      dependency = Gem::Dependency.new(gem_name, build_requirement(version_requirement))
+      found, errors = @spec_lookup.synchronize { spec_fetcher.spec_for_dependency(dependency) }
+      if found.empty?
+        @unreachable << gem_name if errors.any? { |error| error.is_a?(Gem::SourceFetchProblem) }
+        return
+      end
+
+      spec, source = found.max_by { |(remote_spec, _)| remote_spec.version }
+      download(spec, source.uri)
+    end
+
+    def download(spec, source_uri)
+      # RubyGems silently downloads into the user's gem directory when the target does not exist.
+      FileUtils.mkdir_p(cache_download_dir)
+      unpack_gem(spec, remote_fetcher.download(spec, source_uri, cache_download_dir))
+    end
+
+    def exact_version?(value)
+      value && Gem::Version.correct?(value)
+    end
+
     # A locked version never changes, so a package that was unpacked before needs no lookup in the remote index.
     def extracted_package(gem_name, version_requirement)
-      return unless version_requirement && Gem::Version.correct?(version_requirement)
+      return unless exact_version?(version_requirement)
 
       directory = File.join(cache_extract_dir, "#{gem_name}-#{version_requirement}")
       manifest = Dir["#{directory}{,-*}/#{MANIFEST}"].first
@@ -156,7 +190,9 @@ module GemXray
 
       FileUtils.rm_rf(directory)
       FileUtils.mkdir_p(directory)
-      Gem::Package.new(gem_path).extract_files(directory)
+      gem_package = Gem::Package.new(gem_path)
+      gem_package.extract_files(directory)
+      spec = gem_package.spec
       File.write(File.join(directory, MANIFEST),
                  JSON.generate(require_paths: Array(spec.require_paths), executables: Array(spec.executables)))
       read_package(directory)

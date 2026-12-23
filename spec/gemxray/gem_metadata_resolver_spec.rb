@@ -72,6 +72,31 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "downloads a locked version without asking the index" do
+    Dir.mktmpdir("gem-metadata") do |dir|
+      gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")
+      remote_fetcher = instance_double(Gem::RemoteFetcher)
+      allow(remote_fetcher).to receive(:download) do |spec, _uri, _dir|
+        expect(spec.full_name).to eq("fancy_remote-1.2.3")
+        gem_path
+      end
+      resolver = described_class.new(
+        cache_dir: File.join(dir, "cache"), spec_fetcher: instance_double(Gem::SpecFetcher), remote_fetcher: remote_fetcher
+      )
+
+      expect(resolver.require_paths_for("fancy_remote", version_requirement: "1.2.3")).to eq(["fancy_remote"])
+    end
+  end
+
+  it "stops after repeated failures and names the gems it could not inspect" do
+    resolver = described_class.new
+
+    %w[a b c d e].each { |name| resolver.railtie?(name, version_requirement: "1.0") }
+
+    expect(resolver.warnings).to contain_exactly(include("5 gems could not be downloaded", "a, b, c, d, e"))
+    expect(Gem::SpecFetcher.fetcher).to have_received(:spec_for_dependency).exactly(3).times
+  end
+
   it "keeps looking up other gems after one has no package for this platform" do
     mismatch = Gem::PlatformMismatch.new("native_only", Gem::Version.new("1.0.0"))
     spec_fetcher = instance_double(Gem::SpecFetcher, spec_for_dependency: [[], [mismatch]])

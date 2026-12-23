@@ -233,6 +233,12 @@ RSpec.configure do |config|
     offline = SocketError.new("network access is disabled in specs")
     allow(Net::HTTP).to receive(:start).and_raise(offline)
     allow(Net::HTTP).to receive(:get_response).and_raise(offline)
+    allow(Gem::RemoteFetcher).to receive(:fetcher).and_return(
+      instance_double(Gem::RemoteFetcher).tap do |fetcher|
+        failure = Gem::RemoteFetcher::FetchError.new(offline.message, "https://rubygems.org/")
+        allow(fetcher).to receive(:download).and_raise(failure)
+      end
+    )
     allow(Gem::SpecFetcher).to receive(:fetcher).and_return(
       instance_double(Gem::SpecFetcher, spec_for_dependency: [[], [Gem::SourceFetchProblem.new(nil, offline)]])
     )

@@ -12,6 +12,7 @@
 - Add `--format github` to show findings as GitHub Actions annotations.
 - Add `cache_ttl` setting and `--no-cache` option for RubyGems, GitHub, and advisory data.
 - Report failed lookups as warnings on standard error and in JSON and YAML output instead of presenting incomplete results as clean.
+- Download locked gem versions directly instead of searching the index of all gems, which makes the first scan of a large project several times faster. One failed download no longer stops the others, and gems that could not be downloaded are named in a warning.
 - Look gems up concurrently over reused connections, and keep responses for a day.
 - `clean` and `pr` only run the `unused`, `redundant`, and `version` analyzers. License and archive findings no longer make a gem a cleanup candidate.
 - `clean --auto-fix` only removes a gem when the removal finding itself is `danger`.

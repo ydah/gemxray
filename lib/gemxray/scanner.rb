@@ -46,7 +46,8 @@ module GemXray
         rails_version: gemfile_parser.rails_version(gems),
         scanned_at: Time.now.iso8601,
         results: sorted,
-        warnings: config.warnings + gemfile_parser.warnings + analyzers.flat_map(&:warnings) + http.failure_messages
+        warnings: config.warnings + gemfile_parser.warnings + analyzers.flat_map(&:warnings) +
+                  gem_metadata_resolver.warnings + http.failure_messages
       )
     ensure
       http&.close
@@ -56,12 +57,15 @@ module GemXray
 
     attr_reader :config, :gemfile_parser
 
+    def gem_metadata_resolver
+      @gem_metadata_resolver ||= GemMetadataResolver.new(unpublished: gemfile_parser.unpublished_gems)
+    end
+
     def build_analyzers(selected, http)
       code_snapshot = CodeScanner.new(config).scan if selected.intersect?(%i[unused redundant missing])
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new
       rails_knowledge = RailsKnowledge.new
-      gem_metadata_resolver = GemMetadataResolver.new(unpublished: gemfile_parser.unpublished_gems)
 
       selected.map do |type|
         ANALYZERS.fetch(type).new(
