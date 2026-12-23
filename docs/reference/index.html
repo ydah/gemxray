@@ -276,8 +276,7 @@ whitelist:
   - tzinfo-data
 
 scan_dirs:
-  - engines/billing/app
-  - engines/billing/lib
+  - vendor/engines
 
 redundant_depth: 2
 
@@ -408,7 +407,7 @@ unmaintained:
 <tr>
 <td><code>scan_dirs</code></td>
 <td><code>[]</code></td>
-<td>Extra directories added to the built-in scan roots (<code>app</code>, <code>lib</code>, <code>config</code>, <code>db</code>, <code>script</code>, <code>bin</code>, <code>exe</code>, <code>spec</code>, <code>test</code>, <code>features</code>, <code>tasks</code>, <code>engines</code>, <code>packs</code>, <code>packages</code>, <code>components</code>).</td>
+<td>The whole project is scanned except for hidden directories, <code>node_modules</code>, <code>vendor</code>, <code>tmp</code>, and the top-level <code>coverage</code>, <code>log</code>, <code>public</code>, and <code>storage</code>. List directories here to scan them nevertheless, for example <code>vendor/engines</code>.</td>
 </tr>
 <tr>
 <td><code>redundant_depth</code></td>

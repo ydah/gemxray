@@ -7,7 +7,7 @@ module GemXray
         annotate annotaterb better_errors binding_of_caller brakeman bundler-audit byebug codecov
         database_consistency debug derailed_benchmarks erb_lint factory_bot factory_bot_rails faker foreman haml_lint
         i18n-tasks irb kamal lefthook listen overcommit parallel_tests racc rake rbs reek rspec rspec-core rspec-rails
-        rbtrace memory_profiler ruby-lsp ruby-prof rubycritic slim_lint solargraph sorbet stackprof steep tapioca yard
+        flamegraph rb-fsevent rb-inotify rb-kqueue rbtrace memory_profiler ruby-lsp ruby-prof rubycritic slim_lint solargraph sorbet stackprof steep tapioca yard
       ].freeze
       # Plugins of these tools are loaded by the tool itself.
       DEV_TOOL_FAMILIES = /\A(?:capistrano|guard|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
@@ -35,7 +35,16 @@ module GemXray
         host = gems.find { |other| gem_entry.name.start_with?("#{other.name}-", "#{other.name}_") }
         return "it looks like a plugin of #{host.name}" if host
 
+        return "other gems may need it because it ships with Ruby" if silently_needed?(gem_entry, gems)
+
         gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))
+      end
+
+      # Gems tend to require bundled gems without declaring them, which only matters when nothing else installs them.
+      def silently_needed?(gem_entry, gems)
+        return false unless stdgems_client&.bundled_gem?(gem_entry.name)
+
+        dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY).nil?
       end
 
       def detail_for(gem_entry, blind_spot)
@@ -56,18 +65,27 @@ module GemXray
         code_snapshot.require_used?(require_candidates(gem_entry)) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
           code_snapshot.mentioned?(gem_entry.name) ||
-          used_through_package?(gem_entry) ||
-          autoloaded_gem?(gem_entry)
+          used_through_package?(gem_entry.name, metadata_version(gem_entry)) ||
+          autoloaded_gem?(gem_entry) ||
+          used_through_component?(gem_entry.name)
       end
 
-      def used_through_package?(gem_entry)
-        version = metadata_version(gem_entry)
-        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: version)
-        executables = gem_metadata_resolver.executables_for(gem_entry.name, version_requirement: version)
+      # Gems such as kaminari only bundle others, like kaminari-core, that hold the code.
+      def used_through_component?(gem_name)
+        components = dependency_resolver ? dependency_resolver.dependencies_of(gem_name) : []
+        components.select { |name| name.start_with?("#{gem_name}-", "#{gem_name}_") }.any? do |name|
+          version = gemfile_parser.resolved_version(name)&.to_s
+          used_through_package?(name, version) || gem_metadata_resolver.railtie?(name, version_requirement: version)
+        end
+      end
+
+      def used_through_package?(gem_name, version)
+        constants = gem_metadata_resolver.constant_candidates_for(gem_name, version_requirement: version)
+        executables = gem_metadata_resolver.executables_for(gem_name, version_requirement: version)
         code_snapshot.constant_used?(constants) ||
           executables.any? { |name| code_snapshot.mentioned?(name) } ||
           code_snapshot.requires.intersect?(
-            gem_metadata_resolver.require_paths_for(gem_entry.name, version_requirement: version).to_set
+            gem_metadata_resolver.require_paths_for(gem_name, version_requirement: version).to_set
           )
       end
     end

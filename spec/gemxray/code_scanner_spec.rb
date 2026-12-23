@@ -30,6 +30,20 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "scans the whole project except for generated, hidden, and vendored directories" do
+      files = %w[
+        plugins/a/plugin.rb core/lib/b.rb app/public/c.rb
+        public/d.rb app/node_modules/e.rb .hidden/f.rb vendor/g.rb vendor/engines/h.rb
+      ].to_h { |path| [path, %(require "#{File.basename(path, '.rb')}"\n)] }
+
+      with_project(files.merge("Gemfile" => "")) do |dir|
+        scanned = ->(**options) { described_class.new(build_config(dir, **options)).scan.requires }
+
+        expect(scanned.call).to contain_exactly("plugin", "b", "c")
+        expect(scanned.call(scan_dirs: ["vendor/engines"])).to contain_exactly("plugin", "b", "c", "h")
+      end
+    end
+
     it "extracts send(:require, ...) patterns" do
       with_project(
         "Gemfile" => 'source "https://rubygems.org"',

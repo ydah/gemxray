@@ -21,6 +21,11 @@ module GemXray
       default_gems_for(version) - data.fetch("bundled").values.flatten
     end
 
+    # Gems that ship with some Ruby and that other gems therefore require without declaring them.
+    def bundled_gem?(gem_name)
+      gem_name == "webrick" || data.fetch("bundled").values.flatten.include?(gem_name)
+    end
+
     private
 
     # A Ruby that is newer than the data is treated like the latest known one.

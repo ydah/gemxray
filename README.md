@@ -303,8 +303,7 @@ whitelist:
   - tzinfo-data
 
 scan_dirs:
-  - engines/billing/app
-  - engines/billing/lib
+  - vendor/engines
 
 redundant_depth: 2
 
@@ -371,7 +370,7 @@ unmaintained:
 | `comment` | `false` | When `true`, gem entries are replaced with comments instead of being deleted. |
 | `bundle_install` | `false` | When `true`, `clean` runs `bundle install` after editing. Does not affect `pr`. |
 | `whitelist` | `[]` | Gem names to skip completely. |
-| `scan_dirs` | `[]` | Extra directories added to the built-in scan roots (`app`, `lib`, `config`, `db`, `script`, `bin`, `exe`, `spec`, `test`, `features`, `tasks`, `engines`, `packs`, `packages`, `components`). |
+| `scan_dirs` | `[]` | The whole project is scanned except for hidden directories, `node_modules`, `vendor`, `tmp`, and the top-level `coverage`, `log`, `public`, and `storage`. List directories here to scan them nevertheless, for example `vendor/engines`. |
 | `redundant_depth` | `2` | Maximum dependency depth for the `redundant` analyzer in `Gemfile.lock`. |
 | `cache_ttl` | `86400` | Seconds to keep RubyGems, GitHub, and advisory data under `~/.gemxray/cache`. Set to `0` to disable the cache. |
 | `overrides` | `{}` | Per-gem overrides keyed by gem name. |

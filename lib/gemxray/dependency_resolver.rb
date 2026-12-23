@@ -8,6 +8,10 @@ module GemXray
       @dependency_tree = dependency_tree
     end
 
+    def dependencies_of(gem_name)
+      Array(dependency_tree[gem_name]).map(&:name)
+    end
+
     def find_parent(target:, roots:, max_depth:)
       roots.each do |root|
         next if root == target

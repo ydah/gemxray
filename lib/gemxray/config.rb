@@ -5,9 +5,6 @@ require "yaml"
 module GemXray
   class Config
     DEFAULT_CONFIG_PATH = ".gemxray.yml"
-    DEFAULT_SCAN_DIRS = %w[
-      app lib config db script bin exe spec test features tasks engines packs packages components
-    ].freeze
     DEFAULTS = {
       gemfile_path: nil,
       format: "terminal",
@@ -71,8 +68,7 @@ module GemXray
         - tzinfo-data
 
       scan_dirs:
-        - engines/billing/app
-        - engines/billing/lib
+        - vendor/engines
 
       overrides:
         puma:
@@ -191,7 +187,7 @@ module GemXray
       @severity_threshold = normalize_severity(options.fetch(:severity))
       @ci_fail_threshold = normalize_severity(options.fetch(:ci_fail_on))
       @whitelist = Array(options[:whitelist]).map(&:to_s).uniq
-      @scan_dirs = (DEFAULT_SCAN_DIRS + Array(options[:scan_dirs]).map(&:to_s)).uniq
+      @scan_dirs = Array(options[:scan_dirs]).map(&:to_s).uniq
       @overrides = validate_overrides(options.fetch(:overrides))
       @redundant_depth = options.fetch(:redundant_depth).to_i
       @cache_ttl = options.fetch(:cache_ttl).to_i

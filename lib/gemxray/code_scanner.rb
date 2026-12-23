@@ -11,7 +11,9 @@ module GemXray
     ].freeze
     RUBY_EXTENSIONS = (SCAN_EXTENSIONS - %w[.erb .haml .slim]).freeze
     ROOT_RUBY_FILES = %w[Gemfile Rakefile Capfile Guardfile Dangerfile Steepfile Thorfile *.gemspec *.ru].freeze
-    PRUNED_DIRECTORIES = %w[node_modules vendor tmp .git].freeze
+    # Hidden directories are left out as well. The second list only applies to the top of the project.
+    PRUNED_DIRECTORIES = %w[node_modules vendor tmp].freeze
+    PRUNED_ROOT_DIRECTORIES = %w[coverage log public storage].freeze
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
       .*.yml .*.yaml .rspec .yardopts .pryrc .irbrc .simplecov lefthook.yml Procfile* Dockerfile* Capfile Guardfile
@@ -148,19 +150,25 @@ module GemXray
     end
 
     def scan_files
-      directories = config.scan_dirs.map { |dir| File.join(config.project_root, dir) }.select { |dir| Dir.exist?(dir) }
-      (directories.flat_map { |dir| source_files_in(dir) } + root_glob(ROOT_RUBY_FILES)).uniq
+      extra = config.scan_dirs.map { |dir| File.expand_path(dir, config.project_root) }.select { |dir| Dir.exist?(dir) }
+      ([config.project_root, *extra].flat_map { |dir| source_files_in(dir) } + root_glob(ROOT_RUBY_FILES)).uniq
     end
 
     def source_files_in(directory)
       Find.find(directory).select do |path|
         if File.directory?(path)
-          Find.prune if path != directory && PRUNED_DIRECTORIES.include?(File.basename(path))
+          Find.prune if path != directory && pruned?(path)
           next false
         end
 
         SCAN_EXTENSIONS.include?(File.extname(path))
       end
+    end
+
+    def pruned?(path)
+      name = File.basename(path)
+      name.start_with?(".") || PRUNED_DIRECTORIES.include?(name) ||
+        (PRUNED_ROOT_DIRECTORIES.include?(name) && File.dirname(path) == config.project_root)
     end
 
     # gemxray's own config names gems to ignore them, which is not a sign of usage.

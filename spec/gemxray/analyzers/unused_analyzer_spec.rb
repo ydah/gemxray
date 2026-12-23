@@ -21,13 +21,14 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     )
   end
 
-  def build_analyzer(config:, snapshot:)
+  def build_analyzer(config:, snapshot:, **collaborators)
     parser = instance_double(GemXray::GemfileParser, resolved_version: nil)
     described_class.new(
       config: config,
       gemfile_parser: parser,
       code_snapshot: snapshot,
-      gem_metadata_resolver: GemXray::GemMetadataResolver.new
+      gem_metadata_resolver: GemXray::GemMetadataResolver.new,
+      **collaborators
     )
   end
 
@@ -153,6 +154,39 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
 
         expect(result.severity).to eq(:warning)
         expect(result.reasons.first.detail).to include("could not be inspected")
+      end
+    end
+
+    it "looks into the components of a gem that only bundles others" do
+      stub_installed_gems(
+        { "pager" => { "pager.rb" => %(require "pager-core"\n) }, "pager-core" => { "pager-core.rb" => "module Paging\nend\n" } }
+      )
+      edge = GemXray::GemfileParser::DependencyEdge.new(name: "pager-core")
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        analyze = lambda do |constants|
+          build_analyzer(config: build_config(dir), snapshot: build_snapshot(constants: Set.new(constants)),
+                         dependency_resolver: GemXray::DependencyResolver.new("pager" => [edge]))
+            .analyze([build_gem_entry(name: "pager")])
+        end
+
+        expect(analyze.call(["Paging"])).to be_empty
+        expect(analyze.call(["Other"]).length).to eq(1)
+      end
+    end
+
+    it "only warns about bundled gems unless another gem installs them" do
+      stub_installed_gems({ "ostruct" => { "ostruct.rb" => "class Unrelated\nend\n" } })
+      edge = GemXray::GemfileParser::DependencyEdge.new(name: "ostruct")
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        severity = lambda do |tree|
+          analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["host"])),
+                                    stdgems_client: GemXray::StdgemsClient.new,
+                                    dependency_resolver: GemXray::DependencyResolver.new(tree))
+          analyzer.analyze([build_gem_entry(name: "host"), build_gem_entry(name: "ostruct")]).first.severity
+        end
+
+        expect(severity.call({})).to eq(:warning)
+        expect(severity.call({ "host" => [edge] })).to eq(:danger)
       end
     end
 

@@ -20,6 +20,8 @@
 - `clean` and `pr` only run the `unused`, `redundant`, and `version` analyzers. License and archive findings no longer make a gem a cleanup candidate.
 - `clean --auto-fix` only removes a gem when the removal finding itself is `danger`.
 - Fix `unused` reporting gems that are used through namespaced constants, executables, config files, database adapters, or files whose names differ from the gem name.
+- `unused` scans the whole project instead of a fixed list of directories, so gems used in places such as `plugins/` or the components of a monorepo are recognized. `scan_dirs` is only needed for directories that are left out, such as `vendor/engines`.
+- `unused` recognizes gems like `kaminari` through the components they bundle, and only warns about gems that ship with Ruby, because other gems may need them.
 - `unused` reports gems that cannot be inspected, extend other code, or plug into another gem as `warning` instead of `danger`.
 - Fix `version` recommending the removal of bundled gems, which Bundler only loads when the Gemfile lists them. The gem lists now ship with gemxray, so no download is needed.
 - `version` knows more gems whose features are built into Rails.

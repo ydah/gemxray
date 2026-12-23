@@ -240,15 +240,14 @@ RSpec.describe GemXray::Config do
   end
 
   describe "#scan_dirs" do
-    it "includes default scan dirs" do
+    it "is empty because the whole project is scanned" do
       config = described_class.load(gemfile_path: "/tmp/Gemfile")
-      expect(config.scan_dirs).to include("app", "lib", "config", "spec", "test")
+      expect(config.scan_dirs).to eq([])
     end
 
-    it "merges custom scan dirs with defaults" do
+    it "accepts additional directories" do
       config = described_class.load(gemfile_path: "/tmp/Gemfile", scan_dirs: ["engines/billing/app"])
-      expect(config.scan_dirs).to include("engines/billing/app")
-      expect(config.scan_dirs).to include("app")
+      expect(config.scan_dirs).to eq(["engines/billing/app"])
     end
   end
 

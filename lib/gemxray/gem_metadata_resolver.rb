@@ -191,8 +191,9 @@ module GemXray
       FileUtils.rm_rf(directory)
       FileUtils.mkdir_p(directory)
       gem_package = Gem::Package.new(gem_path)
-      gem_package.extract_files(directory)
       spec = gem_package.spec
+      # Only the Ruby code is inspected. In this pattern "*" also matches slashes.
+      spec.require_paths.each { |path| gem_package.extract_files(directory, path == "." ? "*.rb" : "#{path}/*.rb") }
       File.write(File.join(directory, MANIFEST),
                  JSON.generate(require_paths: Array(spec.require_paths), executables: Array(spec.executables)))
       read_package(directory)
