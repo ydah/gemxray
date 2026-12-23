@@ -35,7 +35,8 @@ module GemXray
     private_class_method :installed_after_removal?
 
     # +provided_by+ names the Gemfile entry that installs a redundant gem as its dependency.
-    attr_reader :gem_name, :locations, :gemfile_group, :suggestion, :reasons, :provided_by
+    # +advice+ is a suggestion that an analyzer made for this very gem.
+    attr_reader :gem_name, :locations, :gemfile_group, :advice, :reasons, :provided_by
     attr_accessor :severity
 
     def initialize(gem_name:, gemfile_line: nil, gemfile_end_line: nil, gemfile_path: nil, untaken_lines: [], gemfile_group: nil, suggestion: nil,
@@ -44,7 +45,7 @@ module GemXray
       @locations = gemfile_line ? [Location.new(gemfile_path, gemfile_line, gemfile_end_line || gemfile_line)] : []
       @locations += untaken_lines.map { |line, end_line| Location.new(gemfile_path, line, end_line) }
       @gemfile_group = gemfile_group
-      @suggestion = suggestion || "Consider removing this entry from Gemfile"
+      @advice = suggestion
       @reasons = reasons.dup
       @provided_by = provided_by
       @severity = severity || infer_severity
@@ -62,9 +63,13 @@ module GemXray
       end
       @locations |= other.locations
       self.gemfile_group ||= other.gemfile_group
-      self.suggestion ||= other.suggestion
+      self.advice = [advice, other.advice].compact.uniq.join("; ") if other.advice
       self.provided_by ||= other.provided_by
       self
+    end
+
+    def suggestion
+      advice || (cleanup_reasons.any? ? "Consider removing this entry from Gemfile" : "Review this entry in Gemfile")
     end
 
     def gemfile_path
@@ -127,7 +132,7 @@ module GemXray
 
     protected
 
-    attr_writer :gemfile_group, :suggestion, :provided_by
+    attr_writer :gemfile_group, :advice, :provided_by
 
     private
 

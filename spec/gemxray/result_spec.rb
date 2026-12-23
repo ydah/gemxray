@@ -24,6 +24,17 @@ RSpec.describe GemXray::Result do
       expect(result.gemfile_group).to eq("development")
     end
 
+    it "only suggests a removal for findings that justify it and keeps the advice of merged findings" do
+      build = lambda do |type, suggestion = nil|
+        reason = GemXray::Result::Reason.new(type: type, detail: type.to_s, severity: :danger)
+        described_class.new(gem_name: "rack", reasons: [reason], suggestion: suggestion)
+      end
+
+      expect(build.call(:license_violation).suggestion).to eq("Review this entry in Gemfile")
+      merged = build.call(:unused).merge!(build.call(:security_vulnerability, "Update rack")).merge!(build.call(:deprecated, "Replace rack"))
+      expect(merged.suggestion).to eq("Update rack; Replace rack")
+    end
+
     it "defaults suggestion when not provided" do
       result = build_result(suggestion: nil)
       expect(result.suggestion).to eq("Consider removing this entry from Gemfile")

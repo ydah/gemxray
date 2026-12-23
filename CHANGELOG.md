@@ -10,6 +10,7 @@
 - Add `--except` option and `except` setting to leave out analyzers. Unknown analyzer names are reported as errors, and `--only` replaces the selection of the config file.
 - Add `overrides.<gem>.ignore` to silence single analyzers for a gem without hiding its vulnerabilities, and `security.ignore` to leave out single advisories.
 - `security` suggests the lowest version that fixes all known vulnerabilities of a gem instead of listing the requirements of each advisory.
+- The terminal output shows suggestions such as the version to update to. License and archive findings no longer suggest removing the entry.
 - `license` leaves out gems from a local `path`.
 - `security` shows which Gemfile entry installs a vulnerable indirect dependency.
 - Findings point to files loaded with `eval_gemfile` and to every duplicate entry. `clean` and `pr` edit all of them, except files outside of the project. The terminal output shows the locations, and JSON and YAML contain `gemfile_path`.

@@ -28,6 +28,15 @@ RSpec.describe GemXray::Formatters::Terminal do
     expect(output).to include("検出: 1件")
   end
 
+  it "shows suggestions that go beyond removing the entry" do
+    reason = GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)
+    results = [GemXray::Result.new(gem_name: "rack", reasons: [reason], suggestion: "Update rack to 3.0.1"),
+               GemXray::Result.new(gem_name: "puma", reasons: [reason])]
+    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results)
+
+    expect(described_class.new.render(report).scan(/→ .*/)).to eq(["→ Update rack to 3.0.1"])
+  end
+
   it "renders pinned redundant notes as additional tree lines" do
     report = GemXray::Report.new(
       version: GemXray::VERSION,

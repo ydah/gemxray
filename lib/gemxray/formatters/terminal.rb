@@ -18,6 +18,7 @@ module GemXray
               marker = index == result.reasons.length - 1 ? "└─" : "├─"
               lines << "  #{marker} #{reason.detail}"
             end
+            lines << "  → #{result.advice}" if result.advice
             lines << ""
           end
         end
