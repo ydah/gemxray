@@ -26,6 +26,8 @@
 - `redundant` points out gems that the code uses but that nothing seems to load once the Gemfile entry, and with it `Bundler.require`, is gone.
 - `clean` shows the findings before it asks, and removes blocks that become empty.
 - Fix GitHub lookups for renamed repositories, repository names that contain dots, and `owner/repo` overrides.
+- `pr` uses the default branch of `origin` unless `github.base_branch` is set, and returns to the branch you were on, also after a failure.
+- `pr` no longer fails when the repository does not have the configured labels, lists only gems that were actually removed, names the gem in the title, and goes on with the other gems when one of them fails with `--per-gem`.
 - Fix the GitHub API fallback of `pr` when `gh` is not installed.
 - Fix removal of entries written as `gem("name")`.
 - Unknown commands, missing or malformed config files, and a missing Gemfile are reported as errors. Unknown settings are reported as warnings.

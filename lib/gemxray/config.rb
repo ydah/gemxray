@@ -27,7 +27,7 @@ module GemXray
       redundant_depth: 2,
       cache_ttl: 86_400,
       github: {
-        base_branch: "main",
+        base_branch: nil,
         labels: %w[dependencies cleanup],
         reviewers: [],
         per_gem: false,
@@ -79,7 +79,6 @@ module GemXray
           severity: ignore
 
       github:
-        base_branch: main
         labels:
           - dependencies
           - cleanup
@@ -273,8 +272,9 @@ module GemXray
       severity_matches_threshold?(severity, severity_threshold)
     end
 
+    # nil means the default branch of the remote.
     def github_base_branch
-      github.fetch(:base_branch, "main")
+      github.fetch(:base_branch, nil)
     end
 
     def github_labels

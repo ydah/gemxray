@@ -6,24 +6,30 @@ require "pathname"
 module GemXray
   module Editors
     class GithubPr
-      attr_reader :config
+      attr_reader :config, :warnings
 
       def initialize(config)
         @config = config
+        @warnings = []
       end
 
       def create(results, per_gem: config.github_per_gem?, bundle_install: config.github_bundle_install?, comment: false)
         ensure_git_repository!
         ensure_clean_worktree!
 
-        pull_requests =
-          if per_gem
-            create_per_gem_pull_requests(results, bundle_install: bundle_install, comment: comment)
-          else
-            [create_single_pull_request(results, bundle_install: bundle_install, comment: comment)]
-          end
+        batches = per_gem ? results.map { |result| [branch_name_for(result.gem_name), [result]] } : [[branch_name_for, results]]
+        pull_requests = returning_to_current_branch do
+          batches.filter_map do |branch_name, batch|
+            create_cleanup(batch, branch_name, bundle_install: bundle_install, comment: comment)
+          rescue Error => e
+            raise unless per_gem
 
-        raise Error, "no Gemfile changes were created" if pull_requests.empty?
+            warnings << "no pull request for #{batch.first.gem_name}: #{e.message}"
+            nil
+          end
+        end
+
+        raise Error, ["no pull request was created", *warnings].join("\n") if pull_requests.empty?
 
         primary = pull_requests.first
         {
@@ -36,44 +42,61 @@ module GemXray
 
       private
 
-      def create_single_pull_request(results, bundle_install:, comment:)
-        branch_name = branch_name_for
-        create_branch_from_base!(branch_name)
+      # Returns nil when none of the entries could be removed.
+      def create_cleanup(results, branch_name, bundle_install:, comment:)
+        run!("git", "switch", base_branch)
+        run!("git", "switch", "-c", branch_name)
+        pushed = false
 
         editor = GemfileEditor.new(config.gemfile_path)
-        commits = [create_single_commit(editor, results, comment: comment)].compact
+        removed = editor.apply(results, dry_run: false, comment: comment, backup: false).removed
+        return if removed.empty?
+
+        commits = [stage_and_commit!(commit_message_for(removed), relative_path(config.gemfile_path))]
         lockfile_commit = install_and_commit_lockfile(editor) if bundle_install
         commits << lockfile_commit if lockfile_commit
 
-        raise Error, "no Gemfile changes were created" if commits.empty?
-
-        push_branch!(branch_name)
-        pr_url = create_pull_request!(results, branch_name)
-        { branch: branch_name, commits: commits, pr_url: pr_url, gem_names: results.map(&:gem_name) }
+        run!("git", "push", "-u", "origin", branch_name)
+        pushed = true
+        removed_results = results.select { |result| removed.include?(result.gem_name) }
+        pr_url = create_pull_request!(removed_results, commits.first, branch_name)
+        { gem_name: (removed.first if removed.one?), gem_names: removed, branch: branch_name, commits: commits, pr_url: pr_url }
+      ensure
+        discard_branch(branch_name) if pushed == false
       end
 
-      def create_per_gem_pull_requests(results, bundle_install:, comment:)
-        results.filter_map do |result|
-          branch_name = branch_name_for(result.gem_name)
-          create_branch_from_base!(branch_name)
+      def returning_to_current_branch
+        branch = run!("git", "branch", "--show-current").strip
+        origin = branch.empty? ? ["--detach", run!("git", "rev-parse", "HEAD").strip] : [branch]
+        yield
+      ensure
+        run!("git", "switch", *origin) if origin
+      end
 
-          editor = GemfileEditor.new(config.gemfile_path)
-          commits = [create_single_commit(editor, [result], comment: comment)].compact
-          lockfile_commit = install_and_commit_lockfile(editor) if bundle_install
-          commits << lockfile_commit if lockfile_commit
-          next if commits.empty?
-
-          push_branch!(branch_name)
-          pr_url = create_pull_request!([result], branch_name)
-          {
-            gem_name: result.gem_name,
-            branch: branch_name,
-            commits: commits,
-            pr_url: pr_url
-          }
-        ensure
-          checkout_base_branch!
+      # The worktree was clean before, so the only changes to these files are the ones made here.
+      def discard_branch(branch_name)
+        [config.gemfile_path, "#{config.gemfile_path}.lock"].each do |path|
+          file = relative_path(path)
+          run!("git", "restore", "--staged", "--worktree", file) unless run!("git", "ls-files", file).empty?
         end
+        run!("git", "switch", base_branch)
+        run!("git", "branch", "-D", branch_name)
+      rescue Error => e
+        warnings << "branch #{branch_name} could not be cleaned up: #{e.message}"
+      end
+
+      def base_branch
+        @base_branch ||= config.github_base_branch || remote_default_branch || "main"
+      end
+
+      def remote_default_branch
+        run!("git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip.delete_prefix("origin/")
+      rescue Error
+        nil
+      end
+
+      def commit_message_for(removed)
+        removed.one? ? "chore: remove #{removed.first} from Gemfile" : "chore: sweep redundant gems"
       end
 
       def install_and_commit_lockfile(editor)
@@ -91,20 +114,7 @@ module GemXray
         message
       end
 
-      def create_single_commit(editor, results, comment:)
-        outcome = editor.apply(results, dry_run: false, comment: comment, backup: false)
-        return nil if outcome.removed.empty?
-
-        commit_message = if outcome.removed.one?
-                           "chore: remove #{outcome.removed.first} from Gemfile"
-                         else
-                           "chore: sweep redundant gems"
-                         end
-        stage_and_commit!(commit_message, relative_path(config.gemfile_path))
-      end
-
-      def create_pull_request!(results, branch_name)
-        title = "chore: gemxray cleanup"
+      def create_pull_request!(results, title, branch_name)
         body = build_pr_body(results, branch_name)
         create_pull_request_with_gh(title: title, body: body, branch_name: branch_name) || create_pull_request_with_api(
           title: title,
@@ -143,25 +153,12 @@ module GemXray
         raise Error, "git worktree must be clean before creating a cleanup PR" if tracked_changes?
       end
 
-      def create_branch_from_base!(branch_name)
-        checkout_base_branch!
-        run!("git", "switch", "-c", branch_name)
-      end
-
-      def checkout_base_branch!
-        run!("git", "switch", config.github_base_branch)
-      end
-
-      def push_branch!(branch_name)
-        run!("git", "push", "-u", "origin", branch_name)
-      end
-
       def run!(*command)
         stdout, stderr, status = Open3.capture3(*command, chdir: config.project_root)
         return stdout if status.success?
 
         message = [stderr, stdout].map(&:strip).reject(&:empty?).first
-        raise Error, "#{command.join(' ')} failed: #{message}"
+        raise Error, "#{command.take_while { |argument| !argument.start_with?('-') }.join(' ')} failed: #{message}"
       rescue Errno::ENOENT
         raise Error, "#{command.first} is not installed"
       end
@@ -179,14 +176,22 @@ module GemXray
       end
 
       def create_pull_request_with_gh(title:, body:, branch_name:)
-        command = ["gh", "pr", "create", "--base", config.github_base_branch, "--head", branch_name, "--title", title,
-                   "--body", body]
-        config.github_labels.each { |label| command += ["--label", label] }
-        config.github_reviewers.each { |reviewer| command += ["--reviewer", reviewer] }
-        run!(*command).strip
+        command = ["gh", "pr", "create", "--base", base_branch, "--head", branch_name, "--title", title, "--body", body]
+        command += config.github_reviewers.flat_map { |reviewer| ["--reviewer", reviewer] }
+        run_with_labels!(command).strip
       rescue Error => e
         @gh_failure = e.message
         nil
+      end
+
+      # gh refuses to create a pull request with a label that the repository does not have.
+      def run_with_labels!(command)
+        run!(*command, *config.github_labels.flat_map { |label| ["--label", label] })
+      rescue Error => e
+        raise unless e.message.match?(/label.*not found/i)
+
+        warnings << "the pull request has no labels: #{e.message[/[^\n]*label[^\n]*/i]}"
+        run!(*command)
       end
 
       def create_pull_request_with_api(title:, body:, branch_name:)
@@ -195,7 +200,7 @@ module GemXray
 
         client = GithubApiClient.new(token: token, repository: repository_slug)
         client.create_pull_request(
-          base: config.github_base_branch,
+          base: base_branch,
           head: branch_name,
           title: title,
           body: body,

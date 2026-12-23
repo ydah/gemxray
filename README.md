@@ -208,8 +208,9 @@ Behavior:
 - It fails if no cleanup candidates remain after filters are applied.
 - It requires the target project to be inside a git repository with a clean worktree before it starts.
 - It switches to `github.base_branch`, creates a cleanup branch, edits the Gemfile, commits the change, optionally refreshes `Gemfile.lock`, pushes the branch, and opens a PR.
-- It tries `gh pr create` first. If `gh` is unavailable, it falls back to the GitHub API when `GH_TOKEN` or `GITHUB_TOKEN` is set.
+- It tries `gh pr create` first. If `gh` fails, it falls back to the GitHub API when `GH_TOKEN` or `GITHUB_TOKEN` is set. Labels that the repository does not have are left out with a warning.
 - The PR body includes removed gems, detection reasons, and a short checklist.
+- It returns to the branch you were on. When a step fails before the push, it also deletes the cleanup branch.
 
 Command-specific options:
 
@@ -389,7 +390,7 @@ Only `unused`, `redundant`, and `version` findings make a gem a cleanup candidat
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `github.base_branch` | `main` | Base branch that `pr` checks out before creating the cleanup branch. |
+| `github.base_branch` | detected | Base branch that `pr` checks out before creating the cleanup branch. Without it, `pr` uses the default branch of `origin`. |
 | `github.labels` | `["dependencies", "cleanup"]` | Labels applied to created PRs. Custom labels are added to defaults (arrays are merged). |
 | `github.reviewers` | `[]` | Reviewers requested on created PRs. |
 | `github.per_gem` | `false` | When `true`, `pr` creates one branch and one PR per gem. |

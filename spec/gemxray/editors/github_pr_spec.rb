@@ -1,258 +1,148 @@
 # frozen_string_literal: true
 
+require "open3"
+
+# Runs against real repositories with a local remote. Only gh and bundler are replaced.
 RSpec.describe GemXray::Editors::GithubPr do
-  it "runs bundle install by default for PR creation and commits the lockfile" do
-    with_project(sample_project_files) do |project_dir|
-      config = build_config(project_dir)
-      pr = described_class.new(config)
-      results = [
-        GemXray::Result.new(
-          gem_name: "net-imap",
-          gemfile_line: 5,
-          gemfile_end_line: 5,
-          reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)],
-          severity: :danger
-        )
-      ]
+  def git(dir, *arguments)
+    output, status = Open3.capture2e("git", "-c", "init.defaultBranch=main", *arguments, chdir: dir)
+    raise "git #{arguments.join(' ')} failed: #{output}" unless status.success?
 
-      allow(Time).to receive(:now).and_return(Time.new(2026, 3, 27, 12, 0, 0))
-      allow(pr).to receive(:run!) do |*args|
-        case args
-        when ["git", "rev-parse", "--git-dir"], ["git", "status", "--short"], ["git", "switch", "main"],
-          ["git", "switch", "-c", "gemxray/cleanup-20260327"], ["git", "push", "-u", "origin", "gemxray/cleanup-20260327"]
-          ""
-        when ["git", "status", "--short", "Gemfile.lock"]
-          " M Gemfile.lock\n"
-        when ["git", "add", "Gemfile"], ["git", "add", "Gemfile.lock"]
-          ""
-        when ["git", "commit", "-m", "chore: remove net-imap from Gemfile"],
-          ["git", "commit", "-m", "chore: refresh Gemfile.lock after gem sweep"]
-          ""
-        when Array
-          if args[0, 3] == ["gh", "pr", "create"]
-            "https://example.test/pr/1\n"
-          else
-            raise "unexpected command: #{args.inspect}"
-          end
-        end
-      end
+    output.strip
+  end
 
-      editor = instance_double(
-        GemXray::Editors::GemfileEditor,
-        apply: GemXray::Editors::GemfileEditor::EditResult.new(
-          removed: ["net-imap"],
-          skipped: [],
-          dry_run: false,
-          backup_path: nil
-        ),
-        bundle_install!: "bundle install output"
-      )
-      allow(GemXray::Editors::GemfileEditor).to receive(:new).and_return(editor)
+  def with_repository(default_branch: "main", **options)
+    with_project("app/Gemfile" => %(source "https://rubygems.org"\ngem "one"\ngem "two"\n), "app/Gemfile.lock" => "old\n") do |root|
+      remote = File.join(root, "remote.git")
+      dir = File.join(root, "app")
+      git(root, "init", "--bare", "-b", default_branch, remote)
+      git(dir, "init", "-b", default_branch)
+      git(dir, "config", "user.name", "Test")
+      git(dir, "config", "user.email", "test@example.test")
+      git(dir, "add", ".")
+      git(dir, "commit", "-m", "init")
+      git(dir, "remote", "add", "origin", remote)
+      git(dir, "push", "-u", "origin", default_branch)
+      git(dir, "remote", "set-head", "origin", default_branch)
+      git(dir, "switch", "-c", "feature")
 
-      pr.create(results)
-
-      expect(editor).to have_received(:bundle_install!)
+      yield described_class.new(build_config(dir, **options)), dir
     end
   end
 
-  it "pushes the branch before falling back to the GitHub API" do
-    with_project(sample_project_files) do |project_dir|
-      config = build_config(project_dir)
-      pr = described_class.new(config)
-      results = [
-        GemXray::Result.new(
-          gem_name: "net-imap",
-          gemfile_line: 5,
-          gemfile_end_line: 5,
-          reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)],
-          severity: :danger
-        )
-      ]
+  # Answers gh with +responses+ in turn, raising those that are errors, and records its arguments.
+  def stub_gh(pull_request, *responses)
+    calls = []
+    allow(pull_request).to receive(:run!).and_wrap_original do |original, *command|
+      next original.call(*command) unless command.first == "gh"
 
+      calls << command
+      response = responses.length > 1 ? responses.shift : responses.first
+      response.is_a?(Exception) ? raise(response) : response
+    end
+    calls
+  end
+
+  def result(name, line)
+    reason = GemXray::Result::Reason.new(type: :unused, detail: "#{name} is unused", severity: :danger)
+    GemXray::Result.new(gem_name: name, gemfile_line: line, reasons: [reason])
+  end
+
+  let(:today) { Time.now.strftime("%Y%m%d") }
+
+  it "pushes a cleanup branch from the default branch of the remote and returns to the current branch" do
+    with_repository(default_branch: "trunk") do |pull_request, dir|
+      gh = stub_gh(pull_request, "https://example.test/pr/1\n")
+
+      outcome = pull_request.create([result("one", 2), result("absent", 3)], bundle_install: false)
+
+      branch = "gemxray/cleanup-#{today}"
+      expect(outcome).to include(branch: branch, pr_url: "https://example.test/pr/1")
+      expect(git(dir, "show", "origin/#{branch}:Gemfile")).not_to include("one")
+      expect(git(dir, "branch", "--show-current")).to eq("feature")
+      expect(gh.first).to include("trunk", "chore: remove one from Gemfile", "--label", "cleanup")
+      expect(gh.first[gh.first.index("--body") + 1]).to include("one is unused").and(satisfy { |body| !body.include?("absent") })
+    end
+  end
+
+  it "commits the refreshed lockfile" do
+    with_repository do |pull_request, dir|
+      stub_gh(pull_request, "https://example.test/pr/1\n")
+      allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!) do
+        File.write(File.join(dir, "Gemfile.lock"), "new\n")
+      end
+
+      outcome = pull_request.create([result("one", 2)])
+
+      expect(outcome[:commits].length).to eq(2)
+      expect(git(dir, "show", "origin/#{outcome[:branch]}:Gemfile.lock")).to eq("new")
+      expect(File.read(File.join(dir, "Gemfile.lock"))).to eq("old\n")
+    end
+  end
+
+  it "leaves the repository as it was when bundle install fails" do
+    with_repository do |pull_request, dir|
+      allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!) do
+        File.write(File.join(dir, "Gemfile.lock"), "half written\n")
+        raise GemXray::Error, "bundle install failed"
+      end
+
+      expect { pull_request.create([result("one", 2)]) }.to raise_error(GemXray::Error, "bundle install failed")
+      expect(git(dir, "status", "--short", "--branch")).to eq("## feature")
+      expect(git(dir, "branch", "--list", "gemxray/*")).to eq("")
+    end
+  end
+
+  it "creates one pull request per gem and goes on when one of them fails" do
+    with_repository do |pull_request, dir|
+      git(dir, "branch", "gemxray/cleanup-#{today}-one")
+      gh = stub_gh(pull_request, "https://example.test/pr/2\n")
+
+      outcome = pull_request.create([result("one", 2), result("two", 3)], per_gem: true, bundle_install: false)
+
+      expect(outcome[:pull_requests].map { |item| item[:gem_name] }).to eq(["two"])
+      expect(gh.first).to include("chore: remove two from Gemfile")
+      expect(git(dir, "show", "origin/#{outcome[:branch]}:Gemfile")).to include("one")
+      expect(pull_request.warnings.first).to include("no pull request for one", "already exists")
+    end
+  end
+
+  it "creates the pull request without labels that the repository does not have" do
+    with_repository do |pull_request, _dir|
+      gh = stub_gh(pull_request, GemXray::Error.new("could not add label: 'cleanup' not found"), "https://example.test/pr/1\n")
+
+      expect(pull_request.create([result("one", 2)], bundle_install: false)[:pr_url]).to eq("https://example.test/pr/1")
+      expect(gh.last).not_to include("--label")
+      expect(pull_request.warnings).to contain_exactly(include("'cleanup' not found"))
+    end
+  end
+
+  it "falls back to the GitHub API when gh fails and a token is available" do
+    with_repository do |pull_request, _dir|
+      stub_gh(pull_request, GemXray::Error.new("gh is not installed"))
+      stub_const("ENV", ENV.to_h.merge("GH_TOKEN" => "token", "GITHUB_REPOSITORY" => "owner/repo"))
       client = instance_double(GemXray::Editors::GithubApiClient, create_pull_request: "https://example.test/pr/1")
+      allow(GemXray::Editors::GithubApiClient).to receive(:new).with(token: "token", repository: "owner/repo").and_return(client)
 
-      allow(Time).to receive(:now).and_return(Time.new(2026, 3, 26, 12, 0, 0))
-      allow(ENV).to receive(:[]).and_call_original
-      allow(ENV).to receive(:[]).with("GH_TOKEN").and_return("token")
-      allow(ENV).to receive(:[]).with("GITHUB_TOKEN").and_return(nil)
-      allow(ENV).to receive(:[]).with("GITHUB_REPOSITORY").and_return("ydah/gemxray")
-
-      allow(pr).to receive(:run!) do |*args|
-        if args == ["git", "rev-parse", "--git-dir"]
-          ".git\n"
-        elsif args == ["git", "status", "--short"]
-          ""
-        elsif args == ["git", "switch", "main"]
-          ""
-        elsif args == ["git", "switch", "-c", "gemxray/cleanup-20260326"]
-          ""
-        elsif args == ["git", "add", "Gemfile"]
-          ""
-        elsif args == ["git", "commit", "-m", "chore: remove net-imap from Gemfile"]
-          ""
-        elsif args == ["git", "push", "-u", "origin", "gemxray/cleanup-20260326"]
-          ""
-        elsif args[0, 3] == ["gh", "pr", "create"]
-          raise GemXray::Error, "gh failed"
-        else
-          raise "unexpected command: #{args.inspect}"
-        end
-      end
-
-      stub_const("GemXray::Editors::GithubApiClient", class_double(GemXray::Editors::GithubApiClient, new: client))
-      editor = instance_double(
-        GemXray::Editors::GemfileEditor,
-        apply: GemXray::Editors::GemfileEditor::EditResult.new(
-          removed: ["net-imap"],
-          skipped: [],
-          dry_run: false,
-          backup_path: nil
-        )
-      )
-      allow(GemXray::Editors::GemfileEditor).to receive(:new).and_return(editor)
-
-      outcome = pr.create(results, bundle_install: false)
-
-      expect(outcome[:branch]).to eq("gemxray/cleanup-20260326")
-      expect(outcome[:pr_url]).to eq("https://example.test/pr/1")
-      expect(client).to have_received(:create_pull_request)
+      expect(pull_request.create([result("one", 2)], bundle_install: false)[:pr_url]).to eq("https://example.test/pr/1")
+      expect(client).to have_received(:create_pull_request).with(hash_including(base: "main", labels: %w[dependencies cleanup]))
     end
   end
 
-  it "creates one branch and PR per gem when per_gem is enabled" do
-    with_project(sample_project_files) do |project_dir|
-      config = build_config(project_dir)
-      pr = described_class.new(config)
-      results = %w[net-imap awesome_print].map.with_index(1) do |gem_name, line_number|
-        GemXray::Result.new(
-          gem_name: gem_name,
-          gemfile_line: line_number,
-          gemfile_end_line: line_number,
-          reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)],
-          severity: :danger
-        )
-      end
+  it "refuses to start with uncommitted changes" do
+    with_repository do |pull_request, dir|
+      File.write(File.join(dir, "Gemfile"), "changed")
 
-      allow(Time).to receive(:now).and_return(Time.new(2026, 3, 26, 12, 0, 0))
-      editor = instance_double(GemXray::Editors::GemfileEditor)
-      allow(GemXray::Editors::GemfileEditor).to receive(:new).and_return(editor)
-      allow(editor).to receive(:apply) do |items, **|
-        removed = items.map(&:gem_name)
-        GemXray::Editors::GemfileEditor::EditResult.new(
-          removed: removed,
-          skipped: [],
-          dry_run: false,
-          backup_path: nil
-        )
-      end
-
-      allow(pr).to receive(:run!) do |*args|
-        case args
-        when ["git", "rev-parse", "--git-dir"], ["git", "status", "--short"], ["git", "switch", "main"],
-          ["git", "add", "Gemfile"]
-          ""
-        when ["git", "switch", "-c", "gemxray/cleanup-20260326-net-imap"],
-          ["git", "switch", "-c", "gemxray/cleanup-20260326-awesome-print"]
-          ""
-        when ["git", "commit", "-m", "chore: remove net-imap from Gemfile"],
-          ["git", "commit", "-m", "chore: remove awesome_print from Gemfile"]
-          ""
-        when ["git", "push", "-u", "origin", "gemxray/cleanup-20260326-net-imap"],
-          ["git", "push", "-u", "origin", "gemxray/cleanup-20260326-awesome-print"]
-          ""
-        when ["gh", "pr", "create", "--base", "main", "--head", "gemxray/cleanup-20260326-net-imap", "--title",
-          "chore: gemxray cleanup", "--body", kind_of(String), "--label", "dependencies", "--label", "cleanup"],
-          ["gh", "pr", "create", "--base", "main", "--head", "gemxray/cleanup-20260326-awesome-print", "--title",
-          "chore: gemxray cleanup", "--body", kind_of(String), "--label", "dependencies", "--label", "cleanup"]
-          ""
-        else
-          if args[0, 3] == ["gh", "pr", "create"]
-            "https://example.test/#{args[5]}\n"
-          else
-            raise "unexpected command: #{args.inspect}"
-          end
-        end
-      end
-
-      outcome = pr.create(results, per_gem: true, bundle_install: false)
-
-      expect(outcome[:pull_requests].map { |item| item[:gem_name] }).to eq(%w[net-imap awesome_print])
-      expect(outcome[:pull_requests].map { |item| item[:branch] }).to eq(
-        %w[gemxray/cleanup-20260326-net-imap gemxray/cleanup-20260326-awesome-print]
-      )
+      expect { pull_request.create([result("one", 2)]) }.to raise_error(GemXray::Error, /worktree must be clean/)
     end
   end
 
-  it "falls back to the GitHub API when gh is unavailable" do
-    with_project(sample_project_files) do |project_dir|
-      config = build_config(project_dir)
-      pr = described_class.new(config)
-      results = [
-        GemXray::Result.new(
-          gem_name: "net-imap",
-          gemfile_line: 5,
-          gemfile_end_line: 5,
-          reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)],
-          severity: :danger
-        )
-      ]
-
-      client = instance_double(GemXray::Editors::GithubApiClient, create_pull_request: "https://example.test/pr/1")
-
-      allow(Time).to receive(:now).and_return(Time.new(2026, 3, 26, 12, 0, 0))
-      allow(ENV).to receive(:[]).and_call_original
-      allow(ENV).to receive(:[]).with("GH_TOKEN").and_return("token")
-      allow(ENV).to receive(:[]).with("GITHUB_TOKEN").and_return(nil)
-      allow(ENV).to receive(:[]).with("GITHUB_REPOSITORY").and_return("ydah/gemxray")
-
-      allow(pr).to receive(:run!) do |*args|
-        if args == ["git", "rev-parse", "--git-dir"]
-          ".git\n"
-        elsif args == ["git", "status", "--short"]
-          ""
-        elsif args == ["git", "switch", "main"]
-          ""
-        elsif args[0, 3] == ["git", "switch", "-c"] && args[3].start_with?("gemxray/cleanup-")
-          ""
-        elsif args == ["git", "add", "Gemfile"]
-          ""
-        elsif args == ["git", "commit", "-m", "chore: remove net-imap from Gemfile"]
-          ""
-        elsif args == ["git", "push", "-u", "origin", "gemxray/cleanup-20260326"]
-          ""
-        elsif args[0, 3] == ["gh", "pr", "create"]
-          raise GemXray::Error, "gh failed"
-        else
-          raise "unexpected command: #{args.inspect}"
-        end
-      end
-
-      stub_const("GemXray::Editors::GithubApiClient", class_double(GemXray::Editors::GithubApiClient, new: client))
-      editor = instance_double(
-        GemXray::Editors::GemfileEditor,
-        apply: GemXray::Editors::GemfileEditor::EditResult.new(
-          removed: ["net-imap"],
-          skipped: [],
-          dry_run: false,
-          backup_path: nil
-        )
-      )
-      allow(GemXray::Editors::GemfileEditor).to receive(:new).and_return(editor)
-
-      outcome = pr.create(results, bundle_install: false)
-
-      expect(outcome[:pr_url]).to eq("https://example.test/pr/1")
-      expect(outcome[:pull_requests].length).to eq(1)
-      expect(client).to have_received(:create_pull_request)
-    end
-  end
-
-  it "treats a missing executable as a failure that can be handled" do
-    with_project(sample_project_files) do |project_dir|
-      pr = described_class.new(build_config(project_dir))
-
-      expect { pr.send(:run!, "gemxray-no-such-command") }
-        .to raise_error(GemXray::Error, "gemxray-no-such-command is not installed")
+  it "keeps the pull request body out of error messages" do
+    with_repository do |pull_request, _dir|
+      expect { pull_request.send(:run!, "gemxray-no-such-command") }.to raise_error(GemXray::Error, "gemxray-no-such-command is not installed")
+      expect { pull_request.send(:run!, "git", "log", "--body", "secret text") }.to raise_error(GemXray::Error) { |error|
+        expect(error.message).to start_with("git log failed: ")
+      }
     end
   end
 end

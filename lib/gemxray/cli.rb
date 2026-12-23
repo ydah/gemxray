@@ -110,13 +110,15 @@ module GemXray
       cleanup_results = without_orphans(report.results.select(&:cleanup_candidate?))
       raise Error, "no PR candidates were found" if cleanup_results.empty?
 
-      result = Editors::GithubPr.new(config).create(
+      github_pr = Editors::GithubPr.new(config)
+      result = github_pr.create(
         cleanup_results,
         per_gem: options.fetch(:per_gem, config.github_per_gem?),
         bundle_install: options.fetch(:bundle_install, config.github_bundle_install?),
         comment: config.comment?
       )
 
+      print_warnings(github_pr)
       pull_requests = Array(result[:pull_requests])
       if pull_requests.length <= 1
         out.puts("Branch: #{result[:branch]}")

@@ -448,7 +448,7 @@ RSpec.describe GemXray::CLI do
       )
       scanner = instance_double(GemXray::Scanner, run: report)
       editor = instance_double(
-        GemXray::Editors::GithubPr,
+        GemXray::Editors::GithubPr, warnings: [],
         create: {
           branch: "gemxray/cleanup-20260327-net-imap",
           pr_url: "https://example.test/pr/1",

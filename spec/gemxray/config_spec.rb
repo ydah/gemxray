@@ -71,7 +71,7 @@ RSpec.describe GemXray::Config do
     it "keeps the defaults of sections that are left empty" do
       config = load_yaml("overrides:\ngithub:\nwhitelist:\n")
 
-      expect(config.github_base_branch).to eq("main")
+      expect(config.github_per_gem?).to be(false)
       expect(config.ignore_gem?("rake")).to be_falsey
     end
 
@@ -256,7 +256,7 @@ RSpec.describe GemXray::Config do
     it "has sensible defaults" do
       config = described_class.load(gemfile_path: "/tmp/Gemfile")
 
-      expect(config.github_base_branch).to eq("main")
+      expect(config.github_base_branch).to be_nil
       expect(config.github_labels).to eq(%w[dependencies cleanup])
       expect(config.github_reviewers).to eq([])
       expect(config.github_per_gem?).to be false

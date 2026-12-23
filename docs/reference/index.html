@@ -183,8 +183,9 @@ bundle exec gemxray clean --dry-run --comment
 <li>It fails if no cleanup candidates remain after filters are applied.</li>
 <li>It requires the target project to be inside a git repository with a clean worktree before it starts.</li>
 <li>It switches to <code>github.base_branch</code>, creates a cleanup branch, edits the Gemfile, commits the change, optionally refreshes <code>Gemfile.lock</code>, pushes the branch, and opens a PR.</li>
-<li>It tries <code>gh pr create</code> first. If <code>gh</code> is unavailable, it falls back to the GitHub API when <code>GH_TOKEN</code> or <code>GITHUB_TOKEN</code> is set.</li>
+<li>It tries <code>gh pr create</code> first. If <code>gh</code> fails, it falls back to the GitHub API when <code>GH_TOKEN</code> or <code>GITHUB_TOKEN</code> is set. Labels that the repository does not have are left out with a warning.</li>
 <li>The PR body includes removed gems, detection reasons, and a short checklist.</li>
+<li>It returns to the branch you were on. When a step fails before the push, it also deletes the cleanup branch.</li>
 </ul>
 <p>Command-specific options:</p>
 <ul>
@@ -445,8 +446,8 @@ unmaintained:
 <tbody>
 <tr>
 <td><code>github.base_branch</code></td>
-<td><code>main</code></td>
-<td>Base branch that <code>pr</code> checks out before creating the cleanup branch.</td>
+<td>detected</td>
+<td>Base branch that <code>pr</code> checks out before creating the cleanup branch. Without it, <code>pr</code> uses the default branch of <code>origin</code>.</td>
 </tr>
 <tr>
 <td><code>github.labels</code></td>
