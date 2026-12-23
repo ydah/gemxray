@@ -40,14 +40,16 @@ module ProjectFixtureHelper
   # Makes gems look installed, given as { name => { "lib-relative/path.rb" => source } }.
   def stub_installed_gems(gems, executables = [], version = "1.0.0")
     root = Dir.mktmpdir("gems", SPEC_HOME)
-    allow(Gem::Specification).to receive(:find_all_by_name).and_wrap_original do |original, name|
-      next original.call(name) unless gems.key?(name)
-
-      gems.fetch(name).each do |path, content|
+    gems.each do |name, files|
+      files.each do |path, content|
         target = File.join(root, name, "lib", path)
         FileUtils.mkdir_p(File.dirname(target))
         File.write(target, content)
       end
+    end
+    allow(Gem::Specification).to receive(:find_all_by_name).and_wrap_original do |original, name|
+      next original.call(name) unless gems.key?(name)
+
       spec = Gem::Specification.new(name, version) { |config| config.executables = executables }
       allow(spec).to receive(:full_gem_path).and_return(File.join(root, name))
       [spec]

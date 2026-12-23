@@ -33,6 +33,31 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "lets the analyzers wait for the network at the same time" do
+      arrivals = Queue.new
+      analyzers = [GemXray::Analyzers::LicenseAnalyzer, GemXray::Analyzers::ArchiveAnalyzer].map do |analyzer_class|
+        analyzer = instance_double(analyzer_class, warnings: [])
+        allow(analyzer_class).to receive(:new).and_return(analyzer)
+        analyzer
+      end
+      met = analyzers.map do |analyzer|
+        Queue.new.tap do |result|
+          allow(analyzer).to receive(:analyze) do
+            arrivals << true
+            deadline = Time.now + 2
+            sleep(0.01) until arrivals.size == 2 || Time.now > deadline
+            result << (arrivals.size == 2)
+            []
+          end
+        end
+      end
+
+      with_project(sample_project_files) do |dir|
+        described_class.new(build_config(dir, only: %w[license archive])).run
+      end
+      expect(met.map(&:pop)).to eq([true, true])
+    end
+
     it "detects redundant gems in sample project" do
       with_project(sample_project_files) do |dir|
         config = build_config(dir, only: ["redundant"])

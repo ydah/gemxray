@@ -2,6 +2,8 @@
 
 module GemXray
   class Scanner
+    include Concurrent
+
     ANALYZERS = {
       unused: GemXray::Analyzers::UnusedAnalyzer,
       redundant: GemXray::Analyzers::RedundantAnalyzer,
@@ -27,9 +29,9 @@ module GemXray
       http = HttpClient.new(cache_ttl: config.cache_ttl)
       selected = selected_analyzers
       analyzers = build_analyzers(selected, http)
-      results = selected.zip(analyzers).flat_map do |type, analyzer|
+      results = concurrent_filter_map(selected.zip(analyzers)) do |type, analyzer|
         analyzer.analyze(gems).reject { |result| config.ignored_analyzers(result.gem_name).include?(type) }
-      end
+      end.flatten(1)
       merged_results = merge_results(results)
 
       merged_results.each do |result|
