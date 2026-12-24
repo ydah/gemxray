@@ -67,6 +67,34 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(redundant_names.call(%(gem "rack", group: :test\ngem "rack-test"\n))).to eq(["rack"])
   end
 
+  it "keeps entries that decide where the gem comes from" do
+    lock = <<~LOCK
+      GIT
+        remote: https://github.com/me/rack.git
+        revision: 0123456789abcdef0123456789abcdef01234567
+        specs:
+          rack (3.0.0)
+
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          rack-test (2.1.0)
+            rack (>= 1.3)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        rack!
+        rack-test
+    LOCK
+    [%(gem "rack", github: "me/rack"\n), %(git "https://github.com/me/rack.git" do\n  gem "rack"\nend\n)].each do |entry|
+      with_project("Gemfile" => %(source "https://rubygems.org"\n#{entry}gem "rack-test"\n), "Gemfile.lock" => lock) do |dir|
+        expect(GemXray::Scanner.new(build_config(dir, only: ["redundant"])).run.results).to eq([])
+      end
+    end
+  end
+
   it "warns when only Bundler.require loads the gem" do
     detail = lambda do |entry, code, parent_code|
       stub_installed_gems({ "actionmailer" => { "action_mailer.rb" => parent_code } }, [], "7.1.3")

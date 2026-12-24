@@ -5,7 +5,7 @@ module GemXray
     class RedundantAnalyzer < Base
       def analyze(gems)
         gems.filter_map do |gem_entry|
-          next if skipped?(gem_entry)
+          next if skipped?(gem_entry) || gemfile_parser.sets_source?(gem_entry)
 
           roots = gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name)
           path = dependency_resolver.find_parent(target: gem_entry.name, roots: roots, max_depth: config.redundant_depth)

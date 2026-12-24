@@ -46,7 +46,7 @@ Reports a gem that another entry in the Gemfile already installs as a dependency
   └─ already installed as a dependency of rails (rails -> actionpack -> nokogiri)
 ```
 
-**Severity.** `warning`, or `info` when the entry has a version requirement, because you may have pinned the version on purpose.
+**Severity.** `warning`, or `info` when the entry has a version requirement, because you may have pinned the version on purpose. An entry that takes the gem from Git, a local directory, or another source is not redundant.
 
 **What to do.** Remove the entry if you don't care which version you get. Keep it if your code uses the gem directly and you want that to be visible.
 

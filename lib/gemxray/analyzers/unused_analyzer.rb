@@ -66,7 +66,7 @@ module GemXray
 
       # Without the entry, the other gem would get a different version or the original instead of a fork.
       def adjusted_dependency(gem_entry, parent)
-        return "it replaces the source of a dependency of #{parent}" if gem_entry.options.keys.intersect?(GemfileParser::CUSTOM_SOURCE_OPTIONS)
+        return "it replaces the source of a dependency of #{parent}" if gemfile_parser.sets_source?(gem_entry)
 
         "it limits the version of a dependency of #{parent}" if gem_entry.pinned_version?
       end

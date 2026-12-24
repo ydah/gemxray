@@ -23,6 +23,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
 
   def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, **collaborators)
     parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions)
+    allow(parser).to receive(:sets_source?) { |entry| entry.options.key?(:github) }
     described_class.new(
       config: config,
       gemfile_parser: parser,
@@ -203,7 +204,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       stub_installed_gems(%w[mini_racer ejs].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
       with_project("Gemfile" => "") do |dir|
         result = lambda do |locked, name = "mini_racer"|
-          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" })
+          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false)
           allow(parser).to receive(:resolved_version) { |name| Gem::Version.new("1.0.0") if locked.include?(name) }
           described_class.new(config: build_config(dir), gemfile_parser: parser, code_snapshot: build_snapshot,
                               gem_metadata_resolver: GemXray::GemMetadataResolver.new)

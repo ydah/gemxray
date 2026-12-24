@@ -103,6 +103,11 @@ module GemXray
       expose_source_gems
     end
 
+    # Whether the entry decides where the gem comes from, so that it matters even for a dependency of another gem.
+    def sets_source?(gem_entry)
+      gem_entry.options.keys.intersect?(CUSTOM_SOURCE_OPTIONS) || locked_specs[gem_entry.name]&.source.is_a?(Bundler::Source::Path)
+    end
+
     # Whether the code of the gem is part of a local directory instead of a release.
     def local?(gem_entry)
       source = locked_specs[gem_entry.name]&.source

@@ -18,6 +18,7 @@
 - `pr` does not open another pull request for the same cleanup while the branch of an earlier run is still on `origin`.
 - gemxray honors `https_proxy`. Before, it only considered `http_proxy`.
 - `deprecated` recognizes README notices that name the gem, such as "The `google-id-token` gem is deprecated", and those that call it retired or obsolete.
+- `redundant` no longer reports entries that take a gem from Git, a local directory, or another source, such as `gem "rails", github: "rails/rails"`. Without the entry, Bundler would install the release instead.
 - `redundant` names the parent with the shortest path. It no longer asks you to add a `require` when another gem in the Gemfile loads the gem, as `doorkeeper-openid_connect` does with `doorkeeper`.
 - `archive` and `unmaintained` no longer look up the repository that the gemspec of a `path:` gem names, because the code has moved into the project. An entry in `overrides` still counts.
 
