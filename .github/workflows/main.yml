@@ -31,3 +31,6 @@ jobs:
           bundler-cache: true
       - name: Run the default task
         run: bundle exec rake
+      - name: Scan the Gemfile with gemxray itself
+        if: matrix.ruby == '4.0'
+        run: bundle exec exe/gemxray scan --format github --except archive,unmaintained
