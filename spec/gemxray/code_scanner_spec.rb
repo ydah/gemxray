@@ -224,6 +224,10 @@ RSpec.describe GemXray::CodeScanner do
         "app/models/user.rb" => "class User\n  acts_as_paranoid\nend\n",
         "app/controllers/users_controller.rb" => "impersonates :user\nexpose(:user)\nFile.which('unzip')\n'Title'.to_slug.normalize\n",
         "app/assets/stylesheets/site.scss" => "a { b { color: red } }\n",
+        "app/views/crops/index.csv.shaper" => "csv.headers :name\n",
+        "app/uploads/reader.rb" => "file.read.detect_encoding!\n",
+        "config/storage.yml" => "microsoft:\n  service: AzureBlob\n",
+        "config/newrelic.yml" => "common:\n  app_name: shop\n",
         "app/assets/javascripts/list.jst.eco" => "<%= @name %>\n",
         "app/assets/javascripts/uploader.es6" => "class Uploader {}\n",
         "lib/tasks/ci.rake" => %(sh "bundle exec erb-format app"\nsystem("bundle", "exec", "turbo_tests")\n# bundle exec unused_tool\n),
@@ -236,11 +240,19 @@ RSpec.describe GemXray::CodeScanner do
         snapshot = described_class.new(build_config(dir)).scan
         used = %w[
           paranoia pretender decent_exposure ptools babosa sass-rails eco babel-transpiler erb-format turbo_tests dynamic_form
-          wkhtmltopdf-binary daemons rspec_junit_formatter rspecq
+          wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
         expect(%w[coffee-rails unused_tool mini_magick].select { |name| snapshot.mentioned?(name) }).to eq([])
+      end
+    end
+
+    it "recognizes calls that carry the name of the gem" do
+      with_project("Gemfile" => "", "app/models/user.rb" => "class User\n  attr_encrypted :token\n  # acts_as_list\nend\n") do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(%w[attr_encrypted attr-encrypted acts_as_list user].map { |name| snapshot.called?(name) }).to eq([true, true, false, false])
       end
     end
 

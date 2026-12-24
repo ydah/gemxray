@@ -25,9 +25,11 @@ module GemXray
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {
+      "azure-blob" => %w[AzureBlob],
       "babosa" => %w[to_slug],
       "bcrypt" => %w[has_secure_password BCrypt],
       "capybara" => %w[driven_by],
+      "charlock_holmes" => %w[detect_encoding],
       "daemons" => %w[daemonize],
       "dalli" => %w[mem_cache_store],
       "decent_exposure" => %w[expose],
@@ -42,6 +44,7 @@ module GemXray
       "magiclabs-userstamp" => %w[model_stamper stampable],
       "maxminddb" => %w[geoip2],
       "mini_magick" => %w[has_one_attached has_many_attached],
+      "newrelic_rpm" => %w[newrelic],
       "omniauth" => %w[omniauthable],
       "paranoia" => %w[acts_as_paranoid],
       "pg" => %w[postgresql postgis],
@@ -64,7 +67,8 @@ module GemXray
       ".ejs" => %w[ejs],
       ".es6" => %w[babel-transpiler],
       ".sass" => %w[sass-rails sassc-rails],
-      ".scss" => %w[sass-rails sassc-rails]
+      ".scss" => %w[sass-rails sassc-rails],
+      ".shaper" => %w[csv_shaper]
     }.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
@@ -126,6 +130,11 @@ module GemXray
 
       def mentioned?(gem_name)
         [gem_name, *MENTION_ALIASES[gem_name]].any? { |name| @mention_index.include?(mention_key(name)) }
+      end
+
+      # Declarations such as "attr_encrypted :token" carry the name of their gem.
+      def called?(gem_name)
+        method_names.include?(gem_name.tr("-", "_"))
       end
 
       def dependency_used?(gem_name)

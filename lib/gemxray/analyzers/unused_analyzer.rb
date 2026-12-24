@@ -17,6 +17,7 @@ module GemXray
         "execjs" => %w[duktape mini_racer therubyracer therubyrhino],
         "multi_json" => %w[fast_jsonparser oj yajl-ruby],
         "multi_xml" => %w[libxml-ruby nokogiri oga ox],
+        "net-ssh" => %w[bcrypt_pbkdf ed25519 x25519],
         "sprockets" => %w[
           babel-transpiler closure-compiler coffee-script eco ejs jsminc sass sassc uglifier yui-compressor zopfli
         ],
@@ -119,6 +120,7 @@ module GemXray
         code_snapshot.require_used?(require_candidates(gem_entry)) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
           code_snapshot.mentioned?(gem_entry.name) ||
+          code_snapshot.called?(gem_entry.name) ||
           used_through_package?(gem_entry.name, metadata_version(gem_entry)) ||
           autoloaded_gem?(gem_entry) ||
           used_through_component?(gem_entry.name, gems)
