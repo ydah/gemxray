@@ -14,12 +14,13 @@ module GemXray
 
           published = gemfile_parser.from_rubygems_org?(gem_entry)
           # GitHub allows few requests without a token, and a recent release proves activity as well.
-          next if token.nil? && finder.last_release_at(gem_entry.name, published: published)&.>(threshold)
+          released_at = finder.last_release_at(gem_entry.name, published: published) if token.nil?
+          next if released_at && released_at > threshold
 
           owner_repo = finder.find(gem_entry.name, published: published)
           next unless owner_repo
 
-          activity = checker.check(owner_repo, threshold: threshold)
+          activity = checker.check(owner_repo, threshold: threshold, released_at: released_at)
           next if activity.error
           next unless activity.unmaintained?(threshold)
 

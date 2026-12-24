@@ -42,4 +42,13 @@ RSpec.describe GemXray::UnmaintainedChecker do
     limited = FakeHttp.new(repository_url => { "pushed_at" => "2020-01-01T00:00:00Z" }, release_url => [403, ""])
     expect(checker(limited).check("owner/repo").error).to eq("rate limit exceeded")
   end
+
+  it "does not ask GitHub for releases when the last release is known" do
+    http = FakeHttp.new("https://api.github.com/repos/owner/repo" => { "pushed_at" => "2020-01-01T00:00:00Z" })
+
+    result = described_class.new(token: nil, http: http).check("owner/repo", threshold: Time.utc(2024), released_at: Time.utc(2021, 2, 3))
+
+    expect(result).to have_attributes(error: nil, last_activity_at: Time.utc(2021, 2, 3))
+    expect(http.requests.length).to eq(1)
+  end
 end

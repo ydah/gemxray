@@ -31,11 +31,12 @@ module GemXray
     end
 
     # Releases are only looked up when pushes alone do not prove activity since +threshold+.
-    def check(owner_repo, threshold: nil)
+    def check(owner_repo, threshold: nil, released_at: nil)
       repository = get(owner_repo)
       return failed(owner_repo, repository) unless repository.json
 
-      activity = ActivityResult.new(owner_repo: owner_repo, pushed_at: repository.json["pushed_at"])
+      activity = ActivityResult.new(owner_repo: owner_repo, pushed_at: repository.json["pushed_at"], latest_release_at: released_at)
+      return activity if released_at
       return activity if threshold && activity.last_activity_at && !activity.unmaintained?(threshold)
 
       release = get("#{owner_repo}/releases/latest")

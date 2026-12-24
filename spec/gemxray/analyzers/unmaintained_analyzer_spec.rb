@@ -71,7 +71,7 @@ RSpec.describe GemXray::Analyzers::UnmaintainedAnalyzer do
 
         allow(config).to receive(:unmaintained_github_token).and_return(nil)
         expect(build_analyzer(config: config).analyze(gems).map(&:gem_name)).to eq(["stale"])
-        expect(checker).to have_received(:check).once
+        expect(checker).to have_received(:check).once.with("owner/repo", threshold: anything, released_at: Time.utc(2020))
 
         allow(config).to receive(:unmaintained_github_token).and_return("token")
         expect(build_analyzer(config: config).analyze(gems).map(&:gem_name)).to eq(%w[fresh stale])
