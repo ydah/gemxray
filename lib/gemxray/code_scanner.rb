@@ -19,7 +19,7 @@ module GemXray
     MAX_PROCESSES = 8
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
-      .*.yml .*.yaml .rspec .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
+      .*.yml .*.yaml .rspec .rspec_parallel .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
       bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
     ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
@@ -31,23 +31,29 @@ module GemXray
       "daemons" => %w[daemonize],
       "dalli" => %w[mem_cache_store],
       "decent_exposure" => %w[expose],
+      "dynamic_form" => %w[error_message_on error_messages error_messages_for],
       "fog-aws" => %w[fog_credentials fog_provider],
+      "goldiloader" => %w[goldiload],
       "google-cloud-storage" => %w[GCS],
       "aws-sdk-s3" => %w[S3],
       "groupdate" => %w[group_by_day group_by_week group_by_month group_by_period group_by_hour_of_day],
       "hiredis-client" => %w[hiredis],
       "image_processing" => %w[has_one_attached has_many_attached],
+      "magiclabs-userstamp" => %w[model_stamper stampable],
       "maxminddb" => %w[geoip2],
       "mini_magick" => %w[has_one_attached has_many_attached],
       "omniauth" => %w[omniauthable],
       "paranoia" => %w[acts_as_paranoid],
       "pg" => %w[postgresql postgis],
+      "pretender" => %w[impersonates],
+      "protective" => %w[protect_if],
       "ptools" => %w[File.which],
       "redis" => %w[redis_cache_store],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
       "ruby-vips" => %w[vips],
       "selenium-webdriver" => %w[driven_by],
-      "uglifier" => %w[uglifier]
+      "uglifier" => %w[uglifier],
+      "wkhtmltopdf-binary" => %w[PDFKit WickedPdf]
     }.freeze
     # Checking for each text first is faster than one pattern with all of them, because few files contain any.
     ALIAS_PATTERNS = MENTION_ALIASES.values.flatten.uniq.to_h { |name| [name, /\b#{Regexp.escape(name)}\b/] }.freeze

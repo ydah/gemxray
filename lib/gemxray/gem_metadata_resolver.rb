@@ -12,8 +12,8 @@ module GemXray
     # Matching the line break is much faster than ^, so the content needs a leading one.
     CONSTANT_PATTERN = /\n([ \t]*+)(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
-    EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|\b[A-Z][\w:]*\.(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b|
-                         <\s*(?:::)?ActiveModel::(?:Each)?Validator\b/x.freeze
+    EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|<\s*(?:::)?ActiveModel::(?:Each)?Validator\b|\bclass\s*<<\s*(?:::)?[A-Z]|
+                         \b[A-Z][\w:]*\.(?:singleton_class\.)?(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b/x.freeze
     # Calls such as Host.register(Plugin), and settings such as Tool.command = "path".
     REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_|register)\w*|\n[ \t]*+([A-Z][\w:]*)\.\w+[ \t]*=(?![=~>])/.freeze
     METHOD_DEFINITION_PATTERN = /\bdef (?:self\.)?([a-z][a-z0-9]*_\w+)/.freeze

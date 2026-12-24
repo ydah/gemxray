@@ -6,6 +6,8 @@
 - gemxray finds the gems in the bundle path of the project, such as `vendor/bundle`, without `bundle exec`. The same goes for gems that Bundler installed from Git. Before, it looked them up online, for example in GitHub Actions with `bundler-cache: true`.
 - `unused` recognizes validators that a model names by their option. For example, `validates :contact, email: true` uses `email_validator`.
 - `unused` recognizes variants of a library that are the only gem to install it, such as `dotenv-rails` for `dotenv` and `exiftool_vendored` for `exiftool`.
+- `clean --auto-fix` no longer removes gems that patch another library through its singleton class, such as `openstreetmap-deadlock_retry`. `unused` now reports them as `warning` instead of `danger`.
+- `unused` recognizes `dynamic_form`, `goldiloader`, `magiclabs-userstamp`, `pretender`, `protective`, and `wkhtmltopdf-binary` by the code that relies on them. It also reads `.rspec_parallel`.
 - `unused` no longer reports gems from a `path:` that the code uses. Without `bundle exec`, it could not look into them. `licenses` lists their licenses, too.
 - `archive` and `unmaintained` no longer look up the repository that the gemspec of a `path:` gem names, because the code has moved into the project. An entry in `overrides` still counts.
 
