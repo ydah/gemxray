@@ -25,6 +25,7 @@ module GemXray
     end
 
     def run
+      gemfile_parser.expose_bundle
       gems = gemfile_parser.parse
       http = HttpClient.new(cache_ttl: config.cache_ttl)
       selected = selected_analyzers

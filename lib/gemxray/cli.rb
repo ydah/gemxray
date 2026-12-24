@@ -155,6 +155,7 @@ module GemXray
       gemfile_parser = GemfileParser.new(config.gemfile_path)
       http = HttpClient.new(cache_ttl: config.cache_ttl)
       fetcher = LicenseFetcher.new(http: http)
+      gemfile_parser.expose_bundle
 
       entries = concurrent_filter_map(gemfile_parser.parse) do |gem_entry|
         fetcher.fetch(

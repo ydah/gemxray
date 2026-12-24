@@ -36,7 +36,7 @@ jobs:
 ```
 {% endraw %}
 
-- `--format github` shows each finding on its line in the Gemfile.
+- `--format github` shows findings on their lines in the Gemfile. GitHub shows at most 10 errors and 10 warnings for each step. Run `gemxray scan` on your machine to see the full list.
 - `--ci --fail-on danger` fails the job for serious findings only.
 - `GITHUB_TOKEN` lets the `archive` and `unmaintained` analyzers make enough requests to GitHub.
 - `bundler-cache: true` installs your gems. gemxray then reads them from disk instead of downloading them.

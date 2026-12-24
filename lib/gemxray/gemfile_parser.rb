@@ -93,6 +93,15 @@ module GemXray
       "https://raw.githubusercontent.com/#{owner_repo}/#{source.options['revision']}/#{gem_name}.gemspec" if owner_repo
     end
 
+    # Gems in a bundle path such as vendor/bundle are only visible to RubyGems under "bundle exec".
+    def expose_bundle
+      return if ENV.key?("BUNDLE_BIN_PATH")
+
+      root = File.dirname(gemfile_path)
+      path = Bundler::Settings.new(Pathname.new(File.expand_path(ENV.fetch("BUNDLE_APP_CONFIG", ".bundle"), root))).path
+      Gem::Specification.dirs = [File.expand_path(path.path, root), *Gem.path] unless path.use_system_gems?
+    end
+
     # Whether the code of the gem is part of a local directory instead of a release.
     def local?(gem_entry)
       source = locked_specs[gem_entry.name]&.source

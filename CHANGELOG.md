@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- gemxray finds the gems in the bundle path of the project, such as `vendor/bundle`, without `bundle exec`. Before, it looked them up online, for example in GitHub Actions with `bundler-cache: true`.
+
 ## 0.5.3 (2026-12-24)
 
 - `license` and `licenses` read the license of a gem that is installed from GitHub out of its gemspec, instead of calling it unknown.
