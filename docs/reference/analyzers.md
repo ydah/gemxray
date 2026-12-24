@@ -137,10 +137,10 @@ Reports a gem whose source repository on GitHub is archived. Such a gem gets no 
 
 ## unmaintained
 
-Reports a gem whose GitHub repository had no push and no release in the last 730 days.
+Reports a gem whose GitHub repository had no push and no release in the last 730 days. If the gem names no GitHub repository, or the repository no longer exists, the date of the last release on RubyGems.org decides.
 
 **Severity.** `warning`.
 
 **What to do.** Decide whether the gem is finished or abandoned. A small, stable gem may need no changes. Change the period with [`unmaintained.threshold_days`](../configuration/#unmaintained).
 
-`archive` and `unmaintained` find the repository through the links that the gem publishes. They skip gems that are not on GitHub.
+`archive` and `unmaintained` find the repository through the links that the gem publishes. `archive` skips gems that are not on GitHub.

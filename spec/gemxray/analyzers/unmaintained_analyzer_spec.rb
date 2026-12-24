@@ -75,6 +75,25 @@ RSpec.describe GemXray::Analyzers::UnmaintainedAnalyzer do
       end
     end
 
+    it "judges gems without a repository by their last release" do
+      with_project("Gemfile" => "") do |dir|
+        config = build_config(dir, unmaintained: { enabled: true })
+        details = lambda do |owner_repo, released_at, error: nil|
+          finder = stub_finder(owner_repo)
+          allow(finder).to receive(:last_release_at).and_return(released_at)
+          stub_checker(pushed_at: nil, error: error)
+          build_analyzer(config: config).analyze([build_gem_entry(name: "some_gem")]).map { |result| result.reasons.first.detail }
+        end
+
+        expect(details.call(nil, Time.utc(2009, 7, 25)))
+          .to eq(["the last release was on 2009-07-25, and it names no GitHub repository (threshold: 2.0 years)"])
+        expect(details.call("me/gone", Time.utc(2009, 7, 25), error: "repository not found").first).to include("me/gone no longer exists")
+        expect(details.call(nil, Time.now)).to eq([])
+        expect(details.call(nil, nil)).to eq([])
+        expect(details.call("me/busy", Time.utc(2009), error: "rate limited")).to eq([])
+      end
+    end
+
     it "spares requests to GitHub for gems with a recent release when there is no token" do
       with_project("Gemfile" => "") do |dir|
         config = build_config(dir, unmaintained: { enabled: true })

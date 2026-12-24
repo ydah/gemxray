@@ -18,17 +18,23 @@ module GemXray
           next if released_at && released_at > threshold
 
           owner_repo = finder.find(gem_entry.name, published: published, local: gemfile_parser.local?(gem_entry))
-          next unless owner_repo
+          activity = checker.check(owner_repo, threshold: threshold, released_at: released_at) if owner_repo
+          if activity.nil? || activity.repository_missing?
+            released_at ||= finder.last_release_at(gem_entry.name, published: published)
+            next unless released_at && released_at < threshold
 
-          activity = checker.check(owner_repo, threshold: threshold, released_at: released_at)
-          next if activity.error
-          next unless activity.unmaintained?(threshold)
+            detail = release_detail(owner_repo, released_at)
+          else
+            next if activity.error || !activity.unmaintained?(threshold)
+
+            detail = detail_for(owner_repo, activity)
+          end
 
           build_result(
             gem_entry: gem_entry,
             type: :unmaintained,
             severity: :warning,
-            detail: detail_for(owner_repo, activity, config.unmaintained_threshold_days),
+            detail: "#{detail} (threshold: #{(config.unmaintained_threshold_days / 365.0).round(1)} years)",
             suggestion: "Review #{gem_entry.name} and consider a maintained alternative"
           )
         end
@@ -36,10 +42,15 @@ module GemXray
 
       private
 
-      def detail_for(owner_repo, activity, threshold_days)
+      def detail_for(owner_repo, activity)
         last_activity = activity.last_activity_at&.strftime("%Y-%m-%d") || "unknown"
-        years = (threshold_days / 365.0).round(1)
-        "source repository appears unmaintained: #{owner_repo} last activity was #{last_activity} (threshold: #{years} years)"
+        "source repository appears unmaintained: #{owner_repo} last activity was #{last_activity}"
+      end
+
+      # Without a repository, the last release is the only sign of activity.
+      def release_detail(owner_repo, released_at)
+        repository = owner_repo ? "its repository #{owner_repo} no longer exists on GitHub" : "it names no GitHub repository"
+        "the last release was on #{released_at.strftime('%Y-%m-%d')}, and #{repository}"
       end
     end
   end

@@ -17,6 +17,7 @@
 - `scan --format github` also annotates warnings about the run, such as an advisory database that could not be downloaded.
 - `pr` does not open another pull request for the same cleanup while the branch of an earlier run is still on `origin`.
 - gemxray honors `https_proxy`. Before, it only considered `http_proxy`.
+- `unmaintained` judges gems without a GitHub repository, or whose repository no longer exists, by their last release. Before, it skipped them.
 - `deprecated` recognizes README notices that name the gem, such as "The `google-id-token` gem is deprecated", and those that call it retired or obsolete.
 - `redundant` and `version` no longer report entries that take a gem from Git, a local directory, or another source, such as `gem "rails", github: "rails/rails"`. Without the entry, you would get the released version instead.
 - `redundant` names the parent with the shortest path. It no longer asks you to add a `require` when another gem in the Gemfile loads the gem, as `doorkeeper-openid_connect` does with `doorkeeper`.

@@ -6,6 +6,8 @@ module GemXray
   class UnmaintainedChecker
     GITHUB_API = "https://api.github.com/repos/"
 
+    NOT_FOUND = "repository not found"
+
     ActivityResult = Struct.new(:owner_repo, :pushed_at, :latest_release_at, :error, keyword_init: true) do
       def last_activity_at
         [parse_time(pushed_at), parse_time(latest_release_at)].compact.max
@@ -14,6 +16,10 @@ module GemXray
       def unmaintained?(threshold_time)
         activity = last_activity_at
         activity && activity < threshold_time
+      end
+
+      def repository_missing?
+        error == NOT_FOUND
       end
 
       private
@@ -53,7 +59,7 @@ module GemXray
     end
 
     def failed(owner_repo, response)
-      error = response.not_found? ? "repository not found" : response.error
+      error = response.not_found? ? NOT_FOUND : response.error
       ActivityResult.new(owner_repo: owner_repo, error: error || "invalid response")
     end
   end
