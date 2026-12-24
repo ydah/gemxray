@@ -60,7 +60,8 @@ module GemXray
 
         path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
         (path ? adjusted_dependency(gem_entry, path[:gems][-2]) : undeclared_need(gem_entry, gems)) ||
-          gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))
+          gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry)) ||
+          unconfirmed_dependency(gem_entry)
       end
 
       # Without the entry, the other gem would get a different version or the original instead of a fork.
@@ -68,6 +69,12 @@ module GemXray
         return "it replaces the source of a dependency of #{parent}" if gem_entry.options.keys.intersect?(GemfileParser::CUSTOM_SOURCE_OPTIONS)
 
         "it limits the version of a dependency of #{parent}" if gem_entry.pinned_version?
+      end
+
+      def unconfirmed_dependency(gem_entry)
+        return unless gemfile_parser.locked_versions.empty? && adjusted_dependency(gem_entry, nil)
+
+        "only a lockfile shows whether it adjusts a dependency of another gem"
       end
 
       # Gems may require others without declaring them, which only matters when nothing else installs those.

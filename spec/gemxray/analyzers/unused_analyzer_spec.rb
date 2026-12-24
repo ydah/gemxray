@@ -21,8 +21,8 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     )
   end
 
-  def build_analyzer(config:, snapshot:, **collaborators)
-    parser = instance_double(GemXray::GemfileParser, resolved_version: nil)
+  def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, **collaborators)
+    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions)
     described_class.new(
       config: config,
       gemfile_parser: parser,
@@ -203,7 +203,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       stub_installed_gems(%w[mini_racer ejs].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
       with_project("Gemfile" => "") do |dir|
         result = lambda do |locked, name = "mini_racer"|
-          parser = instance_double(GemXray::GemfileParser)
+          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" })
           allow(parser).to receive(:resolved_version) { |name| Gem::Version.new("1.0.0") if locked.include?(name) }
           described_class.new(config: build_config(dir), gemfile_parser: parser, code_snapshot: build_snapshot,
                               gem_metadata_resolver: GemXray::GemMetadataResolver.new)
@@ -255,10 +255,11 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       stub_installed_gems({ "parser-core" => { "parser-core.rb" => "class Unrelated\nend\n" } })
       edge = GemXray::GemfileParser::DependencyEdge.new(name: "parser-core")
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
-        result = lambda do |tree, **attributes|
+        result = lambda do |tree, locked_versions: { "host" => "1.0.0" }, **attributes|
           entries = [build_gem_entry(name: "host"), GemXray::GemEntry.new(name: "parser-core", line_number: 2, **attributes)]
           build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["host"])),
-                         dependency_resolver: GemXray::DependencyResolver.new(tree)).analyze(entries).first
+                         dependency_resolver: GemXray::DependencyResolver.new(tree), locked_versions: locked_versions)
+            .analyze(entries).first
         end
 
         fork = result.call({ "host" => [edge] }, options: { github: "me/parser-core" })
@@ -266,6 +267,8 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         pin = result.call({ "host" => [edge] }, version: "< 2")
         expect([pin.severity, pin.reasons.first.detail]).to match([:warning, include("limits the version of a dependency of host")])
         expect(result.call({}, version: "< 2").severity).to eq(:danger)
+        expect(result.call({}, version: "< 2", locked_versions: {}).reasons.first.detail).to include("only a lockfile shows")
+        expect(result.call({}, locked_versions: {}).severity).to eq(:danger)
         expect(result.call({ "host" => [edge] }).severity).to eq(:danger)
       end
     end
