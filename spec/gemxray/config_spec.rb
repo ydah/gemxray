@@ -209,6 +209,15 @@ RSpec.describe GemXray::Config do
       expect(config.ci_failure?(results)).to be true
     end
 
+    it "counts warnings about the run only in strict mode" do
+      failure = ->(**options) { described_class.load(gemfile_path: "/tmp/Gemfile", **options).ci_failure?([], warnings: ["incomplete"]) }
+
+      expect(failure.call(ci: true, strict: true)).to be true
+      expect(failure.call(ci: true)).to be false
+      expect(failure.call(strict: true)).to be false
+      expect(described_class.load(gemfile_path: "/tmp/Gemfile", ci: true, strict: true).ci_failure?([])).to be false
+    end
+
     it "returns false when ci mode is disabled" do
       config = described_class.load(gemfile_path: "/tmp/Gemfile", ci_fail_on: "danger")
       results = [

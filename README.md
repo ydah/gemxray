@@ -119,7 +119,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 
 | Command | Purpose | Useful options |
 | --- | --- | --- |
-| `scan` | Analyze the Gemfile and print findings. | `--format`, `--only`, `--severity`, `--ci`, `--fail-on`, `--gemfile`, `--config` |
+| `scan` | Analyze the Gemfile and print findings. | `--format`, `--only`, `--severity`, `--ci`, `--fail-on`, `--strict`, `--gemfile`, `--config` |
 | `clean` | Remove selected gems from `Gemfile`. | `--dry-run`, `--auto-fix`, `--comment`, `--[no-]bundle` |
 | `pr` | Create a branch, commit the cleanup, and open a GitHub PR. | `--per-gem`, `--[no-]bundle`, `--comment` |
 | `licenses` | List licenses for all gems in the Gemfile. | `--format`, `--gemfile`, `--config`, `--no-cache` |
@@ -149,6 +149,8 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
   Only changes `scan`. When enabled, `scan` exits with status `1` if any reported finding matches `--fail-on` or `ci_fail_on` from config. `clean` and `pr` currently accept the flag but do not use it.
 - `--fail-on info|warning|danger`
   Only changes `scan`, and only matters together with `--ci`. It sets the minimum reported severity that should return exit code `1`. `clean` and `pr` currently accept the flag but do not use it.
+- `--strict`
+  Only changes `scan`, and only matters together with `--ci`. The exit status also becomes `1` when gemxray prints a warning, for example because it could not download the advisories.
 - `--no-cache`
   Ignores cached RubyGems, GitHub, and advisory data for this run.
 - `-h`, `--help`
@@ -365,6 +367,7 @@ unmaintained:
 | `severity` | `info` | Minimum severity kept in the report. Also limits what `clean`, `pr`, and `scan --ci` can act on. |
 | `ci` | `false` | Enables CI-style exit codes for `scan`. |
 | `ci_fail_on` | `warning` | Minimum severity that makes `scan --ci` exit with status `1`. |
+| `strict` | `false` | Makes `scan --ci` also exit with status `1` when a warning says that the scan is incomplete. |
 | `auto_fix` | `false` | When `true`, `clean` removes cleanup-candidate `danger` findings without prompting. |
 | `dry_run` | `false` | When `true`, `clean` previews changes without writing the Gemfile. |
 | `comment` | `false` | When `true`, gem entries are replaced with comments instead of being deleted. |

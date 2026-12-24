@@ -16,6 +16,7 @@ module GemXray
       dry_run: false,
       ci: false,
       ci_fail_on: "warning",
+      strict: false,
       comment: false,
       bundle_install: false,
       whitelist: [],
@@ -199,6 +200,7 @@ module GemXray
       @auto_fix = truthy?(options[:auto_fix])
       @dry_run = truthy?(options[:dry_run])
       @ci = truthy?(options[:ci])
+      @strict = truthy?(options[:strict])
       @comment = truthy?(options[:comment])
       @bundle_install = truthy?(options[:bundle_install])
     end
@@ -223,8 +225,9 @@ module GemXray
       @ci
     end
 
-    def ci_failure?(results)
+    def ci_failure?(results, warnings: [])
       return false unless ci?
+      return true if @strict && warnings.any?
 
       Array(results).any? { |result| severity_matches_threshold?(result.severity, ci_fail_threshold) }
     end

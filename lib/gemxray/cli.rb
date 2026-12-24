@@ -70,7 +70,7 @@ module GemXray
       out.puts(formatter.render(report))
       print_warnings(report)
       write_job_summary(formatter, report)
-      config.ci_failure?(report.results) ? 1 : 0
+      config.ci_failure?(report.results, warnings: report.warnings) ? 1 : 0
     end
 
     def write_job_summary(formatter, report)
@@ -285,6 +285,7 @@ module GemXray
         options[:ci_fail_on] = value
       end
       parser.on("--ci", "exit with status 1 when findings at or above fail-on level are found") { options[:ci] = true }
+      parser.on("--strict", "make --ci exit 1 as well when a warning says that the scan is incomplete") { options[:strict] = true }
       parser.on("--config PATH", "path to .gemxray.yml") { |value| options[:config_path] = value }
       parser.on("--no-cache", "ignore cached responses and advisories") { options[:cache_ttl] = 0 }
       parser.on("-h", "--help", "show help") do

@@ -121,6 +121,17 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "fails an incomplete scan with --strict" do
+    with_project("Gemfile" => %(source "https://rubygems.org"\n)) do |project_dir|
+      codes = [[], ["--strict"]].map do |options|
+        described_class.start(["scan", "--ci", *options, "--only", "security", "--gemfile", File.join(project_dir, "Gemfile")],
+                              out: StringIO.new, err: StringIO.new, stdin: StringIO.new)
+      end
+
+      expect(codes).to eq([0, 1])
+    end
+  end
+
   it "returns 0 for scan --ci --fail-on danger when only warning findings are reported" do
     with_project(sample_project_files) do |project_dir|
       scanner = instance_double(

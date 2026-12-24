@@ -24,6 +24,7 @@ $ gemxray scan --format json --ci --fail-on danger
 | `-f`, `--format FORMAT` | `terminal` (default), `json`, `yaml`, `github`, or `overrides`. See [Output formats](../output/). |
 | `--ci` | Exit with status 1 when a finding reaches the `--fail-on` level. |
 | `--fail-on LEVEL` | Lowest severity that fails a `--ci` run: `info`, `warning` (default), or `danger`. |
+| `--strict` | Fail a `--ci` run also when gemxray prints a warning, for example because it could not download the advisories. |
 
 All [shared options](#shared-options) work too.
 
@@ -145,7 +146,7 @@ Prints the list of commands. `--help` and `-h` do the same.
 | `--no-cache` | Ignore cached responses and vulnerability data. |
 | `-h`, `--help` | Print the options of the command. |
 
-`clean` and `pr` also accept `--format`, `--ci`, and `--fail-on`, but these have no effect there.
+`clean` and `pr` also accept `--format`, `--ci`, `--fail-on`, and `--strict`, but these have no effect there.
 
 ### Before a Ruby upgrade
 
@@ -162,4 +163,4 @@ $ gemxray scan --only version,missing --ruby 4.0
 | Status | Meaning |
 | --- | --- |
 | 0 | The command finished. Without `--ci`, this includes scans with findings. |
-| 1 | A `--ci` scan found something at or above the `--fail-on` level, or the command failed. Errors are printed to standard error. |
+| 1 | A `--ci` scan found something at or above the `--fail-on` level, `--strict` turned a warning into a failure, or the command failed. Errors are printed to standard error. |

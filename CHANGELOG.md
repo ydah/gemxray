@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `scan --ci --strict`, which also fails when a warning says that the scan is incomplete, for example because the advisories could not be downloaded.
 - `unused` recognizes gems by a call that carries their name, such as `attr_encrypted :token` for `attr_encrypted`.
 - `unused` recognizes `azure-blob` in `config/storage.yml`, `charlock_holmes` by `detect_encoding`, `csv_shaper` by its templates, and `newrelic_rpm` by its configuration.
 - `unused` explains that `net-ssh` uses `ed25519`, `bcrypt_pbkdf`, and `x25519` when they are installed. `clean --auto-fix` no longer removes them.
