@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-24)
 
 - `scan --format github` adds a table with all findings to the job summary in GitHub Actions, where annotations are limited to 10 errors and 10 warnings.
 - gemxray finds the gems in the bundle path of the project, such as `vendor/bundle`, without `bundle exec`. The same goes for gems that Bundler installed from Git. Before, it looked them up online, for example in GitHub Actions with `bundler-cache: true`.
