@@ -227,7 +227,7 @@ RSpec.describe GemXray::CodeScanner do
         "app/assets/javascripts/list.jst.eco" => "<%= @name %>\n",
         "app/assets/javascripts/uploader.es6" => "class Uploader {}\n",
         "lib/tasks/ci.rake" => %(sh "bundle exec erb-format app"\nsystem("bundle", "exec", "turbo_tests")\n# bundle exec unused_tool\n),
-        "app/views/users/edit.html.erb" => "<%= error_messages_for @user %>\n",
+        "app/views/users/edit.html.erb" => "<%= f.error_messages %>\n",
         "config/initializers/pdf.rb" => "WickedPdf.configure { |config| config.enable_local_file_access = true }\n",
         "bin/delayed_job" => "Delayed::Command.new(ARGV).daemonize\n",
         ".circleci/config.yml" => "run: rspecq --build 1 spec\n",

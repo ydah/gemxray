@@ -31,7 +31,7 @@ module GemXray
       "daemons" => %w[daemonize],
       "dalli" => %w[mem_cache_store],
       "decent_exposure" => %w[expose],
-      "dynamic_form" => %w[error_message_on error_messages error_messages_for],
+      "dynamic_form" => %w[error_message_on error_messages_for f.error_messages],
       "fog-aws" => %w[fog_credentials fog_provider],
       "goldiloader" => %w[goldiload],
       "google-cloud-storage" => %w[GCS],
