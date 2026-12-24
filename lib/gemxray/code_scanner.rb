@@ -21,7 +21,7 @@ module GemXray
     MENTION_FILES = %w[
       .*.yml .*.yaml .rspec .rspec_parallel .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
       bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
-      _config*.yml _config*.yaml
+      _config*.yml _config*.yaml config.rb
     ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.

@@ -6,7 +6,7 @@
 - `unused` recognizes gems by a call that carries their name, such as `attr_encrypted :token` for `attr_encrypted`.
 - `unused` recognizes `azure-blob` in `config/storage.yml`, `charlock_holmes` by `detect_encoding`, `csv_shaper` by its templates, and `newrelic_rpm` by its configuration.
 - `unused` explains that `net-ssh` uses `ed25519`, `bcrypt_pbkdf`, and `x25519` when they are installed. `clean --auto-fix` no longer removes them.
-- `unused` recognizes the plugins of static sites: gems in `_config.yml` and in the `jekyll_plugins` and `nanoc` groups, and Middleman extensions such as `activate :blog`.
+- `unused` recognizes the plugins of static sites: gems in `_config.yml` and in the `jekyll_plugins` and `nanoc` groups, and Middleman extensions and engines such as `activate :blog` and `set :markdown_engine, :redcarpet`.
 - `clean --auto-fix` no longer removes gems that a part of another gem requires without declaring them, such as `w3c_validators` for `nanoc-checking`.
 - `deprecated` quotes README notices without HTML tags.
 - `clean --comment` keeps the line endings of a Gemfile with CRLF.

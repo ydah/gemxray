@@ -27,7 +27,7 @@ gemxray looks for:
 - a `require` of the gem or of a file in it
 - a constant that the gem defines, such as `Faraday`
 - a call to a method that is characteristic of the gem, such as a declaration in a model
-- the gem's name or its commands in files such as `config/*.yml`, `bin/*`, `Procfile`, `Dockerfile`, `_config.yml`, and CI workflows
+- the gem's name or its commands in files such as `config/*.yml`, `bin/*`, `Procfile`, `Dockerfile`, `_config.yml`, `config.rb`, and CI workflows
 - a dependency in a gemspec of the project
 - a Railtie, which makes Rails load the gem
 - a group that a tool loads itself: `jekyll_plugins` for Jekyll and `nanoc` for Nanoc

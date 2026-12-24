@@ -225,7 +225,7 @@ RSpec.describe GemXray::CodeScanner do
         "app/controllers/users_controller.rb" => "impersonates :user\nexpose(:user)\nFile.which('unzip')\n'Title'.to_slug.normalize\n",
         "app/assets/stylesheets/site.scss" => "a { b { color: red } }\n",
         "_config.yml" => "theme: minima\nplugins:\n  - jekyll-feed\n  # - jekyll-gist\n",
-        "config.rb" => "activate :blog do |blog|\nend\nactivate(:favicon_maker)\n# activate :syntax\n",
+        "config.rb" => "activate :blog do |blog|\nend\nactivate(:favicon_maker)\n# activate :syntax\nset :markdown_engine, :redcarpet\n",
         "app/views/crops/index.csv.shaper" => "csv.headers :name\n",
         "app/uploads/reader.rb" => "file.read.detect_encoding!\n",
         "config/storage.yml" => "microsoft:\n  service: AzureBlob\n",
@@ -242,7 +242,7 @@ RSpec.describe GemXray::CodeScanner do
         snapshot = described_class.new(build_config(dir)).scan
         used = %w[
           paranoia pretender decent_exposure ptools babosa sass-rails eco babel-transpiler erb-format turbo_tests dynamic_form
-          wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
+          wkhtmltopdf-binary redcarpet daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 
