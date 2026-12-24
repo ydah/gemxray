@@ -251,6 +251,25 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "only warns about entries that adjust the dependency of another gem" do
+      stub_installed_gems({ "parser-core" => { "parser-core.rb" => "class Unrelated\nend\n" } })
+      edge = GemXray::GemfileParser::DependencyEdge.new(name: "parser-core")
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        result = lambda do |tree, **attributes|
+          entries = [build_gem_entry(name: "host"), GemXray::GemEntry.new(name: "parser-core", line_number: 2, **attributes)]
+          build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["host"])),
+                         dependency_resolver: GemXray::DependencyResolver.new(tree)).analyze(entries).first
+        end
+
+        fork = result.call({ "host" => [edge] }, options: { github: "me/parser-core" })
+        expect([fork.severity, fork.reasons.first.detail]).to match([:warning, include("replaces the source of a dependency of host")])
+        pin = result.call({ "host" => [edge] }, version: "< 2")
+        expect([pin.severity, pin.reasons.first.detail]).to match([:warning, include("limits the version of a dependency of host")])
+        expect(result.call({}, version: "< 2").severity).to eq(:danger)
+        expect(result.call({ "host" => [edge] }).severity).to eq(:danger)
+      end
+    end
+
     it "only warns about plugins of another gem in the Gemfile" do
       stub_installed_gems({ "puma-stats" => { "puma/stats.rb" => "module PumaStats\nend\n" } })
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|

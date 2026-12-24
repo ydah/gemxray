@@ -58,13 +58,20 @@ module GemXray
         library, = OPTIONAL_BACKENDS.find { |name, backends| backends.include?(gem_entry.name) && gemfile_parser.resolved_version(name) }
         return "#{library} uses it when it is installed" if library
 
-        undeclared_need(gem_entry, gems) ||
+        path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
+        (path ? adjusted_dependency(gem_entry, path[:gems][-2]) : undeclared_need(gem_entry, gems)) ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry))
+      end
+
+      # Without the entry, the other gem would get a different version or the original instead of a fork.
+      def adjusted_dependency(gem_entry, parent)
+        return "it replaces the source of a dependency of #{parent}" if gem_entry.options.keys.intersect?(GemfileParser::CUSTOM_SOURCE_OPTIONS)
+
+        "it limits the version of a dependency of #{parent}" if gem_entry.pinned_version?
       end
 
       # Gems may require others without declaring them, which only matters when nothing else installs those.
       def undeclared_need(gem_entry, gems)
-        return if dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
         return "other gems may need it because it ships with Ruby" if stdgems_client&.bundled_gem?(gem_entry.name)
         return if gem_entry.development_group?
 

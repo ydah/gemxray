@@ -7,6 +7,7 @@
 - `unused` recognizes validators that a model names by their option. For example, `validates :contact, email: true` uses `email_validator`.
 - `unused` recognizes variants of a library that are the only gem to install it, such as `dotenv-rails` for `dotenv` and `exiftool_vendored` for `exiftool`.
 - `clean --auto-fix` no longer removes gems that patch another library through its singleton class, such as `openstreetmap-deadlock_retry`. `unused` now reports them as `warning` instead of `danger`.
+- `clean --auto-fix` no longer removes an unused entry that points a dependency of another gem to a fork or limits its version. `unused` reports it as `warning` and names the other gem.
 - `unused` recognizes `dynamic_form`, `goldiloader`, `magiclabs-userstamp`, `pretender`, `protective`, and `wkhtmltopdf-binary` by the code that relies on them. It also reads `.rspec_parallel`.
 - `unused` no longer reports gems from a `path:` that the code uses. Without `bundle exec`, it could not look into them. `licenses` lists their licenses, too.
 - `security` suggests a command that updates the vulnerable gem. When the Gemfile or another gem does not allow the fixed version, it names those requirements instead. The path to an indirect dependency starts outside the development and test groups if possible.

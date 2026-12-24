@@ -33,7 +33,7 @@ gemxray looks for:
 
 Well-known development tools, such as rspec, rubocop, and their plugins, are never reported.
 
-**Severity.** A finding is `danger` when gemxray found no sign of use and no reason to doubt that. It is `warning` when the gem is in a development or test group, or when the gem may work without leaving a trace. The report then says "verify manually because", followed by the reason. For example, the gem may be a plugin of another gem, or another gem may need it without declaring it.
+**Severity.** A finding is `danger` when gemxray found no sign of use and no reason to doubt that. It is `warning` when the gem is in a development or test group, or when the gem may work without leaving a trace. The report then says "verify manually because", followed by the reason. For example, the gem may be a plugin of another gem, another gem may need it without declaring it, or the entry may limit the version of another gem's dependency or point it to a fork.
 
 **What to do.** Remove the entry and run your tests. If you need the gem, [silence the finding](../configuration/#silence-a-finding).
 
