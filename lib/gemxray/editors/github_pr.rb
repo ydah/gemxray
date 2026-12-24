@@ -44,6 +44,9 @@ module GemXray
 
       # Returns nil when none of the entries could be removed.
       def create_cleanup(results, branch_name, bundle_install:, comment:)
+        earlier = earlier_branch(branch_name)
+        raise Error, "#{earlier} is already on origin. Merge its pull request, or delete the branch" if earlier
+
         run!("git", "switch", base_branch)
         run!("git", "switch", "-c", branch_name)
         pushed = false
@@ -66,6 +69,13 @@ module GemXray
         { gem_name: (removed.first if removed.one?), gem_names: removed, branch: branch_name, commits: commits, pr_url: pr_url }
       ensure
         discard_branch(branch_name, touched) if pushed == false
+      end
+
+      # A run on another day would otherwise open a second pull request for the same cleanup.
+      def earlier_branch(branch_name)
+        @remote_branches ||= run!("git", "ls-remote", "--heads", "origin", "gemxray/cleanup-*").scan(%r{refs/heads/(\S+)}).flatten
+        undated = ->(name) { name.sub(/(?<=\Agemxray\/cleanup-)\d{8}/, "") }
+        @remote_branches.find { |name| undated.call(name) == undated.call(branch_name) }
       end
 
       def returning_to_current_branch

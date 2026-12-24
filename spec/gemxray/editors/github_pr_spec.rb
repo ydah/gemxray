@@ -107,6 +107,19 @@ RSpec.describe GemXray::Editors::GithubPr do
     end
   end
 
+  it "does not repeat a cleanup whose branch is still on the remote" do
+    with_repository do |pull_request, dir|
+      git(dir, "push", "origin", "main:gemxray/cleanup-20200101-one", "main:gemxray/cleanup-20200101-two-more")
+      stub_gh(pull_request, "https://example.test/pr/2\n")
+
+      outcome = pull_request.create([result("one", 2), result("two", 3)], per_gem: true, bundle_install: false)
+
+      expect(outcome[:pull_requests].map { |item| item[:gem_name] }).to eq(["two"])
+      expect(pull_request.warnings).to contain_exactly(include("no pull request for one", "gemxray/cleanup-20200101-one is already on origin"))
+      expect(git(dir, "branch", "--list", "gemxray/*-one")).to eq("")
+    end
+  end
+
   it "creates the pull request without labels that the repository does not have" do
     with_repository do |pull_request, _dir|
       gh = stub_gh(pull_request, GemXray::Error.new("could not add label: 'cleanup' not found"), "https://example.test/pr/1\n")

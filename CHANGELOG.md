@@ -15,6 +15,7 @@
 - `security` warns when there is no lockfile, because it can then only check gems with an exact version in the Gemfile.
 - gemxray no longer crashes on a Gemfile with non-ASCII characters when no locale is set, as in many containers, or on a Gemfile with a syntax error.
 - `scan --format github` also annotates warnings about the run, such as an advisory database that could not be downloaded.
+- `pr` does not open another pull request for the same cleanup while the branch of an earlier run is still on `origin`.
 - gemxray honors `https_proxy`. Before, it only considered `http_proxy`.
 - `deprecated` recognizes README notices that name the gem, such as "The `google-id-token` gem is deprecated", and those that call it retired or obsolete.
 - `redundant` names the parent with the shortest path. It no longer asks you to add a `require` when another gem in the Gemfile loads the gem, as `doorkeeper-openid_connect` does with `doorkeeper`.
