@@ -28,6 +28,9 @@ module GemXray
         ]
       }.freeze
 
+      # Jekyll and Nanoc load the gems in these groups on their own.
+      PLUGIN_GROUPS = %i[jekyll_plugins nanoc].freeze
+
       def initialize(**)
         super
         @requirers_lock = Mutex.new
@@ -97,9 +100,11 @@ module GemXray
         end
       end
 
+      # Parts of a gem in the Gemfile count as well, such as nanoc-core for nanoc.
       def possible_requirers(gems)
-        code_snapshot.dependency_names.to_h { |name| [name, gemfile_parser.resolved_version(name)&.to_s] }
-                     .merge(gems.to_h { |gem_entry| [gem_entry.name, metadata_version(gem_entry)] })
+        parts = gemfile_parser.locked_versions.keys.select { |name| gems.any? { |gem_entry| name.start_with?("#{gem_entry.name}-") } }
+        (code_snapshot.dependency_names.to_a | parts).to_h { |name| [name, gemfile_parser.resolved_version(name)&.to_s] }
+                                                     .merge(gems.to_h { |gem_entry| [gem_entry.name, metadata_version(gem_entry)] })
       end
 
       def detail_for(gem_entry, blind_spot)
@@ -117,7 +122,8 @@ module GemXray
 
       # Gem metadata may require downloading the package, so it is consulted last.
       def gem_used?(gem_entry, gems)
-        code_snapshot.require_used?(require_candidates(gem_entry)) ||
+        gem_entry.groups.intersect?(PLUGIN_GROUPS) ||
+          code_snapshot.require_used?(require_candidates(gem_entry)) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
           code_snapshot.mentioned?(gem_entry.name) ||
           code_snapshot.called?(gem_entry.name) ||

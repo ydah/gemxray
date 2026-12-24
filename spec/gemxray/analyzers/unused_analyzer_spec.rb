@@ -181,6 +181,24 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "inspects the parts of a gem for undeclared requirements, and trusts groups that a tool loads itself" do
+      stub_installed_gems(
+        { "site" => { "site.rb" => "module Site\nend\n" },
+          "site-core" => { "site/core.rb" => %(def toml\n  require "toml-parser"\nend\n) },
+          "toml-parser" => { "toml-parser.rb" => "module Toml\nend\n" },
+          "toml-theme" => { "toml-theme.rb" => "module TomlTheme\nend\n" } }
+      )
+      gemfile = %(source "https://rubygems.org"\ngem "site"\ngem "toml-parser", require: false\ngem "toml-theme", group: :jekyll_plugins\n)
+      lockfile = "GEM\n  remote: https://rubygems.org/\n  specs:\n    site (1.0.0)\n      site-core\n    site-core (1.0.0)\n    " \
+                 "toml-parser (1.0.0)\n    toml-theme (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  site\n  toml-parser\n  toml-theme\n"
+      with_project("Gemfile" => gemfile, "Gemfile.lock" => lockfile, "Rakefile" => %(require "site"\n)) do |dir|
+        results = GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results
+
+        expect(results.map { |result| [result.gem_name, result.severity] }).to eq([["toml-parser", :warning]])
+        expect(results.first.reasons.first.detail).to include("site-core requires it")
+      end
+    end
+
     it "only warns about gems that another gem requires without declaring them" do
       stub_installed_gems(
         { "settings" => { "settings.rb" => %(def toml\n  require "toml-parser"\nend\n) },

@@ -224,6 +224,8 @@ RSpec.describe GemXray::CodeScanner do
         "app/models/user.rb" => "class User\n  acts_as_paranoid\nend\n",
         "app/controllers/users_controller.rb" => "impersonates :user\nexpose(:user)\nFile.which('unzip')\n'Title'.to_slug.normalize\n",
         "app/assets/stylesheets/site.scss" => "a { b { color: red } }\n",
+        "_config.yml" => "theme: minima\nplugins:\n  - jekyll-feed\n  # - jekyll-gist\n",
+        "config.rb" => "activate :blog do |blog|\nend\nactivate(:favicon_maker)\n# activate :syntax\n",
         "app/views/crops/index.csv.shaper" => "csv.headers :name\n",
         "app/uploads/reader.rb" => "file.read.detect_encoding!\n",
         "config/storage.yml" => "microsoft:\n  service: AzureBlob\n",
@@ -241,10 +243,11 @@ RSpec.describe GemXray::CodeScanner do
         used = %w[
           paranoia pretender decent_exposure ptools babosa sass-rails eco babel-transpiler erb-format turbo_tests dynamic_form
           wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
+          minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[coffee-rails unused_tool mini_magick].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 

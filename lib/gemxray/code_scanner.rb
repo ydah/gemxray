@@ -21,6 +21,7 @@ module GemXray
     MENTION_FILES = %w[
       .*.yml .*.yaml .rspec .rspec_parallel .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
       bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
+      _config*.yml _config*.yaml
     ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
@@ -70,6 +71,8 @@ module GemXray
       ".scss" => %w[sass-rails sassc-rails],
       ".shaper" => %w[csv_shaper]
     }.freeze
+    # Middleman turns "activate :blog" into middleman-blog.
+    ACTIVATE_PATTERN = /\bactivate[ (]+:(\w+)/.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
@@ -295,7 +298,7 @@ module GemXray
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
-        mentions: aliases_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
+        mentions: aliases_in(content) + extensions_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
       }
     end
 
@@ -305,6 +308,12 @@ module GemXray
 
       content.scan(VALIDATES_PATTERN).flatten.flat_map { |arguments| arguments.scan(OPTION_PATTERN).flatten }.uniq
              .map { |name| "#{name}Validator" }
+    end
+
+    def extensions_in(content)
+      return [] unless content.include?("activate")
+
+      content.scan(ACTIVATE_PATTERN).flatten.map { |name| "middleman-#{name}" }
     end
 
     def aliases_in(content)
