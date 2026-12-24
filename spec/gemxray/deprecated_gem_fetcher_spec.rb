@@ -68,6 +68,11 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
       .to eq("STATUS: This project is now archived. See this issue.")
     expect(notice_in("# ⚠️ Old\n\n**This library is not actively maintained.**\n")).to eq("This library is not actively maintained.")
     expect(notice_in("# old\n\nText\n\n## ⚠️ DEPRECATION WARNING ⚠️\n\n`old` will not be updated.\n")).to eq("DEPRECATION WARNING ⚠️")
+    expect(notice_in("# Old\n\n**The `old_gem` gem is deprecated. Use `new_gem`.**\n")).to eq("The old_gem gem is deprecated. Use new_gem.")
+    expect(notice_in("# Old\n\n**Note**: [Old Gem should be considered obsolete](https://example.com)\n"))
+      .to eq("Note: Old Gem should be considered obsolete")
+    expect(notice_in("# Old\n\n> ### This gem is retired\n")).to eq("This gem is retired")
+    expect(notice_in("# Old\n\n> This project/repo is currently unmaintained.\n")).to eq("This project/repo is currently unmaintained.")
   end
 
   it "does not mistake other uses of these words for the end of the gem" do
@@ -75,7 +80,9 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
       "# Deprecation Toolkit\n\n## Deprecation policy\n",
       "# old\n\nThis version of rack is no longer supported.\n",
       "# old\n\nRuby 3.0 is end-of-life.\n\n### Deprecated in 0.9.0\n\n## End-of-life Rubies\n",
-      "# old\n\nIt replaces `other`, which is no longer maintained.\n"
+      "# old\n\nIt replaces `other`, which is no longer maintained.\n",
+      "# old\n\nSupport for old_gem is deprecated in Rails.\n\nold_gem 1.x is no longer supported.\n",
+      "# old\n\nThe old_gem-extras gem is deprecated.\n"
     ].each { |readme| expect(notice_in(readme)).to be_nil }
   end
 end

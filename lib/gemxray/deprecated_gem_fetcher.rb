@@ -8,10 +8,11 @@ module GemXray
     # The words also appear in READMEs of healthy gems, so where they appear matters: in the first line, in a sentence
     # about the project itself, or as a heading near the top.
     FIRST_LINE_NOTICE = /\b(?:deprecated|deprecation (?:notice|warning)|discontinued|unmaintained|end[- ]of[- ]life|#{NO_LONGER})\b/i.freeze
-    SENTENCE_NOTICE = /
-      \bthis\ (?:ruby\ )?(?:gem|project|repository|repo|library|package)\ (?:is|has\ been)\ (?:now\ |officially\ |currently\ )?
-      (?:deprecated|discontinued|unmaintained|abandoned|archived|#{NO_LONGER}|not\ (?:being\ |actively\ )*maintained)\b
+    END_OF_PROJECT = /
+      (?:is|has\ been|should\ be\ considered)\ (?:now\ |officially\ |currently\ )?
+      (?:deprecated|discontinued|unmaintained|abandoned|archived|obsolete|retired|#{NO_LONGER}|not\ (?:being\ |actively\ )*maintained)\b
     /xi.freeze
+    SENTENCE_NOTICE = %r{\bthis (?:ruby )?(?:gem|project|repository|repo|library|package)(?:/\w+)? #{END_OF_PROJECT}}i.freeze
     HEADING_NOTICE = /
       ^[\#=]+[^\w\n]*(?:deprecation\ (?:notice|warning)|discontinued|unmaintained|end[-\ ]of[-\ ]life)(?:[^\w\n]*$|\s+[-–—]\s)
     /xi.freeze
@@ -85,19 +86,26 @@ module GemXray
       README_FILES.each do |filename|
         url = "https://raw.githubusercontent.com/#{owner_repo}/HEAD/#{filename}"
         response = http.get(url)
-        return [notice_in(response.body.dup.force_encoding("utf-8").scrub), url] if response.success?
+        return [notice_in(response.body.dup.force_encoding("utf-8").scrub, gem_name), url] if response.success?
         break unless response.not_found?
       end
 
       nil
     end
 
-    def notice_in(readme)
+    def notice_in(readme, gem_name)
       first_line = readme[/\S.*/]
       return plain_text(first_line) if first_line&.match?(FIRST_LINE_NOTICE)
 
-      position = readme.index(SENTENCE_NOTICE) || readme[0, README_TOP].index(HEADING_NOTICE)
+      position = readme.index(SENTENCE_NOTICE) || readme[0, README_TOP].index(named_notice(gem_name)) ||
+                 readme[0, README_TOP].index(HEADING_NOTICE)
       position && plain_text(readme.lines[readme[0, position].count("\n")])
+    end
+
+    # The name has to start a sentence, because "support for NAME is deprecated" is about something else.
+    def named_notice(gem_name)
+      name = gem_name.split(/[-_]/).map { |word| Regexp.escape(word) }.join("[-_ ]?")
+      /(?:^|[.:!] )[^\w\n]*(?:the )?[^\w\n]*\b#{name}\b[^\w\n]*(?:(?:gem|project|library) )?#{END_OF_PROJECT}/i
     end
 
     def plain_text(markdown)
