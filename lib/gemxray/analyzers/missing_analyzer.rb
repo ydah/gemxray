@@ -36,17 +36,16 @@ module GemXray
           content = File.read(path, encoding: "utf-8").scrub
           next unless content.match?(FULL_CGI_PATTERN)
 
-          usage = without_strings(content, path)[FULL_CGI_PATTERN, 1]
+          content = without_strings(path) if File.extname(path) == ".rb"
+          usage = content[FULL_CGI_PATTERN, 1]
           return [usage, path] if usage
         end
         nil
       end
 
       # Source code inside a string, such as a test fixture, is not run. Templates cannot be tokenized as Ruby.
-      def without_strings(content, path)
-        return content unless File.extname(path) == ".rb"
-
-        Ripper.lex(content).reject { |token| token[1] == :on_tstring_content }.map { |token| token[2] }.join
+      def without_strings(path)
+        CodeScanner.tokens(path).reject { |token| token[1] == :on_tstring_content }.map { |token| token[2] }.join
       end
 
       def build_missing_result(name, path, problem)

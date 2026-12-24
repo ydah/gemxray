@@ -19,6 +19,7 @@
 - gemxray honors `https_proxy`. Before, it only considered `http_proxy`.
 - `unmaintained` judges gems without a GitHub repository, or whose repository no longer exists, by their last release. Before, it skipped them.
 - `missing` no longer reports `CGI.parse` and the like inside a string, such as a test fixture. It now finds them in interpolations such as `"#{CGI.parse(query)}"` and when written as `::CGI.parse`.
+- gemxray no longer crashes on a Ruby file with an unknown encoding in its magic comment, such as `# encoding: utf8`.
 - `deprecated` recognizes README notices that name the gem, such as "The `google-id-token` gem is deprecated", and those that call it retired or obsolete.
 - `redundant` and `version` no longer report entries that take a gem from Git, a local directory, or another source, such as `gem "rails", github: "rails/rails"`. Without the entry, you would get the released version instead.
 - `redundant` names the parent with the shortest path. It no longer asks you to add a `require` when another gem in the Gemfile loads the gem, as `doorkeeper-openid_connect` does with `doorkeeper`.

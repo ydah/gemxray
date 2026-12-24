@@ -84,6 +84,13 @@ module GemXray
     OPTION_PATTERN = /\b([a-z]\w*)(?::(?!:)|\s*=>)/.freeze
     GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([^"']+)["']/.freeze
 
+    # Ruby cannot run a file with an unknown encoding in its magic comment, so there is nothing to find in it.
+    def self.tokens(path)
+      Ripper.lex(File.read(path, encoding: "utf-8").scrub)
+    rescue ArgumentError
+      []
+    end
+
     class Snapshot
       attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :files
 
@@ -131,7 +138,7 @@ module GemXray
       def executed?(feature, path)
         return true unless File.extname(path) == ".rb"
 
-        tokens = Ripper.lex(File.read(path)).reject { |token| token[1] == :on_sp }
+        tokens = CodeScanner.tokens(path).reject { |token| token[1] == :on_sp }
         tokens.each_cons(4).any? do |call|
           call[0][1..2] == [:on_ident, "require"] && call.any? { |token| token[1..2] == [:on_tstring_content, feature] }
         end

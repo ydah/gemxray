@@ -81,6 +81,13 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       .to include("uses CGI.pretty")
   end
 
+  it "reads files with invalid bytes and passes over those with an unknown encoding" do
+    code = %(require "csv"\nCGI.parse(text)\n)
+
+    expect(scan({ "lib/a.rb" => "caf\xE9 = 1\n#{code}" }, ruby_version: "4.0").map(&:gem_name)).to contain_exactly("csv", "cgi")
+    expect(scan({ "lib/a.rb" => "# encoding: utf8\n#{code}" }, ruby_version: "4.0")).to be_empty
+  end
+
   it "stays silent without a lockfile" do
     with_project("Gemfile" => "", "lib/export.rb" => %(require "csv"\n)) do |dir|
       expect(GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results).to be_empty
