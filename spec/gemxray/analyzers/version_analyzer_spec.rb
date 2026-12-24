@@ -23,6 +23,7 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
     parser = instance_double(GemXray::GemfileParser)
     allow(parser).to receive(:ruby_version).and_return(ruby_version)
     allow(parser).to receive(:rails_version).and_return(rails_version)
+    allow(parser).to receive(:sets_source?).and_return(false)
     parser
   end
 
@@ -51,6 +52,14 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
         expect(results.length).to eq(1)
         expect(results.first.reasons.first.type).to eq(:version_redundant)
         expect(results.first.reasons.first.detail).to include("default gem")
+      end
+    end
+
+    it "does not report default gems from another source" do
+      with_project("Gemfile" => %(gem "json", github: "ruby/json"\ngem "timeout"\n)) do |dir|
+        results = GemXray::Scanner.new(build_config(dir, only: ["version"], ruby_version: "3.4")).run.results
+
+        expect(results.map(&:gem_name)).to eq(["timeout"])
       end
     end
 
