@@ -26,11 +26,26 @@ RSpec.describe GemXray::Analyzers::ArchiveAnalyzer do
   end
 
   def build_analyzer(config:)
-    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true)
+    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true, local?: false)
     described_class.new(config: config, gemfile_parser: parser)
   end
 
   describe "#analyze" do
+    # The code moved into the project, so the state of its former repository says nothing about it.
+    it "looks up the repository of a gem in a local directory only when the configuration names it" do
+      with_project("Gemfile" => %(gem "rspec", path: "engines/rspec"\n)) do |dir|
+        parser = GemXray::GemfileParser.new(File.join(dir, "Gemfile"))
+        requests = [{}, { rspec: "owner/repo" }].map do |overrides|
+          http = FakeHttp.new
+          config = build_config(dir, archive: { enabled: true, overrides: overrides })
+          described_class.new(config: config, gemfile_parser: parser, http: http).analyze(parser.parse)
+          http.requests.grep(/api\.github\.com/)
+        end
+
+        expect(requests).to eq([[], ["https://api.github.com/repos/owner/repo"]])
+      end
+    end
+
     it "starts with the oldest releases when there is no token, because GitHub soon refuses requests" do
       with_project("Gemfile" => "") do |dir|
         config = build_config(dir, archive: { enabled: true })

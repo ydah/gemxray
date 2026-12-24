@@ -15,8 +15,9 @@ module GemXray
     end
 
     # A gem from another source must not be looked up on RubyGems.org, where the same name may be someone else's gem.
-    def find(gem_name, published: true)
-      from_overrides(gem_name) || from_local_spec(gem_name) || (from_rubygems_api(gem_name) if published)
+    # The gemspec of a gem in a local directory may still name the repository that the code came from.
+    def find(gem_name, published: true, local: false)
+      from_overrides(gem_name) || (from_local_spec(gem_name) unless local) || (from_rubygems_api(gem_name) if published)
     end
 
     def last_release_at(gem_name, published: true)

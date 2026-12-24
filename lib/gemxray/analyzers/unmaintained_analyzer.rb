@@ -17,7 +17,7 @@ module GemXray
           released_at = finder.last_release_at(gem_entry.name, published: published) if token.nil?
           next if released_at && released_at > threshold
 
-          owner_repo = finder.find(gem_entry.name, published: published)
+          owner_repo = finder.find(gem_entry.name, published: published, local: gemfile_parser.local?(gem_entry))
           next unless owner_repo
 
           activity = checker.check(owner_repo, threshold: threshold, released_at: released_at)

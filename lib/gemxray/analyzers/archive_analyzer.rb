@@ -13,7 +13,8 @@ module GemXray
         candidates = oldest_releases_first(candidates, finder) unless token
 
         concurrent_filter_map(candidates) do |gem_entry|
-          owner_repo = finder.find(gem_entry.name, published: gemfile_parser.from_rubygems_org?(gem_entry))
+          owner_repo = finder.find(gem_entry.name, published: gemfile_parser.from_rubygems_org?(gem_entry),
+                                                   local: gemfile_parser.local?(gem_entry))
           next unless owner_repo
 
           result = checker.check(owner_repo)

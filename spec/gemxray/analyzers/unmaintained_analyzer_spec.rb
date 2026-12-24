@@ -31,7 +31,7 @@ RSpec.describe GemXray::Analyzers::UnmaintainedAnalyzer do
   end
 
   def build_analyzer(config:)
-    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true)
+    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true, local?: false)
     described_class.new(config: config, gemfile_parser: parser)
   end
 
@@ -44,6 +44,21 @@ RSpec.describe GemXray::Analyzers::UnmaintainedAnalyzer do
   end
 
   describe "#analyze" do
+    # The code moved into the project, so the state of its former repository says nothing about it.
+    it "looks up the repository of a gem in a local directory only when the configuration names it" do
+      with_project("Gemfile" => %(gem "rspec", path: "engines/rspec"\n)) do |dir|
+        parser = GemXray::GemfileParser.new(File.join(dir, "Gemfile"))
+        requests = [{}, { rspec: "owner/repo" }].map do |overrides|
+          http = FakeHttp.new
+          config = build_config(dir, unmaintained: { enabled: true, overrides: overrides })
+          described_class.new(config: config, gemfile_parser: parser, http: http).analyze(parser.parse)
+          http.requests.grep(/api\.github\.com/)
+        end
+
+        expect(requests).to eq([[], ["https://api.github.com/repos/owner/repo"]])
+      end
+    end
+
     it "reports repositories without recent commits or releases" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir, unmaintained: { enabled: true, threshold_days: 730, github_token_env: "GITHUB_TOKEN" })
