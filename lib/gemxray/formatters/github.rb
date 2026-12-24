@@ -12,9 +12,10 @@ module GemXray
       end
 
       def render(report)
-        return "No issues found." if report.results.empty?
-
-        report.results.map { |result| annotation(result) }.join("\n")
+        # GitHub drops annotations after the tenth, and these tell how far to trust the others.
+        warnings = report.warnings.map { |warning| "::warning title=gemxray::#{escape(warning)}" }
+        results = report.results.empty? ? ["No issues found."] : report.results.map { |result| annotation(result) }
+        [*warnings, *results].join("\n")
       end
 
       # Markdown for the summary page of the job, because GitHub shows only ten annotations of each level per step.

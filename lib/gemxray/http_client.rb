@@ -35,6 +35,14 @@ module GemXray
       end
     end
 
+    # Net::HTTP itself only considers http_proxy, even for HTTPS.
+    def self.start(uri, **options, &block)
+      proxy = uri.find_proxy
+      credentials = [proxy&.user, proxy&.password].map { |value| value && URI.decode_www_form_component(value) }
+      Net::HTTP.start(uri.host, uri.port, proxy ? proxy.host : :ENV, proxy&.port, *credentials,
+                      use_ssl: uri.scheme == "https", **options, &block)
+    end
+
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "http"), cache_ttl: 0)
       @cache_dir = cache_dir
       @cache_ttl = cache_ttl
@@ -154,7 +162,7 @@ module GemXray
     end
 
     def connect(uri)
-      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: TIMEOUT, read_timeout: TIMEOUT)
+      self.class.start(uri, open_timeout: TIMEOUT, read_timeout: TIMEOUT)
     end
 
     def throttle(host)

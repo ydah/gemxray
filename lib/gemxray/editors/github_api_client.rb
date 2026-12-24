@@ -37,7 +37,7 @@ module GemXray
         uri = API_BASE.dup
         uri.path = path
 
-        response = Net::HTTP.start(uri.host, uri.port, use_ssl: true) do |http|
+        response = HttpClient.start(uri) do |http|
           request = Net::HTTP::Post.new(uri)
           request["Accept"] = "application/vnd.github+json"
           request["Authorization"] = "Bearer #{token}"

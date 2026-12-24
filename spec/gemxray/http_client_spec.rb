@@ -55,6 +55,23 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "connects through the proxy of the environment" do
+    names = %w[http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY]
+    saved = names.to_h { |name| [name, ENV.delete(name)] }
+    with_server({}) do |base, requests|
+      { "https_proxy" => "one.test", "http_proxy" => "two.test" }.each do |name, host|
+        ENV.update(names.to_h { |other| [other, nil] }.merge(name => base.sub("//", "//me:p%40ss@")))
+        described_class.new.get("https://#{host}/a")
+
+        path, headers = requests.pop(true)
+        expect([path, headers["proxy-authorization"]]).to eq(["#{host}:443", "Basic #{['me:p@ss'].pack('m0')}"])
+        requests.clear
+      end
+    end
+  ensure
+    ENV.update(saved)
+  end
+
   it "makes concurrent callers of one URL share a single request" do
     with_server("/a" => [200, "a"]) do |base, requests|
       bodies = Array.new(5) { Thread.new { client.get("#{base}/a").body } }.map(&:value)

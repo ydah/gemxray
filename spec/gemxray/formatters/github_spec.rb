@@ -54,4 +54,12 @@ RSpec.describe GemXray::Formatters::Github do
   it "says so when there is nothing to report" do
     expect(render).to eq("No issues found.")
   end
+
+  it "shows warnings about the run first" do
+    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: [],
+                                 warnings: ["100% offline"])
+
+    expect(described_class.new(gemfile_path: "Gemfile").render(report))
+      .to eq("::warning title=gemxray::100%25 offline\nNo issues found.")
+  end
 end

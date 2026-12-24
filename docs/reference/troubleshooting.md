@@ -32,6 +32,8 @@ $ GITHUB_TOKEN=$(gh auth token) gemxray scan
 
 The token needs no special permissions for public gems.
 
+Behind a proxy, set `https_proxy`, and `no_proxy` for hosts that need none.
+
 ## The scan is slow
 
 - The first scan downloads data. The next ones use the cache.
