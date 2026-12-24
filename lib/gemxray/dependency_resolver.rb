@@ -12,12 +12,30 @@ module GemXray
       Array(dependency_tree[gem_name]).map(&:name)
     end
 
-    def find_parent(target:, roots:, max_depth:)
-      roots.each do |root|
-        next if root == target
+    # Maps the gems that depend on this one to the versions they allow.
+    def requirements_on(gem_name)
+      dependency_tree.filter_map do |parent, edges|
+        edge = edges.find { |dependency| dependency.name == gem_name }
+        [parent, edge.requirement] if edge&.requirement
+      end.to_h
+    end
 
-        path = find_path(root, target, max_depth)
-        return path if path
+    # The shortest way from any of the roots to the target. The order of the roots settles a tie.
+    def find_parent(target:, roots:, max_depth:)
+      starts = roots - [target]
+      visited = Set.new(starts)
+      queue = starts.map { |root| [[root], []] }
+
+      until queue.empty?
+        path, edges = queue.shift
+        next if edges.length >= max_depth
+
+        Array(dependency_tree[path.last]).each do |edge|
+          found = { gems: path + [edge.name], edges: edges + [edge] }
+          return found if edge.name == target
+
+          queue << found.values if visited.add?(edge.name)
+        end
       end
 
       nil
@@ -26,27 +44,5 @@ module GemXray
     private
 
     attr_reader :dependency_tree
-
-    def find_path(root, target, max_depth)
-      visited = Set.new([root])
-      queue = [[root, [root], [], 0]]
-
-      until queue.empty?
-        current, path, edges, depth = queue.shift
-        next if depth >= max_depth
-
-        Array(dependency_tree[current]).each do |edge|
-          child = edge.name
-          next if visited.include?(child) && child != target
-
-          return { gems: path + [child], edges: edges + [edge] } if child == target
-
-          visited << child
-          queue << [child, path + [child], edges + [edge], depth + 1]
-        end
-      end
-
-      nil
-    end
   end
 end

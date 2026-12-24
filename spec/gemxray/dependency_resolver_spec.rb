@@ -86,7 +86,7 @@ RSpec.describe GemXray::DependencyResolver do
       expect(result).to be_nil
     end
 
-    it "handles multiple roots and finds the first match" do
+    it "prefers the shortest path among all roots" do
       tree = build_tree(
         "rails" => [["actionmailer", ">= 0"]],
         "mail" => [["net-smtp", ">= 0"]],
@@ -100,8 +100,7 @@ RSpec.describe GemXray::DependencyResolver do
         max_depth: 3
       )
 
-      expect(result).not_to be_nil
-      expect(result[:gems]).to include("net-smtp")
+      expect(result[:gems]).to eq(%w[mail net-smtp])
     end
 
     it "includes edges in the result" do

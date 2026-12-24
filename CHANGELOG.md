@@ -9,6 +9,8 @@
 - `clean --auto-fix` no longer removes gems that patch another library through its singleton class, such as `openstreetmap-deadlock_retry`. `unused` now reports them as `warning` instead of `danger`.
 - `unused` recognizes `dynamic_form`, `goldiloader`, `magiclabs-userstamp`, `pretender`, `protective`, and `wkhtmltopdf-binary` by the code that relies on them. It also reads `.rspec_parallel`.
 - `unused` no longer reports gems from a `path:` that the code uses. Without `bundle exec`, it could not look into them. `licenses` lists their licenses, too.
+- `security` suggests a command that updates the vulnerable gem. When the Gemfile or another gem does not allow the fixed version, it names those requirements instead. The path to an indirect dependency starts outside the development and test groups if possible.
+- `redundant` names the parent with the shortest path. It no longer asks you to add a `require` when another gem in the Gemfile loads the gem, as `doorkeeper-openid_connect` does with `doorkeeper`.
 - `archive` and `unmaintained` no longer look up the repository that the gemspec of a `path:` gem names, because the code has moved into the project. An entry in `overrides` still counts.
 
 ## 0.5.3 (2026-12-24)

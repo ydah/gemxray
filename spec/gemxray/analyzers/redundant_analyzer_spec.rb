@@ -84,4 +84,36 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(detail.call('gem "mail"', %(require "mail"\nMail::Message.new), "")).not_to include(hint)
     expect(detail.call('gem "mail", require: false', "Mail::Message.new", "")).not_to include(hint)
   end
+
+  it "does not ask for a require when another entry loads the gem" do
+    stub_installed_gems(
+      "doorkeeper-i18n" => { "doorkeeper-i18n.rb" => "module DoorkeeperI18n; end" },
+      "doorkeeper-openid_connect" => { "doorkeeper/openid_connect.rb" => %(require "doorkeeper"\n) }
+    )
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          doorkeeper (1.0.0)
+          doorkeeper-i18n (1.0.0)
+            doorkeeper (>= 1.0)
+          doorkeeper-openid_connect (1.0.0)
+            doorkeeper (>= 1.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        doorkeeper
+        doorkeeper-i18n
+        doorkeeper-openid_connect
+    LOCK
+    gemfile = %(gem "doorkeeper"\ngem "doorkeeper-i18n"\ngem "doorkeeper-openid_connect"\n)
+
+    with_project("Gemfile" => gemfile, "Gemfile.lock" => lock, "config/oauth.rb" => "Doorkeeper.configure {}\n") do |dir|
+      results = GemXray::Scanner.new(build_config(dir, only: ["redundant"])).run.results
+
+      expect(results.map { |result| result.reasons.first.detail }).to eq(["already installed as a dependency of doorkeeper-i18n"])
+    end
+  end
 end

@@ -90,12 +90,12 @@ Compares every gem in the lockfile with the [Ruby Advisory Database](https://git
 ```text
 [DANGER] rubyzip (security-vulnerability) Gemfile:10
   └─ rubyzip 3.7.1 is affected by GHSA-fmhr-2h97-2qjq (…); patched versions: >= 3.9.0
-  → Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities
+  → Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities: bundle update --conservative rubyzip
 ```
 
 **Severity.** `danger`.
 
-**What to do.** Update to the suggested version. For a gem that is not in your Gemfile, the report shows which entry installs it. If a vulnerability does not affect you, list its identifier in [`security.ignore`](../configuration/#security).
+**What to do.** Run the suggested command. When the Gemfile or another gem does not allow the fixed version, the report names those requirements instead, because they have to change too. For a gem that is not in your Gemfile, the report shows which entry installs it. If a vulnerability does not affect you, list its identifier in [`security.ignore`](../configuration/#security).
 
 ## license
 

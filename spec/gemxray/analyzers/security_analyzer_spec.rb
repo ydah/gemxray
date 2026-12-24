@@ -123,7 +123,9 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         include("CVE-2020-1", "patched versions: ~> 2.0.9 or >= 2.1.0"),
         include("CVE-2020-2", "patched versions: ~> 2.0.9, >= 2.0.9.1 or >= 3.0.0.rc1")
       )
-      expect(result.suggestion).to eq("Update rack to 2.0.9.4, the lowest listed version without known vulnerabilities")
+      expect(result.suggestion).to eq(
+        "Update rack to 2.0.9.4, the lowest listed version without known vulnerabilities: bundle update --conservative rack"
+      )
 
       File.write(File.join(project_dir, "advisory-db/gems/rack/2020-4.yml"), "---\ngem: rack\ncve: 2020-4\ntitle: Open\n")
       expect(analyzer.analyze(parser.parse).first.suggestion).to include("Consider replacing rack")
@@ -223,31 +225,38 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
-  it "names the Gemfile entry that installs a vulnerable indirect dependency" do
-    lock = <<~LOCK
-      GEM
-        remote: https://rubygems.org/
-        specs:
-          dashboard (1.0.0)
-            sinatra
-          rack (2.0.8)
-          sinatra (2.0.0)
-            rack
+  describe "indirect dependencies" do
+    def scan_rack(gemfile, specs)
+      direct = gemfile.scan(/gem "([^"]+)"/).flatten.map { |name| "  #{name}\n" }.join
+      lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n#{specs.gsub(/^/, '    ')}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n#{direct}"
+      files = { "Gemfile" => %(source "https://rubygems.org"\n#{gemfile}), "Gemfile.lock" => lock }
+      with_project(files.merge(advisory_db_files(gem_name: "rack", patched_versions: [">= 2.1.0"]))) do |dir|
+        config = build_config(dir, only: ["security"], security: { advisory_db_path: File.join(dir, "advisory-db") })
+        return GemXray::Scanner.new(config).run.results.first
+      end
+    end
 
-      PLATFORMS
-        ruby
+    it "names the Gemfile entry that installs them, preferably outside development" do
+      specs = "console (1.0.0)\n  rack\ndashboard (1.0.0)\n  sinatra\nrack (2.0.8)\nsinatra (2.0.0)\n  rack\n"
 
-      DEPENDENCIES
-        dashboard
-    LOCK
-    files = { "Gemfile" => %(source "https://rubygems.org"\ngem "dashboard"\n), "Gemfile.lock" => lock }
-    with_project(files.merge(advisory_db_files(gem_name: "rack"))) do |dir|
-      config = build_config(dir, only: ["security"], security: { advisory_db_path: File.join(dir, "advisory-db") })
-
-      result = GemXray::Scanner.new(config).run.results.first
-
+      result = scan_rack(%(gem "console", group: :development\ngem "dashboard"\n), specs)
       expect(result.reasons.map(&:detail)).to include("installed through dashboard -> sinatra -> rack")
-      expect(result.suggestion).to end_with("or update dashboard")
+      expect(result.suggestion).to end_with(": bundle update --conservative rack")
+
+      result = scan_rack(%(gem "console", group: :development\n), "console (1.0.0)\n  rack\nrack (2.0.8)\n")
+      expect(result.reasons.map(&:detail)).to include("installed through console -> rack")
+    end
+
+    it "names the requirements that do not allow the fixed version" do
+      specs = "adapter (1.0.0)\n  rack (< 2.1)\ndashboard (1.0.0)\n  adapter\n  rack (~> 2.0.1)\nother (1.0.0)\n  rack (>= 1)\nrack (2.0.8)\n"
+
+      expect(scan_rack(%(gem "other"\ngem "dashboard"\n), specs).suggestion)
+        .to end_with("; what requires an older version has to change too: dashboard (~> 2.0.1), adapter (< 2.1)")
+      expect(scan_rack(%(gem "rack", "= 2.0.8"\n), "rack (2.0.8)\n").suggestion).to end_with("change too: the Gemfile (= 2.0.8)")
+
+      parents = (1..5).map { |number| "gem#{number} (1.0.0)\n  rack (= 2.0.8)\n" }.join
+      expect(scan_rack(%(gem "gem5"\n), "#{parents}rack (2.0.8)\n").suggestion)
+        .to end_with("change too: gem5 (= 2.0.8), gem1 (= 2.0.8), gem2 (= 2.0.8), 2 more")
     end
   end
 end

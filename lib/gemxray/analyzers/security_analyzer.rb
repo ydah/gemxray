@@ -3,6 +3,8 @@
 module GemXray
   module Analyzers
     class SecurityAnalyzer < Base
+      MAX_LISTED_LIMITS = 3
+
       def analyze(gems)
         fetcher = SecurityAdvisoryFetcher.new(
           advisory_db_path: config.security_advisory_db_path,
@@ -23,7 +25,7 @@ module GemXray
           next if advisories.empty?
 
           fix = final_release(gem_entry, lowest_fix(version, known), known)
-          build_security_result(gem_entry, version, advisories, fix, path_to(gem_entry, gems))
+          build_security_result(gem_entry, version, advisories, fix, gems)
         end
       rescue SecurityAdvisoryFetcher::UnavailableError => e
         warnings << e.message
@@ -57,10 +59,15 @@ module GemXray
       end
 
       # The chain from a Gemfile entry to a gem that is only installed as a dependency.
+      # Entries outside development and test come first, because they show that production is affected.
       def path_to(gem_entry, gems)
         return if gem_entry.line_number || dependency_resolver.nil? || gems.any? { |direct| direct.name == gem_entry.name }
 
-        dependency_resolver.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)&.fetch(:gems)
+        [gems.reject(&:development_group?), gems].each do |entries|
+          path = dependency_resolver.find_parent(target: gem_entry.name, roots: entries.map(&:name), max_depth: Float::INFINITY)
+          return path[:gems] if path
+        end
+        nil
       end
 
       # A version that fixes one advisory may be affected by another.
@@ -80,14 +87,15 @@ module GemXray
         published && advisories.none? { |advisory| advisory.vulnerable?(release) } ? release : fix
       end
 
-      def build_security_result(gem_entry, version, advisories, fix, path)
+      def build_security_result(gem_entry, version, advisories, fix, gems)
+        path = path_to(gem_entry, gems)
         first, *rest = advisories
         result = build_result(
           gem_entry: gem_entry,
           type: :security_vulnerability,
           severity: :danger,
           detail: detail_for(gem_entry, version, first),
-          suggestion: suggestion_for(gem_entry, fix, path)
+          suggestion: suggestion_for(gem_entry, fix, gems)
         )
 
         rest.each do |advisory|
@@ -112,13 +120,26 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}; patched versions: #{advisory.patched_versions_text}"
       end
 
-      def suggestion_for(gem_entry, fix, path)
+      def suggestion_for(gem_entry, fix, gems)
         return "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
 
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
-        return suggestion if gem_entry.line_number
+        limits = limits_on(gem_entry.name, fix, gems)
+        return "#{suggestion}: bundle update --conservative #{gem_entry.name}" if limits.empty?
 
-        "#{suggestion}, or update #{path ? path.first : 'the dependency that brings it in'}"
+        listed = limits.first(MAX_LISTED_LIMITS)
+        listed << "#{limits.length - listed.length} more" if limits.length > listed.length
+        "#{suggestion}; what requires an older version has to change too: #{listed.join(', ')}"
+      end
+
+      # The Gemfile and the locked gems that do not allow the fixed version, starting with direct entries.
+      def limits_on(gem_name, fix, gems)
+        declared = gems.select { |entry| entry.name == gem_name && entry.version }
+                       .to_h { |entry| ["the Gemfile", Gem::Requirement.new(entry.version.split(","))] }
+        parents = dependency_resolver&.requirements_on(gem_name) || {}
+        declared.merge(parents.slice(*gems.map(&:name)), parents)
+                .reject { |_source, requirement| requirement.satisfied_by?(fix) }
+                .map { |source, requirement| "#{source} (#{requirement})" }
       end
     end
   end

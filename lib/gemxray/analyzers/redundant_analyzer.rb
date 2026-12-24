@@ -7,24 +7,21 @@ module GemXray
         gems.filter_map do |gem_entry|
           next if skipped?(gem_entry)
 
-          path = dependency_resolver.find_parent(
-            target: gem_entry.name,
-            roots: gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name),
-            max_depth: config.redundant_depth
-          )
-          redundant_result(gem_entry, path[:gems]) if path && compatible_dependency?(gem_entry, path[:edges].last)
+          roots = gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name)
+          path = dependency_resolver.find_parent(target: gem_entry.name, roots: roots, max_depth: config.redundant_depth)
+          redundant_result(gem_entry, path[:gems], roots) if path && compatible_dependency?(gem_entry, path[:edges].last)
         end
       end
 
       private
 
-      def redundant_result(gem_entry, chain)
+      def redundant_result(gem_entry, chain, roots)
         pinned = gem_entry.pinned_version?
         result = build_result(
           gem_entry: gem_entry,
           type: :redundant,
           severity: pinned ? :info : :warning,
-          detail: detail_for(gem_entry, chain),
+          detail: detail_for(gem_entry, chain, roots),
           provided_by: chain.first
         )
         return result unless pinned
@@ -36,29 +33,30 @@ module GemXray
         )
       end
 
-      def detail_for(gem_entry, chain)
+      def detail_for(gem_entry, chain, roots)
         detail = "already installed as a dependency of #{chain.first}"
         detail = "#{detail} (#{chain.join(' -> ')})" if chain.length > 2
-        return detail unless relies_on_auto_require?(gem_entry, chain[-2])
+        return detail unless relies_on_auto_require?(gem_entry, chain[-2], roots)
 
         "#{detail}; #{chain[-2]} does not seem to load it, so add a require if you remove the entry"
       end
 
       # Bundler.require only loads gems that the Gemfile lists itself.
-      def relies_on_auto_require?(gem_entry, parent_name)
+      def relies_on_auto_require?(gem_entry, parent_name, roots)
         candidates = require_candidates(gem_entry)
         return false if code_snapshot.nil? || candidates.empty? || code_snapshot.require_used?(candidates)
 
         version = metadata_version(gem_entry)
         constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: version)
-        code_snapshot.constant_used?(constants) && !loaded_by?(parent_name, gem_entry)
+        code_snapshot.constant_used?(constants) && !loaded_by?(parent_name, gem_entry, roots)
       end
 
-      def loaded_by?(parent_name, gem_entry)
+      def loaded_by?(parent_name, gem_entry, roots)
         features = features_of(gem_entry)
-        siblings = gemfile_parser.dependency_tree.fetch(parent_name, []).map(&:name) - [gem_entry.name]
+        siblings = dependency_resolver.dependencies_of(parent_name) - [gem_entry.name]
+        other_parents = roots.select { |root| dependency_resolver.dependencies_of(root).include?(gem_entry.name) }
         # Without the source of the parent there is nothing to warn about.
-        [parent_name, *siblings].any? do |name|
+        [parent_name, *siblings, *other_parents].any? do |name|
           loaded = gem_metadata_resolver.requires_of(name, version_requirement: gemfile_parser.resolved_version(name)&.to_s)
           loaded.nil? ? name == parent_name : loaded.intersect?(features)
         end

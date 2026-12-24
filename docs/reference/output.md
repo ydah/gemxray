@@ -43,7 +43,7 @@ $ gemxray scan --only security --format json
       "gemfile_path": "/app/Gemfile",
       "gemfile_line": 10,
       "gemfile_group": null,
-      "suggestion": "Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities"
+      "suggestion": "Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities: bundle update --conservative rubyzip"
     }
   ],
   "summary": { "total": 1, "danger": 1, "warning": 0, "info": 0 },
