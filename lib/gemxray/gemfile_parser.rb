@@ -93,13 +93,14 @@ module GemXray
       "https://raw.githubusercontent.com/#{owner_repo}/#{source.options['revision']}/#{gem_name}.gemspec" if owner_repo
     end
 
-    # Gems in a bundle path such as vendor/bundle are only visible to RubyGems under "bundle exec".
+    # Gems from Git or in a bundle path such as vendor/bundle are only visible to RubyGems under "bundle exec".
     def expose_bundle
       return if ENV.key?("BUNDLE_BIN_PATH")
 
       root = File.dirname(gemfile_path)
       path = Bundler::Settings.new(Pathname.new(File.expand_path(ENV.fetch("BUNDLE_APP_CONFIG", ".bundle"), root))).path
       Gem::Specification.dirs = [File.expand_path(path.path, root), *Gem.path] unless path.use_system_gems?
+      expose_git_gems
     end
 
     # Whether the code of the gem is part of a local directory instead of a release.
@@ -117,6 +118,22 @@ module GemXray
     end
 
     private
+
+    # Bundler replaces the gemspecs in its checkouts with plain data, as RubyGems does for installed gems.
+    def expose_git_gems
+      homes = Gem::Specification.dirs.map { |dir| File.dirname(dir) }
+      locked_specs.each do |name, locked|
+        next unless locked.source.is_a?(Bundler::Source::Git)
+
+        checkouts = homes.map { |home| File.join(home, "bundler", "gems", locked.source.extension_dir_name) }
+        path = checkouts.flat_map { |checkout| Dir.glob("{,*/,*/*/}#{name}.gemspec", base: checkout).map { |file| File.join(checkout, file) } }.first
+        spec = path && Gem::Specification.load(path)
+        next unless spec
+
+        spec.source = locked.source
+        Gem::Specification.add_spec(spec)
+      end
+    end
 
     def version_file_ruby
       { ".ruby-version" => /\A\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/, ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/ }

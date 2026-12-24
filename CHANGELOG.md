@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- gemxray finds the gems in the bundle path of the project, such as `vendor/bundle`, without `bundle exec`. Before, it looked them up online, for example in GitHub Actions with `bundler-cache: true`.
+- gemxray finds the gems in the bundle path of the project, such as `vendor/bundle`, without `bundle exec`. The same goes for gems that Bundler installed from Git. Before, it looked them up online, for example in GitHub Actions with `bundler-cache: true`.
 
 ## 0.5.3 (2026-12-24)
 

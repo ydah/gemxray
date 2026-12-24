@@ -104,4 +104,51 @@ RSpec.describe "scan and clean integration" do
       expect(output).to match(/in_house\s+1\.0\s+Proprietary-1/)
     end
   end
+
+  it "inspects gems that Bundler installed from Git" do
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    checkout = "vendor/bundle/#{Gem.ruby_engine}/#{Gem.ruby_api_version}/bundler/gems/tools-#{revision[0, 12]}"
+    files = {
+      "Gemfile" => %(source "https://rubygems.org"\ngem "in_git", git: "https://git.example.com/tools.git"\n),
+      "Gemfile.lock" => <<~LOCK,
+        GIT
+          remote: https://git.example.com/tools.git
+          revision: #{revision}
+          specs:
+            in_git (1.0)
+
+        GEM
+          remote: https://rubygems.org/
+          specs:
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          in_git!
+      LOCK
+      ".bundle/config" => "---\nBUNDLE_PATH: \"vendor/bundle\"\n",
+      "app.rb" => "SurprisingName.call\n",
+      "#{checkout}/in_git/lib/in_git.rb" => "module SurprisingName\nend\n",
+      "#{checkout}/in_git/in_git.gemspec" => <<~RUBY
+        Gem::Specification.new do |s|
+          s.name = "in_git"
+          s.version = "1.0"
+          s.summary = "in_git"
+          s.authors = ["example"]
+          s.licenses = ["Proprietary-1"]
+        end
+      RUBY
+    }
+    with_project(files) do |dir|
+      scan, licenses = Bundler.with_unbundled_env do
+        [%w[scan --only unused], %w[licenses]].map do |arguments|
+          Open3.capture2e(RbConfig.ruby, File.join(GemXray.root, "exe/gemxray"), *arguments, "--gemfile", File.join(dir, "Gemfile")).first
+        end
+      end
+
+      expect(scan).to include("No issues found")
+      expect(licenses).to match(/in_git\s+1\.0\s+Proprietary-1/)
+    end
+  end
 end
