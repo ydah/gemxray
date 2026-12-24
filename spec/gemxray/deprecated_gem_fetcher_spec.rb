@@ -71,6 +71,8 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     expect(notice_in("# Old\n\n**The `old_gem` gem is deprecated. Use `new_gem`.**\n")).to eq("The old_gem gem is deprecated. Use new_gem.")
     expect(notice_in("# Old\n\n**Note**: [Old Gem should be considered obsolete](https://example.com)\n"))
       .to eq("Note: Old Gem should be considered obsolete")
+    expect(notice_in(%(<h1 align="center">old (DEPRECATED)</h1>\n\nText\n))).to eq("old (DEPRECATED)")
+    expect(notice_in("# Old\n\nThis gem is deprecated.<br/> See <https://example.com>.\n")).to eq("This gem is deprecated. See <https://example.com>.")
     expect(notice_in("# Old\n\n> ### This gem is retired\n")).to eq("This gem is retired")
     expect(notice_in("# Old\n\n> This project/repo is currently unmaintained.\n")).to eq("This project/repo is currently unmaintained.")
   end
