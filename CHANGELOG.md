@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.3 (2026-12-24)
 
 - `license` and `licenses` read the license of a gem that is installed from GitHub out of its gemspec, instead of calling it unknown.
 - Without a GitHub token, `unmaintained` no longer asks GitHub about gems with a recent release, and `archive` starts with the gems whose last release is the oldest. The few requests that GitHub allows go to the gems that matter.
