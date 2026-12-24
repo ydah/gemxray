@@ -17,7 +17,24 @@ module GemXray
         report.results.map { |result| annotation(result) }.join("\n")
       end
 
+      # Markdown for the summary page of the job, because GitHub shows only ten annotations of each level per step.
+      def summary(report)
+        rows = report.results.map do |result|
+          finding = [*result.reasons.map(&:detail), result.suggestion].map { |text| markdown(text) }.join("<br>")
+          "| #{result.severity} | #{markdown(result.gem_name)} (#{result.type_label}) | #{result.locations.join('<br>')} | #{finding} |"
+        end
+        table = rows.empty? ? ["No issues found."] : ["| Severity | Gem | Line | Finding |", "| --- | --- | --- | --- |", *rows]
+        warnings = report.warnings.flat_map { |warning| ["", "> Warning: #{markdown(warning)}"] }
+
+        ["## gemxray", "", *table, *warnings].join("\n") << "\n"
+      end
+
       private
+
+      # Findings quote text from elsewhere, such as a README.
+      def markdown(text)
+        text.gsub(/\s+/, " ").gsub(/[\\`*|<\[\]]/) { |character| "\\#{character}" }
+      end
 
       def annotation(result)
         properties = { file: relative_path(result.gemfile_path || @gemfile_path), line: result.gemfile_line, endLine: result.gemfile_end_line,

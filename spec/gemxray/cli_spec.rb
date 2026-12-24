@@ -52,7 +52,24 @@ RSpec.describe GemXray::CLI do
       [out.string, err.string]
     end
 
-    it "colors the severity and shows that a scan is running" do
+    it "adds the full list to the job summary of GitHub Actions" do
+    with_project("Gemfile" => "") do |dir|
+      summary = File.join(dir, "summary.md")
+      stub_const("ENV", ENV.to_h.merge("GITHUB_STEP_SUMMARY" => summary))
+      report = build_report([build_result(gem_name: "foo", severity: :danger)])
+      allow(GemXray::Scanner).to receive(:new).and_return(instance_double(GemXray::Scanner, run: report))
+      scan = ->(format) { described_class.start(["scan", "--format", format, "--gemfile", File.join(dir, "Gemfile")], out: StringIO.new, err: StringIO.new) }
+
+      scan.call("json")
+      expect(File).not_to exist(summary)
+
+      File.write(summary, "earlier\n")
+      scan.call("github")
+      expect(File.read(summary)).to start_with("earlier\n").and include("| danger | foo (unused) |")
+    end
+  end
+
+  it "colors the severity and shows that a scan is running" do
       out, err = scan_output(tty: true)
 
       expect(out).to include("\e[31m[DANGER]\e[0m rack")

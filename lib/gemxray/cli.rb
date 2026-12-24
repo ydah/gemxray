@@ -66,9 +66,16 @@ module GemXray
     def run_scan(argv)
       config = Config.load(parse_scan_options(argv))
       report = scan(config)
-      out.puts(formatter_for(config).render(report))
+      formatter = formatter_for(config)
+      out.puts(formatter.render(report))
       print_warnings(report)
+      write_job_summary(formatter, report)
       config.ci_failure?(report.results) ? 1 : 0
+    end
+
+    def write_job_summary(formatter, report)
+      path = ENV["GITHUB_STEP_SUMMARY"].to_s
+      File.write(path, formatter.summary(report), mode: "a") if formatter.is_a?(Formatters::Github) && !path.empty?
     end
 
     # The first scan waits for many lookups, so a terminal shows that something is going on.

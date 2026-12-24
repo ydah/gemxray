@@ -34,6 +34,23 @@ RSpec.describe GemXray::Formatters::Github do
     )
   end
 
+  it "lists every finding in the job summary, with text from elsewhere kept out of the markup" do
+    results = [result(severity: :danger, detail: "a | b\n<img src=x> [link](https://example.com)", gemfile_line: 3)]
+    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results,
+                                 warnings: ["incomplete"])
+    formatter = described_class.new(gemfile_path: "Gemfile")
+
+    expect(formatter.summary(report)).to eq(<<~'MARKDOWN')
+      ## gemxray
+
+      | Severity | Gem | Line | Finding |
+      | --- | --- | --- | --- |
+      | danger | foo (unused) | Gemfile:3 | a \| b \<img src=x> \[link\](https://example.com)<br>Remove it |
+
+      > Warning: incomplete
+    MARKDOWN
+  end
+
   it "says so when there is nothing to report" do
     expect(render).to eq("No issues found.")
   end

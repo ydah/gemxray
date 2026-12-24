@@ -75,7 +75,7 @@ $ gemxray scan --format json | jq -r '.results[] | select(.severity == "danger")
 
 ## GitHub annotations
 
-`--format github` prints one [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per finding. GitHub shows it on the line of the Gemfile.
+`--format github` prints one [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per finding. GitHub shows it on the line of the Gemfile. In GitHub Actions, gemxray also adds a table with all findings to the [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary).
 
 ```text
 ::error file=Gemfile,line=12,endLine=12,title=rrule (unused)::no require or constant reference was found in the scanned code%0AConsider removing this entry from Gemfile

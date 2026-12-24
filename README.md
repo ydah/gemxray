@@ -144,7 +144,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 - `--severity info|warning|danger`
   Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from `clean`, `pr`, and `scan --ci`.
 - `--format terminal|json|yaml|github|overrides`
-  Controls output format for `scan`. `overrides` prints settings that ignore the current findings, ready for `.gemxray.yml`. `github` prints GitHub Actions annotations that point at the Gemfile. `clean` and `pr` currently accept the option because they share the same parser, but they do not render the report, so `--format` has no visible effect on those commands today.
+  Controls output format for `scan`. `overrides` prints settings that ignore the current findings, ready for `.gemxray.yml`. `github` prints GitHub Actions annotations that point at the Gemfile, and adds all findings to the job summary. `clean` and `pr` currently accept the option because they share the same parser, but they do not render the report, so `--format` has no visible effect on those commands today.
 - `--ci`
   Only changes `scan`. When enabled, `scan` exits with status `1` if any reported finding matches `--fail-on` or `ci_fail_on` from config. `clean` and `pr` currently accept the flag but do not use it.
 - `--fail-on info|warning|danger`
