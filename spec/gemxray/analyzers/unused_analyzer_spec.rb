@@ -295,6 +295,22 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "finds usage of the library that only this variant of it installs" do
+      stub_installed_gems("toolbox" => { "toolbox.rb" => "module Toolbox\nend\n" }, "toolbox_vendored" => { "vendored.rb" => "module Vendored\nend\n" })
+      edge = GemXray::GemfileParser::DependencyEdge.new(name: "toolbox", requirement: Gem::Requirement.default)
+      with_project("Gemfile" => "") do |dir|
+        analyze = lambda do |other_dependencies|
+          resolver = GemXray::DependencyResolver.new("toolbox_vendored" => [edge], "devise" => other_dependencies)
+          snapshot = build_snapshot(constants: Set.new(["Toolbox"]))
+          analyzer = build_analyzer(config: build_config(dir), snapshot: snapshot, dependency_resolver: resolver)
+          analyzer.analyze(%w[toolbox_vendored devise].map { |name| build_gem_entry(name: name) }).map(&:gem_name)
+        end
+
+        expect(analyze.call([])).to be_empty
+        expect(analyze.call([edge])).to eq(["toolbox_vendored"])
+      end
+    end
+
     it "finds validators that a model names by their option" do
       model = <<~RUBY
         class User < ApplicationRecord

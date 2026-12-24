@@ -36,7 +36,7 @@ module GemXray
         concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
           next if known_dev_tool?(gem_entry.name)
-          next if gem_used?(gem_entry)
+          next if gem_used?(gem_entry, gems)
 
           blind_spot = usage_blind_spot(gem_entry, gems)
 
@@ -101,22 +101,32 @@ module GemXray
       end
 
       # Gem metadata may require downloading the package, so it is consulted last.
-      def gem_used?(gem_entry)
+      def gem_used?(gem_entry, gems)
         code_snapshot.require_used?(require_candidates(gem_entry)) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
           code_snapshot.mentioned?(gem_entry.name) ||
           used_through_package?(gem_entry.name, metadata_version(gem_entry)) ||
           autoloaded_gem?(gem_entry) ||
-          used_through_component?(gem_entry.name)
+          used_through_component?(gem_entry.name, gems)
       end
 
       # Gems such as kaminari only bundle others, like kaminari-core, that hold the code.
-      def used_through_component?(gem_name)
-        components = dependency_resolver ? dependency_resolver.dependencies_of(gem_name) : []
-        components.select { |name| name.start_with?("#{gem_name}-", "#{gem_name}_") }.any? do |name|
+      # Likewise, exiftool_vendored may be the only gem that brings in exiftool.
+      def used_through_component?(gem_name, gems)
+        dependencies = dependency_resolver ? dependency_resolver.dependencies_of(gem_name) : []
+        components = dependencies.select do |name|
+          name.start_with?("#{gem_name}-", "#{gem_name}_") ||
+            (gem_name.start_with?("#{name}-", "#{name}_") && !installed_without?(gem_name, name, gems))
+        end
+        components.any? do |name|
           version = gemfile_parser.resolved_version(name)&.to_s
           used_through_package?(name, version) || gem_metadata_resolver.railtie?(name, version_requirement: version)
         end
+      end
+
+      def installed_without?(gem_name, dependency, gems)
+        others = gems.map(&:name) - [gem_name]
+        others.include?(dependency) || dependency_resolver.find_parent(target: dependency, roots: others, max_depth: Float::INFINITY)
       end
 
       def used_through_package?(gem_name, version)
