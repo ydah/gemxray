@@ -71,6 +71,10 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan(code, ruby_version: "4.0", whitelist: ["cgi"])).to be_empty
     escape = { "lib/query.rb" => %(require "cgi"\n# CGI.parse(text)\nCGI.escape("a")\nCGI.parser\nMyCGI.parse\n) }
     expect(scan(escape, ruby_version: "4.0")).to be_empty
+    ['"#{CGI.parse(text)}"', 'call("#{name}", CGI.parse(text))', "::CGI.parse(text)"].each do |line|
+      expect(scan({ "lib/query.rb" => "query = #{line}\n" }, ruby_version: "4.0").map(&:gem_name)).to eq(["cgi"]), line
+    end
+    expect(scan({ "lib/query.rb" => "CGI.escape(text)\nMy::CGI.parse(text) # CGI.parse\n" }, ruby_version: "4.0")).to be_empty
     fixture = %(code = "CGI.parse(text)"\nother = <<~CODE\n  CGI.new\nCODE\n)
     expect(scan({ "spec/query_spec.rb" => fixture }, ruby_version: "4.0")).to be_empty
     expect(scan({ "spec/query_spec.rb" => %(#{fixture}CGI.pretty("<a>")\n) }, ruby_version: "4.0").first.reasons.first.detail)

@@ -5,7 +5,7 @@ module GemXray
     # Under Bundler, requiring a bundled gem that is not part of the bundle raises LoadError.
     class MissingAnalyzer < Base
       # Ruby 4.0 still has cgi/escape, so only the rest of the library needs the gem.
-      FULL_CGI_PATTERN = /^[^#\n]*?(?<![\w:])(CGI(?:\.(?:new|parse|parse_multipart|pretty|rfc1123_date)|::(?:Cookie|Session|Html\w*))\b)/.freeze
+      FULL_CGI_PATTERN = /^(?:[^#\n]|#\{)*?(?<![\w:])(?:::)?(CGI(?:\.(?:new|parse|parse_multipart|pretty|rfc1123_date)|::(?:Cookie|Session|Html\w*))\b)/.freeze
 
       def analyze(_gems)
         locked = gemfile_parser.locked_versions
