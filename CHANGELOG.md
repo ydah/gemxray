@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-25)
 
 - Add `scan --ci --strict`, which also fails when a warning says that the scan is incomplete, for example because the advisories could not be downloaded.
 - `unused` recognizes gems by a call that carries their name, such as `attr_encrypted :token` for `attr_encrypted`.
