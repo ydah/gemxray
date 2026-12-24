@@ -210,6 +210,15 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "warns that only exact versions can be checked without a lockfile" do
+    with_project({ "Gemfile" => %(gem "rack", "2.0.8"\ngem "rake"\n) }.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
+      analyzer, parser = build_security_analyzer(project_dir)
+
+      expect(analyzer.analyze(parser.parse).map(&:gem_name)).to eq(["rack"])
+      expect(analyzer.warnings).to include(/there is no lockfile/)
+    end
+  end
+
   it "leaves out ignored advisories by any of their identifiers" do
     lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (2.0.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"
     files = { "Gemfile" => %(source "https://rubygems.org"\ngem "rack"\n), "Gemfile.lock" => lock }

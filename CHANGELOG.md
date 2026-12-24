@@ -11,6 +11,9 @@
 - `unused` recognizes `dynamic_form`, `goldiloader`, `magiclabs-userstamp`, `pretender`, `protective`, and `wkhtmltopdf-binary` by the code that relies on them. It also reads `.rspec_parallel`.
 - `unused` no longer reports gems from a `path:` that the code uses. Without `bundle exec`, it could not look into them. `licenses` lists their licenses, too.
 - `security` suggests a command that updates the vulnerable gem. When the Gemfile or another gem does not allow the fixed version, it names those requirements instead. The path to an indirect dependency starts outside the development and test groups if possible.
+- gemxray stops with an error when the lockfile cannot be read, for example because of merge conflicts. Before, it went on without the lockfile, so `security` reported no vulnerabilities.
+- `security` warns when there is no lockfile, because it can then only check gems with an exact version in the Gemfile.
+- gemxray no longer crashes on a Gemfile with non-ASCII characters when no locale is set, as in many containers, or on a Gemfile with a syntax error.
 - `deprecated` recognizes README notices that name the gem, such as "The `google-id-token` gem is deprecated", and those that call it retired or obsolete.
 - `redundant` names the parent with the shortest path. It no longer asks you to add a `require` when another gem in the Gemfile loads the gem, as `doorkeeper-openid_connect` does with `doorkeeper`.
 - `archive` and `unmaintained` no longer look up the repository that the gemspec of a `path:` gem names, because the code has moved into the project. An entry in `overrides` still counts.

@@ -195,4 +195,15 @@ RSpec.describe "scan and clean integration" do
       expect(licenses).to match(/local_one\s+1\.0\s+MIT/)
     end
   end
+
+  it "reads non-ASCII files without a locale" do
+    files = { "Gemfile" => %(# 日本語\ngem "rake" # 日本語\n), ".gemxray.yml" => "version: 1 # 日本語\n", "lib/a.rb" => "# 日本語\n" }
+    with_project(files) do |dir|
+      output, status = Open3.capture2e({ "LC_ALL" => "C" }, RbConfig.ruby, File.join(GemXray.root, "exe/gemxray"),
+                                       "scan", "--only", "redundant", chdir: dir)
+
+      expect(output).to include("No issues found")
+      expect(status).to be_success
+    end
+  end
 end

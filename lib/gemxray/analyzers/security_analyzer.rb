@@ -13,6 +13,9 @@ module GemXray
         )
         locked_versions = gemfile_parser.locked_versions
         ignored = config.security_ignored_advisories
+        if locked_versions.empty?
+          warnings << "there is no lockfile, so only gems with an exact version in the Gemfile were checked for vulnerabilities"
+        end
 
         security_entries(gems, locked_versions).filter_map do |gem_entry|
           next if skipped?(gem_entry)

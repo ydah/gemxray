@@ -85,7 +85,7 @@ It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 
 
 ## security
 
-Compares every gem in the lockfile with the [Ruby Advisory Database](https://github.com/rubysec/ruby-advisory-db). It includes gems that you only have as dependencies of others.
+Compares every gem in the lockfile with the [Ruby Advisory Database](https://github.com/rubysec/ruby-advisory-db). It includes gems that you only have as dependencies of others. Without a lockfile, it can only check gems with an exact version in the Gemfile, and prints a warning.
 
 ```text
 [DANGER] rubyzip (security-vulnerability) Gemfile:10

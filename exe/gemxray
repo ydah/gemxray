@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Without a locale, as in many containers, Ruby would read files as US-ASCII.
+Encoding.default_external = Encoding::UTF_8
+
 require_relative "../lib/gemxray"
 
 exit GemXray::CLI.start(ARGV)

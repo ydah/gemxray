@@ -174,8 +174,7 @@ module GemXray
       own_names = dsl.gemspecs.map(&:name)
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
     rescue StandardError => e
-      reason = e.message.lines.map(&:strip).find { |line| !line.empty? }
-      warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{reason}"
+      warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{first_line(e.message)}"
       []
     end
 
@@ -262,8 +261,13 @@ module GemXray
       return nil unless File.exist?(lockfile_path)
 
       @lockfile_parser ||= Bundler::LockfileParser.new(Bundler.read_file(lockfile_path))
-    rescue StandardError
-      nil
+    rescue StandardError => e
+      # Going on without the lockfile would report no vulnerabilities, although nothing was checked.
+      raise Error, "#{File.basename(lockfile_path)} could not be read: #{first_line(e.message)}"
+    end
+
+    def first_line(message)
+      message.scrub.lines.map(&:strip).find { |line| !line.empty? }
     end
   end
 end

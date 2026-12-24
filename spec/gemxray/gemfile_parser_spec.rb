@@ -77,6 +77,27 @@ RSpec.describe GemXray::GemfileParser do
       expect(parser.parse.map(&:name)).to eq(["rake"])
       expect(parser.warnings).to include(/could not be evaluated.*boom/)
     end
+    with_project("Gemfile" => "gem \"rake\"\ngem \"rack\", (\n") do |project_dir|
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+
+      expect(parser.parse.map(&:name)).to eq(["rake"])
+      expect(parser.warnings).to include(/could not be evaluated/)
+    end
+  end
+
+  it "reads a Gemfile with invalid characters in a comment" do
+    with_project("Gemfile" => %(# \xFF\ngem "rake"\n)) do |project_dir|
+      expect(described_class.new(File.join(project_dir, "Gemfile")).parse.map(&:line_number)).to eq([2])
+    end
+  end
+
+  it "stops at a lockfile that cannot be read instead of ignoring it" do
+    lock = "GEM\n  specs:\n<<<<<<< HEAD\n    rake (13.0.0)\n=======\n    rake (13.1.0)\n>>>>>>> topic\n"
+    with_project("Gemfile" => %(gem "rake"\n), "Gemfile.lock" => lock) do |project_dir|
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+
+      expect { parser.locked_versions }.to raise_error(GemXray::Error, /Gemfile.lock could not be read: .*merge conflicts/)
+    end
   end
 
   it "reads the Ruby version from version files unless one is given" do

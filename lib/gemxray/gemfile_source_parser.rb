@@ -21,7 +21,7 @@ module GemXray
     end
 
     def parse
-      lines = File.readlines(gemfile_path, chomp: false)
+      lines = File.read(gemfile_path, encoding: "utf-8").scrub.lines
       block_groups = []
       entries = []
       index = 0
@@ -84,7 +84,7 @@ module GemXray
         source_line: statement.lines.first&.chomp,
         statement: statement
       )
-    rescue StandardError
+    rescue StandardError, SyntaxError
       nil
     end
 
