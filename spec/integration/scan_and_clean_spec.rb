@@ -151,4 +151,48 @@ RSpec.describe "scan and clean integration" do
       expect(licenses).to match(/in_git\s+1\.0\s+Proprietary-1/)
     end
   end
+
+  it "inspects gems in local directories" do
+    gemspec = ->(name) { %(Gem::Specification.new { |s| s.name = "#{name}"; s.version = "1.0"; s.summary = s.authors = "x"; s.license = "MIT" }\n) }
+    files = {
+      "Gemfile" => %(source "https://rubygems.org"\ngem "local_one", path: "engines/one"\ngem "broken", path: "engines/broken"\n),
+      "Gemfile.lock" => <<~LOCK,
+        PATH
+          remote: engines/broken
+          specs:
+            broken (1.0)
+
+        PATH
+          remote: engines/one
+          specs:
+            local_one (1.0)
+
+        GEM
+          remote: https://rubygems.org/
+          specs:
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          broken!
+          local_one!
+      LOCK
+      "app.rb" => "SurprisingName.call\n",
+      "engines/one/lib/local_one.rb" => "module SurprisingName\nend\n",
+      "engines/one/local_one.gemspec" => gemspec.call("local_one"),
+      "engines/broken/broken.gemspec" => %(raise "cannot be loaded"\n)
+    }
+    with_project(files) do |dir|
+      scan, licenses = Bundler.with_unbundled_env do
+        [%w[scan --only unused], %w[licenses]].map do |arguments|
+          Open3.capture2e(RbConfig.ruby, File.join(GemXray.root, "exe/gemxray"), *arguments, "--gemfile", File.join(dir, "Gemfile")).first
+        end
+      end
+
+      expect(scan).not_to include("local_one")
+      expect(scan).to include("broken (unused)", "the gem could not be inspected")
+      expect(licenses).to match(/local_one\s+1\.0\s+MIT/)
+    end
+  end
 end

@@ -93,14 +93,14 @@ module GemXray
       "https://raw.githubusercontent.com/#{owner_repo}/#{source.options['revision']}/#{gem_name}.gemspec" if owner_repo
     end
 
-    # Gems from Git or in a bundle path such as vendor/bundle are only visible to RubyGems under "bundle exec".
+    # Gems from Git, from local directories, or in a bundle path such as vendor/bundle are only visible to RubyGems under "bundle exec".
     def expose_bundle
       return if ENV.key?("BUNDLE_BIN_PATH")
 
       root = File.dirname(gemfile_path)
       path = Bundler::Settings.new(Pathname.new(File.expand_path(ENV.fetch("BUNDLE_APP_CONFIG", ".bundle"), root))).path
       Gem::Specification.dirs = [File.expand_path(path.path, root), *Gem.path] unless path.use_system_gems?
-      expose_git_gems
+      expose_source_gems
     end
 
     # Whether the code of the gem is part of a local directory instead of a release.
@@ -119,19 +119,29 @@ module GemXray
 
     private
 
-    # Bundler replaces the gemspecs in its checkouts with plain data, as RubyGems does for installed gems.
-    def expose_git_gems
-      homes = Gem::Specification.dirs.map { |dir| File.dirname(dir) }
+    def expose_source_gems
       locked_specs.each do |name, locked|
-        next unless locked.source.is_a?(Bundler::Source::Git)
-
-        checkouts = homes.map { |home| File.join(home, "bundler", "gems", locked.source.extension_dir_name) }
-        path = checkouts.flat_map { |checkout| Dir.glob("{,*/,*/*/}#{name}.gemspec", base: checkout).map { |file| File.join(checkout, file) } }.first
-        spec = path && Gem::Specification.load(path)
+        path = source_directories(locked.source).flat_map do |directory|
+          Dir.glob("{,*/,*/*/}#{name}.gemspec", base: directory).map { |file| File.join(directory, file) }
+        end.first
+        spec = path && printing_to_stderr { Bundler.load_gemspec(path) }
         next unless spec
 
         spec.source = locked.source
         Gem::Specification.add_spec(spec)
+      rescue Bundler::GemspecError
+        next
+      end
+    end
+
+    def source_directories(source)
+      case source
+      when Bundler::Source::Git
+        Gem::Specification.dirs.map { |dir| File.join(File.dirname(dir), "bundler", "gems", source.extension_dir_name) }
+      when Bundler::Source::Path
+        [File.expand_path(source.path, File.dirname(gemfile_path))]
+      else
+        []
       end
     end
 
