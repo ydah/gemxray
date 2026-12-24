@@ -9,6 +9,7 @@
 - `unused` recognizes the plugins of static sites: gems in `_config.yml` and in the `jekyll_plugins` and `nanoc` groups, and Middleman extensions such as `activate :blog`.
 - `clean --auto-fix` no longer removes gems that a part of another gem requires without declaring them, such as `w3c_validators` for `nanoc-checking`.
 - `deprecated` quotes README notices without HTML tags.
+- `clean --comment` keeps the line endings of a Gemfile with CRLF.
 
 ## 0.6.0 (2026-12-24)
 

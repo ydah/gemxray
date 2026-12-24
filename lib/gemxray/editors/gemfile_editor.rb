@@ -65,7 +65,8 @@ module GemXray
         last = location.end_line
         replacement = []
         if comment
-          replacement = ["#{leading_whitespace(lines[first - 1])}# Removed by gemxray: #{comment_summary(result)}\n"]
+          line_ending = lines[last - 1][/\r?\n\z/]
+          replacement = ["#{leading_whitespace(lines[first - 1])}# Removed by gemxray: #{comment_summary(result)}#{line_ending}"]
         else
           first = description_start(lines, first, last)
           first, last = enclosing_empty_blocks(lines, first, last)

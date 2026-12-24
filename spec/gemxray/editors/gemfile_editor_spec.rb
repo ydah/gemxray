@@ -35,6 +35,23 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "keeps the line ending of the replaced entry when it leaves a comment" do
+    with_project("Gemfile" => "gem \"rails\"\r\ngem \"foo\",\r\n  \"1.0\"\r\n") do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      result = GemXray::Result.new(
+        gem_name: "foo",
+        gemfile_line: 2,
+        gemfile_end_line: 3,
+        reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)],
+        severity: :danger
+      )
+
+      described_class.new(path).apply([result], dry_run: false, comment: true, backup: false)
+
+      expect(File.binread(path)).to eq("gem \"rails\"\r\n# Removed by gemxray: foo - unused\r\n")
+    end
+  end
+
   it "removes multiline declarations using the full source range" do
     with_project(multiline_project_files) do |project_dir|
       gemfile_path = File.join(project_dir, "Gemfile")
