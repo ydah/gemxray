@@ -123,7 +123,9 @@ module GemXray
         constants = gem_metadata_resolver.constant_candidates_for(gem_name, version_requirement: version)
         executables = gem_metadata_resolver.executables_for(gem_name, version_requirement: version)
         methods = gem_metadata_resolver.characteristic_methods_for(gem_name, version_requirement: version)
-        code_snapshot.constant_used?(constants) ||
+        # Validators are found by their own name, whichever module they are in.
+        validators = constants.filter_map { |name| name[/::(\w+Validator)\z/, 1] }
+        code_snapshot.constant_used?(constants + validators) ||
           code_snapshot.method_names.intersect?(methods.to_set) ||
           executables.any? { |name| code_snapshot.mentioned?(name) } ||
           code_snapshot.requires.intersect?(

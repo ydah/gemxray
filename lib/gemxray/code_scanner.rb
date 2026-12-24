@@ -73,6 +73,9 @@ module GemXray
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, and calls with a receiver.
     METHOD_PATTERN = /(?:\n[ \t]*+|\.)([a-z][a-z0-9]*+_\w+)/.freeze
+    # A call with the lines that follow a trailing comma.
+    VALIDATES_PATTERN = /\n[ \t]*+validates!?\b((?:[^\n]*,[ \t]*\n)*[^\n]*)/.freeze
+    OPTION_PATTERN = /\b([a-z]\w*)(?::(?!:)|\s*=>)/.freeze
     GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([^"']+)["']/.freeze
 
     class Snapshot
@@ -268,10 +271,18 @@ module GemXray
         standalone: standalone,
         method_names: content.scan(METHOD_PATTERN).flatten.uniq,
         requires: extract_requires(content),
-        constants: content.scan(CONSTANT_PATTERN).uniq,
+        constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
         mentions: aliases_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
       }
+    end
+
+    # Rails turns "validates :contact, email: true" into EmailValidator.
+    def validators_in(content)
+      return [] unless content.include?("validates")
+
+      content.scan(VALIDATES_PATTERN).flatten.flat_map { |arguments| arguments.scan(OPTION_PATTERN).flatten }.uniq
+             .map { |name| "#{name}Validator" }
     end
 
     def aliases_in(content)
