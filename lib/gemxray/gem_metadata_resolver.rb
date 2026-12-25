@@ -33,11 +33,13 @@ module GemXray
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
-                   remote_fetcher: Gem::RemoteFetcher.fetcher, unpublished: [], http: HttpClient.new)
+                   remote_fetcher: Gem::RemoteFetcher.fetcher, unpublished: [], github_revisions: {}, http: HttpClient.new)
       @cache_dir = cache_dir
       @spec_fetcher = spec_fetcher
       @remote_fetcher = remote_fetcher
       @unpublished = unpublished
+      @github_revisions = github_revisions
+      @github_source = GithubSource.new(cache_dir: File.join(cache_dir, "github"))
       @http = http
       @profiles = {}
       @unreachable = []
@@ -185,19 +187,27 @@ module GemXray
     end
 
     def remote_package_for(gem_name, version_requirement)
+      # A fork can have the version of a release, but not its code.
+      github = @github_revisions[gem_name]
+      return reach(gem_name) { @github_source.package(gem_name, *github) } if github
+
       extracted = extracted_package(gem_name, version_requirement)
-      return extracted if extracted
-      return if @unpublished.include?(gem_name)
+      return extracted if extracted || @unpublished.include?(gem_name)
 
-      if @unreachable.length >= MAX_FAILURES
-        @unreachable << gem_name
-        return
+      reach(gem_name) do
+        package_by_version(gem_name, version_requirement) ||
+          newest_package(gem_name, version_requirement) ||
+          package_from_index(gem_name, version_requirement)
       end
+    end
 
-      package_by_version(gem_name, version_requirement) ||
-        newest_package(gem_name, version_requirement) ||
-        package_from_index(gem_name, version_requirement)
-    rescue Gem::RemoteFetcher::FetchError
+    # Stops asking after a few failures, because every further one can take until the timeout.
+    def reach(gem_name)
+      return yield if @unreachable.length < MAX_FAILURES
+
+      @unreachable << gem_name
+      nil
+    rescue Gem::RemoteFetcher::FetchError, SystemCallError, SocketError, IOError, Timeout::Error, OpenSSL::SSL::SSLError
       @unreachable << gem_name
       nil
     rescue StandardError

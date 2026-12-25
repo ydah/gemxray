@@ -48,6 +48,25 @@ RSpec.describe GemXray::GemMetadataResolver do
     expect(inspect_gem.call.last).to be(true)
   end
 
+  it "inspects a gem from GitHub that is not installed" do
+    Dir.mktmpdir("github") do |dir|
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      File.write(File.join(dir, "lib", "forked.rb"), "module SurprisingName\nend\n")
+      package = GemXray::GithubSource::Package.new(full_gem_path: dir, require_paths: ["lib"], executables: ["forked-cli"])
+      allow_any_instance_of(GemXray::GithubSource).to receive(:package).with("forked", "example/forked", "abc").and_return(package)
+      resolver = described_class.new(unpublished: ["forked"], github_revisions: { "forked" => %w[example/forked abc] })
+
+      expect(resolver.constant_candidates_for("forked")).to include("SurprisingName")
+      expect(resolver.executables_for("forked")).to eq(["forked-cli"])
+    end
+  end
+
+  it "tells when GitHub cannot be reached" do
+    offline = described_class.new(unpublished: ["other"], github_revisions: { "other" => ["example/other", "a" * 40] })
+    expect(offline.usage_blind_spot("other")).to include("could not be inspected")
+    expect(offline.warnings).to contain_exactly(include("1 gems could not be downloaded", "other"))
+  end
+
   it "falls back to a remote gem package when the gem is not installed locally" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, spec = build_remote_gem(dir, "fancy_remote", "1.2.3")

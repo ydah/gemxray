@@ -57,6 +57,20 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "is not certain while the code of a submodule is missing" do
+      severity = lambda do |path, files = {}|
+        with_project({ "Gemfile" => "", ".gitmodules" => "[submodule \"x\"]\n\tpath = #{path}\n" }.merge(files)) do |dir|
+          stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+          build_analyzer(config: build_config(dir), snapshot: build_snapshot).analyze([build_gem_entry(name: "fancy")]).first
+        end
+      end
+
+      expect(severity.call("app/services/ads").severity).to eq(:warning)
+      expect(severity.call("app/services/ads").reasons.first.detail).to include("submodule app/services/ads is not checked out")
+      expect(severity.call("app/services/ads", "app/services/ads/client.rb" => "").severity).to eq(:danger)
+      expect(severity.call("vendor/grammars").severity).to eq(:danger)
+    end
+
     it "does not report gems that are required in code" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir)

@@ -94,11 +94,18 @@ module GemXray
 
     # Where to read the gemspec of a gem that is installed from GitHub instead of a release.
     def gemspec_url(gem_name)
-      source = locked_specs[gem_name]&.source
-      return unless source.is_a?(Bundler::Source::Git)
+      owner_repo, revision = github_revisions[gem_name]
+      "https://raw.githubusercontent.com/#{owner_repo}/#{revision}/#{gem_name}.gemspec" if owner_repo
+    end
 
-      owner_repo = source.uri[RepositoryFinder::GITHUB_URL_PATTERN, 1]&.delete_suffix(".git")
-      "https://raw.githubusercontent.com/#{owner_repo}/#{source.options['revision']}/#{gem_name}.gemspec" if owner_repo
+    # Maps the gems that are installed from GitHub to their repository and revision.
+    def github_revisions
+      @github_revisions ||= locked_specs.filter_map do |name, spec|
+        next unless spec.source.is_a?(Bundler::Source::Git)
+
+        owner_repo = spec.source.uri[RepositoryFinder::GITHUB_URL_PATTERN, 1]&.delete_suffix(".git")
+        [name, [owner_repo, spec.source.options["revision"]]] if owner_repo
+      end.to_h
     end
 
     # Gems from Git, from local directories, or in a bundle path such as vendor/bundle are only visible to RubyGems under "bundle exec".

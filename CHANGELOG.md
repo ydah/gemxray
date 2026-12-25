@@ -10,7 +10,9 @@
 - `unused` reads Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`. `clean --auto-fix` no longer removes gems that only such a script requires.
 - `unused` explains that `ssh_data` uses `ed25519` when it is installed. `clean --auto-fix` no longer removes it.
 - `clean --auto-fix` no longer removes database adapters such as `mysql2` when Active Record or Sequel is installed. `unused` also looks for them in files such as `config/docker/database.yml`.
+- `unused` and `redundant` inspect gems from public GitHub repositories even when they are not installed, at the revision in the lockfile. Before, `unused` reported many of them although they are used.
 - When `unused` could not inspect a gem, it now says that the gem may not be installed.
+- `clean --auto-fix` no longer removes a gem when a Git submodule of the project is not checked out, because the code in it may use the gem.
 - Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors. Before, `license` reported every gem that is not installed, and `unused` could not inspect them.
 - `--gemfile` accepts a Gemfile in another directory that reads files next to it, such as `ruby File.read(".ruby-version")`.
 

@@ -31,6 +31,8 @@ module GemXray
         ]
       }.freeze
 
+      UNREAD_DIRECTORIES = (CodeScanner::PRUNED_DIRECTORIES + CodeScanner::PRUNED_ROOT_DIRECTORIES).freeze
+
       # Jekyll and Nanoc load the gems in these groups on their own.
       PLUGIN_GROUPS = %i[jekyll_plugins nanoc].freeze
 
@@ -68,7 +70,7 @@ module GemXray
         path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
         (path ? adjusted_dependency(gem_entry, path[:gems][-2]) : undeclared_need(gem_entry, gems)) ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry)) ||
-          unconfirmed_dependency(gem_entry)
+          unconfirmed_dependency(gem_entry) || missing_submodule
       end
 
       # Without the entry, the other gem would get a different version or the original instead of a fork.
@@ -82,6 +84,16 @@ module GemXray
         return unless gemfile_parser.locked_versions.empty? && adjusted_dependency(gem_entry, nil)
 
         "only a lockfile shows whether it adjusts a dependency of another gem"
+      end
+
+      def missing_submodule
+        settings = File.join(config.project_root, ".gitmodules")
+        return unless File.file?(settings)
+
+        path = File.read(settings, encoding: "utf-8").scrub.scan(/^\s*path\s*=\s*(.*\S)/).flatten.find do |directory|
+          (directory.split("/") & UNREAD_DIRECTORIES).empty? && Dir.glob("#{directory}/*", base: config.project_root).empty?
+        end
+        "the Git submodule #{path} is not checked out" if path
       end
 
       # Gems may require others without declaring them, which only matters when nothing else installs those.

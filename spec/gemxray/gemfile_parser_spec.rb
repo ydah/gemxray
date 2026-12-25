@@ -225,6 +225,7 @@ RSpec.describe GemXray::GemfileParser do
 
       expect(parser.gemspec_url("forked")).to eq("https://raw.githubusercontent.com/example/forked/abc123/forked.gemspec")
       expect(%w[internal rack unknown].map { |name| parser.gemspec_url(name) }).to all(be_nil)
+      expect(parser.github_revisions).to eq("forked" => ["example/forked", "abc123"])
     end
   end
 end

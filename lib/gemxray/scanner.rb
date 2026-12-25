@@ -61,7 +61,9 @@ module GemXray
     attr_reader :config, :gemfile_parser, :http
 
     def gem_metadata_resolver
-      @gem_metadata_resolver ||= GemMetadataResolver.new(unpublished: gemfile_parser.unpublished_gems, http: http)
+      @gem_metadata_resolver ||= GemMetadataResolver.new(
+        unpublished: gemfile_parser.unpublished_gems, github_revisions: gemfile_parser.github_revisions, http: http
+      )
     end
 
     def build_analyzers(selected)
