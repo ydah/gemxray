@@ -110,6 +110,14 @@ license:
     - Ruby
 ```
 
+By default, only the gems in the Gemfile are checked. Set `license.dependencies` to `true` to check the gems that they depend on as well. The report then names the gem that brings in the other one:
+
+```text
+[DANGER] some_gem (license-violation)
+  ├─ license not in allowed list: GPL-3.0
+  └─ installed through rails -> actionpack -> some_gem
+```
+
 Names are compared loosely, so "The MIT License" matches `MIT`. A gem with several licenses must have all of them on the list. If the gemspec of a gem declares no license, gemxray reads the license file in the gem and recognizes the texts of MIT, Apache-2.0, BSD, and ISC. Gems from a `path:` in the project are skipped. For a gem from GitHub, gemxray reads the gemspec at the locked commit.
 
 **Severity.** `danger` for a license that is not on the list. `warning` for an unknown license, or `danger` when `license.deny_unknown` is `true`.

@@ -37,6 +37,26 @@ module GemXray
         config.whitelisted?(gem_entry.name) || config.ignore_gem?(gem_entry.name)
       end
 
+      # Tells which entry of the Gemfile brings in a gem that is only installed as a dependency.
+      def with_path(result, gem_entry, gems)
+        path = path_to(gem_entry, gems)
+        return result unless path
+
+        reason = result.reasons.first
+        result.add_reason(type: reason.type, severity: reason.severity, detail: "installed through #{path.join(' -> ')}")
+      end
+
+      # Entries outside development and test come first, because they show that production is affected.
+      def path_to(gem_entry, gems)
+        return if gem_entry.line_number || dependency_resolver.nil? || gems.any? { |direct| direct.name == gem_entry.name }
+
+        [gems.reject(&:development_group?), gems].each do |entries|
+          path = dependency_resolver.find_parent(target: gem_entry.name, roots: entries.map(&:name), max_depth: Float::INFINITY)
+          return path[:gems] if path
+        end
+        nil
+      end
+
       def exact_version(value)
         operator, version = Gem::Requirement.new(value.to_s).requirements.first
         version if operator == "="

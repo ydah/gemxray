@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `licenses --all`, which includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.
 - Scans after the first one take about a third less time. gemxray remembers what it found in the code of your gems and reads a gem again only after its files changed. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
 - `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, and ISC. Before, gems such as `standard` counted as unknown.
 - `redundant` reports gems that your code uses directly as `info` instead of `warning`, so they no longer fail `scan --ci` by default.

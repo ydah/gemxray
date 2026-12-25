@@ -78,6 +78,12 @@ module GemXray
       locked_specs.transform_values(&:version)
     end
 
+    # The locked gems that are only installed because others depend on them.
+    def dependency_entries(gems)
+      locked_versions.except(*gems.map(&:name)).map { |name, version| GemEntry.new(name: name, version: version.to_s) }
+                     .reject { |gem_entry| local?(gem_entry) }
+    end
+
     def from_rubygems_org?(gem_entry)
       spec = locked_specs[gem_entry.name]
       return (gem_entry.options.keys & CUSTOM_SOURCE_OPTIONS).empty? unless spec

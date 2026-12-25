@@ -6,7 +6,7 @@ module GemXray
       def analyze(gems)
         fetcher = LicenseFetcher.new(http: http)
 
-        concurrent_filter_map(gems) do |gem_entry|
+        concurrent_filter_map(gems + dependencies_of(gems)) do |gem_entry|
           next if skipped?(gem_entry) || gemfile_parser.local?(gem_entry)
 
           licenses = fetcher.fetch(
@@ -15,11 +15,21 @@ module GemXray
             published: gemfile_parser.from_rubygems_org?(gem_entry),
             gemspec_url: gemfile_parser.gemspec_url(gem_entry.name)
           ).licenses
-          licenses.empty? ? unknown_license(gem_entry) : license_violation(gem_entry, licenses)
+          result = licenses.empty? ? unknown_license(gem_entry) : license_violation(gem_entry, licenses)
+          result && with_path(result, gem_entry, gems)
         end
       end
 
       private
+
+      def dependencies_of(gems)
+        return [] unless config.license_dependencies?
+
+        if gemfile_parser.locked_versions.empty?
+          warnings << "there is no lockfile, so only the licenses of the gems in the Gemfile were checked"
+        end
+        gemfile_parser.dependency_entries(gems)
+      end
 
       def unknown_license(gem_entry)
         build_result(

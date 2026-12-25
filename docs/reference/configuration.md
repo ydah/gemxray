@@ -107,6 +107,7 @@ Five analyzers have their own section. Each has an `enabled` setting, which is `
 | `enabled` | `true` | Run the analyzer. |
 | `allowed` | `[]` | Licenses you accept. While the list is empty, only unknown licenses are reported. |
 | `deny_unknown` | `false` | Report unknown licenses as `danger`. |
+| `dependencies` | `false` | Also check the gems that others depend on. This needs a lockfile. |
 
 ### archive
 

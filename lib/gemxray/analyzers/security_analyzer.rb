@@ -61,18 +61,6 @@ module GemXray
         )
       end
 
-      # The chain from a Gemfile entry to a gem that is only installed as a dependency.
-      # Entries outside development and test come first, because they show that production is affected.
-      def path_to(gem_entry, gems)
-        return if gem_entry.line_number || dependency_resolver.nil? || gems.any? { |direct| direct.name == gem_entry.name }
-
-        [gems.reject(&:development_group?), gems].each do |entries|
-          path = dependency_resolver.find_parent(target: gem_entry.name, roots: entries.map(&:name), max_depth: Float::INFINITY)
-          return path[:gems] if path
-        end
-        nil
-      end
-
       # A version that fixes one advisory may be affected by another.
       def lowest_fix(version, advisories)
         candidates = advisories.flat_map(&:named_fixes).select { |fix| fix > Gem::Version.new(version) }
@@ -91,7 +79,6 @@ module GemXray
       end
 
       def build_security_result(gem_entry, version, advisories, fix, gems)
-        path = path_to(gem_entry, gems)
         first, *rest = advisories
         result = build_result(
           gem_entry: gem_entry,
@@ -109,13 +96,7 @@ module GemXray
           )
         end
 
-        if path
-          result.add_reason(
-            type: :security_vulnerability, severity: :danger, detail: "installed through #{path.join(' -> ')}"
-          )
-        end
-
-        result
+        with_path(result, gem_entry, gems)
       end
 
       def detail_for(gem_entry, version, advisory)

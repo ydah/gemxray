@@ -122,7 +122,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 | `scan` | Analyze the Gemfile and print findings. | `--format`, `--only`, `--severity`, `--ci`, `--fail-on`, `--strict`, `--gemfile`, `--config` |
 | `clean` | Remove selected gems from `Gemfile`. | `--dry-run`, `--auto-fix`, `--comment`, `--[no-]bundle` |
 | `pr` | Create a branch, commit the cleanup, and open a GitHub PR. | `--per-gem`, `--[no-]bundle`, `--comment` |
-| `licenses` | List licenses for all gems in the Gemfile. | `--format`, `--gemfile`, `--config`, `--no-cache` |
+| `licenses` | List licenses for all gems in the Gemfile. | `--all`, `--format`, `--gemfile`, `--config`, `--no-cache` |
 | `init` | Write a starter `.gemxray.yml`. | `--force` |
 | `version` | Print the installed gemxray version. | none |
 | `help` | Print top-level help. | none |
@@ -229,7 +229,7 @@ bundle exec gemxray pr --only unused --severity danger
 
 ### `licenses`
 
-`licenses` shows the license of every gem declared in the Gemfile.
+`licenses` shows the license of every gem declared in the Gemfile. With `--all`, it also shows the gems that others depend on.
 
 Behavior:
 
@@ -240,6 +240,7 @@ Behavior:
 
 ```bash
 bundle exec gemxray licenses
+bundle exec gemxray licenses --all
 bundle exec gemxray licenses --format json
 bundle exec gemxray licenses --gemfile path/to/Gemfile
 ```
@@ -408,6 +409,7 @@ The `license` analyzer runs by default. Disable it with `--except license` or se
 | `license.enabled` | `true` | Include the `license` analyzer in default scans. |
 | `license.allowed` | `[]` | SPDX identifiers or license names that are permitted. Matching is case-insensitive and uses fingerprint normalization (e.g. `"The MIT License"` matches `"MIT"`). When empty, only unknown-license detection applies. |
 | `license.deny_unknown` | `false` | When `true`, gems with no license metadata are reported as `danger` instead of `warning`. |
+| `license.dependencies` | `false` | When `true`, the gems that others depend on are checked as well. This needs a lockfile. |
 
 ### Archive fields
 

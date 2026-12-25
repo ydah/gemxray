@@ -42,6 +42,45 @@ RSpec.describe GemXray::Analyzers::LicenseAnalyzer do
       end
     end
 
+    it "checks dependencies on request and names what brings them in" do
+      lock = <<~LOCK
+        PATH
+          remote: .
+          specs:
+            own (1.0.0)
+
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            parent (1.0.0)
+              middle
+            middle (1.0.0)
+              child
+            child (1.0.0)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          parent
+      LOCK
+      stub_fetcher(licenses: ["GPL-3.0"])
+      scan = lambda do |files, dependencies|
+        with_project({ "Gemfile" => %(source "https://rubygems.org"\ngem "parent"\n) }.merge(files)) do |dir|
+          config = build_config(dir, only: ["license"], license: { enabled: true, allowed: ["MIT"], dependencies: dependencies })
+          GemXray::Scanner.new(config).run
+        end
+      end
+
+      expect(scan.call({ "Gemfile.lock" => lock }, false).results.map(&:gem_name)).to eq(["parent"])
+      results = scan.call({ "Gemfile.lock" => lock }, true).results
+      expect(results.to_h { |result| [result.gem_name, result.reasons.map(&:detail).drop(1)] }).to eq(
+        "parent" => [], "middle" => ["installed through parent -> middle"], "child" => ["installed through parent -> middle -> child"]
+      )
+      expect(results.map(&:reason_types)).to all(eq([:license_violation]))
+      expect(scan.call({}, true).warnings).to include(/no lockfile, so only the licenses/)
+    end
+
     it "leaves out gems from a local path but not from git" do
       lock = <<~LOCK
         GIT

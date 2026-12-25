@@ -158,13 +158,20 @@ module GemXray
 
     def run_list_licenses(argv)
       options = parse_list_licenses_options(argv)
+      with_dependencies = options.delete(:all)
       config = Config.load(options)
       gemfile_parser = GemfileParser.new(config.gemfile_path)
       http = HttpClient.new(cache_ttl: config.cache_ttl)
       fetcher = LicenseFetcher.new(http: http)
       gemfile_parser.expose_bundle
+      gems = gemfile_parser.parse
+      if with_dependencies
+        raise Error, "--all needs a lockfile, run bundle lock first" if gemfile_parser.locked_versions.empty?
 
-      entries = concurrent_filter_map(gemfile_parser.parse) do |gem_entry|
+        gems += gemfile_parser.dependency_entries(gems)
+      end
+
+      entries = concurrent_filter_map(gems) do |gem_entry|
         fetcher.fetch(
           gem_entry.name,
           version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version,
@@ -255,6 +262,7 @@ module GemXray
 
       OptionParser.new do |parser|
         parser.banner = "Usage: gemxray licenses [options]"
+        parser.on("-a", "--all", "include the gems that others depend on") { options[:all] = true }
         parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format") { |value| options[:format] = value }
         parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
         parser.on("--config PATH", "path to .gemxray.yml") { |value| options[:config_path] = value }

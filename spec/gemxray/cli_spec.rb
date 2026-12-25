@@ -458,6 +458,22 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "lists the licenses of dependencies on request" do
+    names = lambda do |files, *options|
+      with_project(files) do |project_dir|
+        out = StringIO.new
+        err = StringIO.new
+        code = described_class.start(["licenses", "--format", "json", "--gemfile", File.join(project_dir, "Gemfile"), *options], out: out, err: err)
+        code.zero? ? JSON.parse(out.string).map { |entry| entry["name"] } : err.string
+      end
+    end
+
+    expect(names.call(sample_project_files)).to include("rails", "mail")
+    expect(names.call(sample_project_files)).not_to include("actionmailer")
+    expect(names.call(sample_project_files, "--all")).to include("rails", "mail", "actionmailer")
+    expect(names.call({ "Gemfile" => %(gem "rails"\n) }, "--all")).to include("--all needs a lockfile")
+  end
+
   it "lists licenses as json" do
     with_project(sample_project_files) do |project_dir|
       fetcher = instance_double(GemXray::LicenseFetcher)

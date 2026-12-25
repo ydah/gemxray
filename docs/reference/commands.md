@@ -104,10 +104,11 @@ pg           1.7.1    BSD-2-Clause
 puma         8.2.0    BSD-3-Clause
 ```
 
-A gem without license information shows `(unknown)`. To check licenses against a list, use the [`license` analyzer](../analyzers/#license).
+A gem without license information shows `(unknown)`. Add `--all` to include the gems that others depend on. To check licenses against a list, use the [`license` analyzer](../analyzers/#license).
 
 | Option | Description |
 | --- | --- |
+| `-a`, `--all` | Include the gems that others depend on. This needs a lockfile. |
 | `-f`, `--format FORMAT` | `terminal` (default), `json`, or `yaml`. The last two add the homepage and where the license was found. |
 | `-g`, `--gemfile PATH` | Gemfile to read. |
 | `--config PATH` | Settings file to use. |

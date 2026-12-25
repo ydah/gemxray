@@ -34,7 +34,8 @@ module GemXray
       license: {
         enabled: true,
         allowed: [],
-        deny_unknown: false
+        deny_unknown: false,
+        dependencies: false
       },
       archive: {
         enabled: true,
@@ -93,6 +94,7 @@ module GemXray
           - ISC
           - Ruby
         deny_unknown: false
+        dependencies: false
 
       archive:
         enabled: true
@@ -297,6 +299,10 @@ module GemXray
 
     def license_allowed
       Array(license.fetch(:allowed, []))
+    end
+
+    def license_dependencies?
+      truthy?(license.fetch(:dependencies, false))
     end
 
     def license_deny_unknown?
