@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `unused` recognizes Puma plugins such as `plugin :statsd` for `puma-plugin-statsd`, `capybara` by feature and system specs, and `gmail_xoauth` by the name of its authentication method.
+- `unused` reads Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`. `clean --auto-fix` no longer removes gems that only such a script requires.
+- `unused` explains that `ssh_data` uses `ed25519` when it is installed. `clean --auto-fix` no longer removes it.
 
 ## 0.7.0 (2026-12-25)
 

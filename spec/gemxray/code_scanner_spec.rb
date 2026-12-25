@@ -150,6 +150,22 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "reads Ruby scripts without an extension" do
+      with_project(
+        "Gemfile" => "",
+        "script/monitor" => %(#!/usr/bin/env ruby\nrequire "librato/metrics"\n# require "disabled"\n),
+        "tools/db/sync" => "#!/usr/local/bin/ruby -w\nSequel.connect(ENV.fetch('DB'))\n",
+        "script/deploy" => %(#!/bin/sh\nrequire "shell"\n),
+        "LICENSE" => %(require "license"\n)
+      ) do |dir|
+        File.mkfifo(File.join(dir, "pipe"))
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(snapshot.requires).to contain_exactly("librato/metrics")
+        expect(snapshot.constants).to include("Sequel")
+      end
+    end
+
     it "ignores constants and requires that only appear in comment lines" do
       with_project(
         "Gemfile" => "# Use Puma as the app server\n",

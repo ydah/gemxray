@@ -22,7 +22,7 @@ All nine analyzers run by default. Choose some with `--only` or `--except`, or [
 
 Reports a gem when nothing in the project shows that you use it.
 
-gemxray looks for:
+gemxray looks for these signs in Ruby files, in templates, and in scripts that start with `#!/usr/bin/env ruby`:
 
 - a `require` of the gem or of a file in it
 - a constant that the gem defines, such as `Faraday`

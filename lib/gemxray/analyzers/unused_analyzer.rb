@@ -21,6 +21,7 @@ module GemXray
         "sprockets" => %w[
           babel-transpiler closure-compiler coffee-script eco ejs jsminc sass sassc uglifier yui-compressor zopfli
         ],
+        "ssh_data" => %w[ed25519],
         "tilt" => %w[
           RedCloth asciidoctor babel-transpiler builder coffee-script commonmarker csv erubi haml herb kramdown liquid
           livescript markaby nokogiri org-ruby pandoc-ruby prawn radius rdiscount rdoc redcarpet sass sass-embedded sassc slim
