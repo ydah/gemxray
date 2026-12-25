@@ -32,7 +32,8 @@ module GemXray
           end
 
           fix = final_release(gem_entry, lowest_fix(version, known), known)
-          build_security_result(gem_entry, version, advisories, fix, gems)
+          build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, gems, version, known))
+            .then { |result| with_path(result, gem_entry, gems) }
         end
         warn_about(hidden)
         results
@@ -93,14 +94,14 @@ module GemXray
         published && advisories.none? { |advisory| advisory.vulnerable?(release) } ? release : fix
       end
 
-      def build_security_result(gem_entry, version, advisories, fix, gems)
+      def build_security_result(gem_entry, version, advisories, suggestion)
         first, *rest = advisories.sort_by.with_index { |advisory, index| [-(advisory.cvss || 0), index] }
         result = build_result(
           gem_entry: gem_entry,
           type: :security_vulnerability,
           severity: severity_of(first),
           detail: detail_for(gem_entry, version, first),
-          suggestion: suggestion_for(gem_entry, fix, gems),
+          suggestion: suggestion,
           cvss: first.cvss
         )
 
@@ -113,7 +114,7 @@ module GemXray
           )
         end
 
-        with_path(result, gem_entry, gems)
+        result
       end
 
       # Nothing is known about how serious a vulnerability without a score is.
@@ -127,26 +128,46 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}#{score}; patched versions: #{advisory.patched_versions_text}"
       end
 
-      def suggestion_for(gem_entry, fix, gems)
-        return "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
-
+      def suggestion_for(gem_entry, fix, gems, version, known)
+        requirements = requirements_on(gem_entry.name, gems)
+        limits = fix ? requirements.reject { |_source, requirement| requirement.satisfied_by?(fix) } : {}
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
-        limits = limits_on(gem_entry.name, fix, gems)
-        return "#{suggestion}: bundle update --conservative #{gem_entry.name}" if limits.empty?
+        suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
+        return "#{suggestion}: #{update_command(gem_entry)}" if fix && limits.empty?
 
-        listed = limits.first(MAX_LISTED_LIMITS)
-        listed << "#{limits.length - listed.length} more" if limits.length > listed.length
-        "#{suggestion}; what requires an older version has to change too: #{listed.join(', ')}"
+        [suggestion, limits_text(limits), partial_fix(gem_entry, requirements.values, version, known)].compact.join("; ")
       end
 
-      # The Gemfile and the locked gems that do not allow the fixed version, starting with direct entries.
-      def limits_on(gem_name, fix, gems)
+      def limits_text(limits)
+        return if limits.empty?
+
+        listed = limits.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} (#{requirement})" }
+        listed << "#{limits.length - listed.length} more" if limits.length > listed.length
+        "what requires an older version has to change too: #{listed.join(', ')}"
+      end
+
+      # What an update achieves that changes nothing else.
+      def partial_fix(gem_entry, requirements, version, known)
+        current = Gem::Version.new(version)
+        allowed = known.flat_map(&:named_fixes).select do |fix|
+          fix > current && !fix.prerelease? && requirements.all? { |requirement| requirement.satisfied_by?(fix) }
+        end
+        before, after = [[current], allowed].map { |versions| versions.map { |item| known.count { |advisory| advisory.vulnerable?(item) } }.min }
+        return unless after && after < before
+
+        "until then, #{update_command(gem_entry)} reduces the known vulnerabilities from #{before} to #{after}"
+      end
+
+      def update_command(gem_entry)
+        "bundle update --conservative #{gem_entry.name}"
+      end
+
+      # What the Gemfile and the locked gems allow, starting with direct entries.
+      def requirements_on(gem_name, gems)
         declared = gems.select { |entry| entry.name == gem_name && entry.version }
                        .to_h { |entry| ["the Gemfile", Gem::Requirement.new(entry.version.split(","))] }
         parents = dependency_resolver&.requirements_on(gem_name) || {}
         declared.merge(parents.slice(*gems.map(&:name)), parents)
-                .reject { |_source, requirement| requirement.satisfied_by?(fix) }
-                .map { |source, requirement| "#{source} (#{requirement})" }
       end
     end
   end

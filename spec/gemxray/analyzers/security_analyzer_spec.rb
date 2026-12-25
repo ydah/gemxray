@@ -291,6 +291,22 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(result.reasons.map(&:detail)).to include("installed through console -> rack")
     end
 
+    it "tells how many vulnerabilities an update fixes that the requirements allow" do
+      advisories = { "2020-1" => [">= 2.0.9"], "2020-2" => ["~> 2.0.9", ">= 2.1.0"], "2020-3" => [">= 3.0.0"] }
+      suggestion = lambda do |requirement|
+        files = advisories.map { |cve, patched| advisory_db_files(gem_name: "rack", cve: cve, patched_versions: patched) }.reduce(:merge)
+        with_project(files.merge("Gemfile" => %(gem "rack", "#{requirement}"\n), "Gemfile.lock" => "GEM\n  specs:\n    rack (2.0.8)\n")) do |dir|
+          analyzer, parser = build_security_analyzer(dir)
+          analyzer.analyze(parser.parse).first.suggestion
+        end
+      end
+
+      expect(suggestion.call("~> 2.0.1"))
+        .to end_with("the Gemfile (~> 2.0.1); until then, bundle update --conservative rack reduces the known vulnerabilities from 3 to 1")
+      expect(suggestion.call("< 2.0.9")).to end_with("the Gemfile (< 2.0.9)")
+      expect(suggestion.call(">= 2")).to end_with("without known vulnerabilities: bundle update --conservative rack")
+    end
+
     it "names the requirements that do not allow the fixed version" do
       specs = "adapter (1.0.0)\n  rack (< 2.1)\ndashboard (1.0.0)\n  adapter\n  rack (~> 2.0.1)\nother (1.0.0)\n  rack (>= 1)\nrack (2.0.8)\n"
 

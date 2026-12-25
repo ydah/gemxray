@@ -32,7 +32,7 @@ module GemXray
         end
         table = rows.empty? ? ["No issues found."] : ["| Severity | Gem | Line | Finding |", "| --- | --- | --- | --- |", *rows]
         warnings = report.warnings.flat_map { |warning| ["", "> Warning: #{markdown(warning)}"] }
-        update = ["", "To update the vulnerable gems that nothing holds back:", "", "```", report.update_command, "```"] if report.update_command
+        update = ["", "To fix the vulnerabilities that need no other change:", "", "```", report.update_command, "```"] if report.update_command
 
         ["## gemxray", "", *table, *update, *warnings].join("\n") << "\n"
       end

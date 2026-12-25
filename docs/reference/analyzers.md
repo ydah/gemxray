@@ -96,7 +96,7 @@ Compares every gem in the lockfile with the [Ruby Advisory Database](https://git
 
 **Severity.** `danger`. If the database has a CVSS score, the finding shows it with its rating: `critical` (9.0 or more), `high` (7.0), `medium` (4.0), or `low`. The vulnerabilities of a gem are listed by score, and those without a score come last. No score does not mean harmless, because new entries often have none yet. With [`security.danger_cvss`](../configuration/#security), less serious vulnerabilities become a `warning`.
 
-**What to do.** Run the suggested command. If there are several, the last line of the report combines them into one. When the Gemfile or another gem does not allow the fixed version, the report names those requirements instead, because they have to change too. For a gem that is not in your Gemfile, the report shows which entry installs it. If a vulnerability does not affect you, list its identifier in [`security.ignore`](../configuration/#security).
+**What to do.** Run the suggested command. If there are several, the last line of the report combines them into one. When the Gemfile or another gem does not allow the fixed version, the report names those requirements instead, because they have to change too. It also tells you if an update within the current limits already fixes some of the vulnerabilities. For a gem that is not in your Gemfile, the report shows which entry installs it. If a vulnerability does not affect you, list its identifier in [`security.ignore`](../configuration/#security).
 
 ## license
 
