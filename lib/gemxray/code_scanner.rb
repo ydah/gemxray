@@ -32,6 +32,8 @@ module GemXray
       "activerecord-jdbcmysql-adapter" => %w[mysql2],
       "activerecord-jdbcpostgresql-adapter" => %w[postgresql],
       "activerecord-jdbcsqlite3-adapter" => %w[sqlite3],
+      "activerecord-import" => %w[.import on_duplicate_key_ignore on_duplicate_key_update],
+      "amoeba" => %w[amoeba amoeba_dup],
       "aws-sdk-s3" => %w[S3],
       "azure-blob" => %w[AzureBlob],
       "babosa" => %w[to_slug],
@@ -41,10 +43,13 @@ module GemXray
       "daemons" => %w[daemonize],
       "dalli" => %w[mem_cache_store],
       "decent_exposure" => %w[expose],
+      "devise-two-factor" => %w[two_factor_authenticatable two_factor_backupable],
       "dynamic_form" => %w[error_message_on error_messages_for f.error_messages],
       "fog-aws" => %w[fog_credentials fog_provider],
+      "formtastic" => %w[semantic_fields_for semantic_form_for],
       "gmail_xoauth" => %w[XOAUTH XOAUTH2],
       "goldiloader" => %w[goldiload],
+      "gon" => %w[gon],
       "google-cloud-storage" => %w[GCS],
       "groupdate" => %w[group_by_day group_by_week group_by_month group_by_period group_by_hour_of_day],
       "hiredis-client" => %w[hiredis],
@@ -61,15 +66,20 @@ module GemXray
       "omniauth" => %w[omniauthable],
       "paranoia" => %w[acts_as_paranoid],
       "pg" => %w[postgresql postgis],
+      "positioning" => %w[positioned],
       "pretender" => %w[impersonates],
       "protective" => %w[protect_if],
       "ptools" => %w[File.which],
+      "ransack" => %w[ransack search_form_for sort_link],
+      "record_tag_helper" => %w[content_tag_for div_for],
       "redis" => %w[redis_cache_store],
       "responders" => %w[respond_with],
+      "route_translator" => ["localized do"],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
       "ruby-vips" => %w[vips has_one_attached has_many_attached],
       "safely_block" => %w[safely],
       "selenium-webdriver" => %w[driven_by],
+      "state_machines-activerecord" => %w[state_machine],
       "uglifier" => %w[uglifier],
       "unidecoder" => %w[to_ascii],
       "wkhtmltopdf-binary" => %w[PDFKit WickedPdf]
@@ -109,8 +119,9 @@ module GemXray
       )
     /x.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
-    # Calls at the start of a line, such as class-level declarations, and calls with a receiver.
-    METHOD_PATTERN = /(?:\n[ \t]*+|\.)([a-z][a-z0-9]*+_\w+)/.freeze
+    # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
+    # such as "<%= active_link_to" and "%li= active_link_to".
+    METHOD_PATTERN = /(?:\n[ \t]*+|\.|(?:=|<%-?)[ \t]*+)([a-z][a-z0-9]*+_\w+)/.freeze
     # A call with the lines that follow a trailing comma.
     VALIDATES_PATTERN = /\n[ \t]*+validates!?\b((?:[^\n]*,[ \t]*\n)*[^\n]*)/.freeze
     OPTION_PATTERN = /\b([a-z]\w*)(?::(?!:)|\s*=>)/.freeze

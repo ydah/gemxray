@@ -232,11 +232,12 @@ RSpec.describe GemXray::GemMetadataResolver do
       "helpers" => { "helpers.rb" => "module Extra\nend\nHost::Helpers.send(:include, Extra)\n" },
       "deadlock_retry" => { "deadlock_retry.rb" => "module DeadlockRetry\nend\nActiveRecord::Base.singleton_class.prepend(DeadlockRetry)\n" },
       "defaults" => { "defaults.rb" => "module Defaults\nend\nclass << ActiveRecord::Base\n  def defaults; end\nend\n" },
-      "registry" => { "registry.rb" => "class Registry\nend\nRegistry.register(:default)\nRegistry.size = 1\n# Other.size = 1\nRack::Mime == 1\n" }
+      "printer" => { "printer.rb" => "class Printer\nend\ndef tp(data); end\n" },
+      "registry" => { "registry.rb" => "class Registry\nend\ndef self.registry; end\nRegistry.register(:default)\nRegistry.size = 1\n# Other.size = 1\nRack::Mime == 1\n" }
     )
     resolver = described_class.new
 
-    extensions = %w[native_patch grouping hooked login tracker tool_vendored form_errors isbn helpers deadlock_retry defaults]
+    extensions = %w[native_patch grouping hooked login tracker tool_vendored form_errors isbn helpers deadlock_retry defaults printer]
     expect(extensions.reject { |name| resolver.usage_blind_spot(name).to_s.include?("extends other code") }).to eq([])
     expect(resolver.usage_blind_spot("registry")).to be_nil
     expect(resolver.usage_blind_spot("private_gem")).to include("could not be inspected")

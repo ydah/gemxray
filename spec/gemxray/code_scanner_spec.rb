@@ -254,7 +254,10 @@ RSpec.describe GemXray::CodeScanner do
         "config/initializers/session_store.rb" => "config.session_store(\n  :redis_session_store,\n  key: 1\n)\n",
         "test/user_test.rb" => "Socket.stubs(:gethostname)\n'é'.to_ascii\n",
         "app/models/crop.rb" => "has_one_time_password\ntranslates :name\nPlanting.median(:lifespan)\nsafely { sync }\nrespond_with(@crops)\n",
-        "app/models/product.rb" => "paginates_per 5\n",
+        "app/models/product.rb" => "paginates_per 5\namoeba { enable }\nstate_machine :state do\nend\npositioned on: :list\ndevise :two_factor_authenticatable\n",
+        "app/controllers/products_controller.rb" => "gon.items = Product.ransack(params[:q]).result\nProduct.import(rows)\n",
+        "app/views/products/edit.html.erb" => "<%= semantic_form_for(@product) { } %>\n<%= div_for(@product) { } %>\n",
+        "config/routes.rb" => "localized do\nend\n",
         "spec/support/database.rb" => %(connect(adapter: "sqlite3")\nconnect("adapter" => 'mysql')\nconnect(adapter: name, host: "trilogy")\n),
         "test/dummy/config/database.yml" => "test:\n  adapter: tiny_tds\n",
         "guides/Rakefile" => %(task(:lint) { sh "bundle exec mdl" }\n),
@@ -279,6 +282,8 @@ RSpec.describe GemXray::CodeScanner do
           redcarpet puma-plugin-statsd gmail_xoauth capybara mysql2 mocha unidecoder omniauth-facebook omniauth-google-oauth2
           redis-session-store active_median active_model_otp json_translate safely_block responders
           kaminari sqlite3 mysql tiny_tds mdl
+          amoeba state_machines-activerecord positioning devise-two-factor gon ransack activerecord-import formtastic
+          record_tag_helper route_translator
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 
@@ -342,6 +347,19 @@ RSpec.describe GemXray::CodeScanner do
 
         expect(%w[attr_encrypted attr-encrypted nested_form].map { |name| snapshot.called?(name) }).to all(be(true))
         expect(%w[acts_as_list user nested nested_for].map { |name| snapshot.called?(name) }).to all(be(false))
+      end
+    end
+
+    it "recognizes calls in templates" do
+      with_project(
+        "Gemfile" => "",
+        "a.html.erb" => "<p><%= active_link_to 'a', '/' %><%- nested_form_for(@a) do %></p> render_async\n",
+        "b.html.haml" => "%li= gravatar_image_tag 'a'\n", "c.html.slim" => "== country_select :a\n"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        names = %w[active_link_to nested_form gravatar_image_tag country_select render_async]
+        expect(names.select { |name| snapshot.called?(name) }).to eq(names - %w[render_async])
       end
     end
 

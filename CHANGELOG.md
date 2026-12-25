@@ -41,7 +41,8 @@
 - in Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`
 - by a plugin name: `plugin :statsd` for Puma, `--plugin junk` for YARD, `provider :github` for OmniAuth, and `session_store :redis_session_store`
 - by a database adapter, such as `establish_connection(adapter: "sqlite3")` or `config/docker/database.yml`, also for JDBC gems such as `activerecord-jdbcsqlite3-adapter`
-- by a method: `has_one_time_password` for `active_model_otp`, `median` for `active_median`, `nested_form_for` for `nested_form`, `page_entries_info` and `paginates_per` for `kaminari`, `save_and_open_page` for `launchy`, `respond_with` for `responders`, `safely` for `safely_block`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `json_translate`
+- by a call in a template, such as `<%= active_link_to "Home", root_path %>` or `%li= gravatar_image_tag email`
+- by a method: `has_one_time_password` for `active_model_otp`, `import` for `activerecord-import`, `amoeba` for `amoeba`, `two_factor_authenticatable` for `devise-two-factor`, `semantic_form_for` for `formtastic`, `gon` for `gon`, `median` for `active_median`, `nested_form_for` for `nested_form`, `page_entries_info` and `paginates_per` for `kaminari`, `positioned` for `positioning`, `ransack` and `sort_link` for `ransack`, `content_tag_for` and `div_for` for `record_tag_helper`, `localized` for `route_translator`, `save_and_open_page` for `launchy`, `respond_with` for `responders`, `safely` for `safely_block`, `state_machine` for `state_machines-activerecord`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `json_translate`
 - by the type of a spec, such as `type: :feature` for `capybara`, or by an authentication method, `XOAUTH2` for `gmail_xoauth`
 
 `unused` also says when Capybara uses `launchy`, Octokit uses `faraday-retry`, or i18n-tasks uses `deepl-rb` or `ruby-openai`.
@@ -54,6 +55,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 - `ed25519` when `ssh_data` is installed, and Markdown libraries such as `bluecloth` when YARD is installed
 - any gem when there is no Ruby code in the directory of the Gemfile, for example with `--gemfile gemfiles/rails.gemfile`
 - gems for which another gem looks with `defined?`, such as `elasticsearch` when Searchkick is installed, and `hiredis-client` when `redis-client` is
+- gems with a method that can be called everywhere, such as `tp` from `table_print`
 - any gem while a Git submodule of the project is not checked out, because the code in it may use the gem
 - any gem while a part of the code cannot be read, for example because a directory in `scan_dirs` does not exist
 
