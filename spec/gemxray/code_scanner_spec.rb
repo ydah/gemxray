@@ -254,6 +254,11 @@ RSpec.describe GemXray::CodeScanner do
         "config/initializers/session_store.rb" => "config.session_store(\n  :redis_session_store,\n  key: 1\n)\n",
         "test/user_test.rb" => "Socket.stubs(:gethostname)\n'é'.to_ascii\n",
         "app/models/crop.rb" => "has_one_time_password\ntranslates :name\nPlanting.median(:lifespan)\nsafely { sync }\nrespond_with(@crops)\n",
+        "app/models/product.rb" => "paginates_per 5\n",
+        "spec/support/database.rb" => %(connect(adapter: "sqlite3")\nconnect("adapter" => 'mysql')\nconnect(adapter: name, host: "trilogy")\n),
+        "test/dummy/config/database.yml" => "test:\n  adapter: tiny_tds\n",
+        "guides/Rakefile" => %(task(:lint) { sh "bundle exec mdl" }\n),
+        "examples/Gemfile" => %(sh "bundle exec rouge"\n),
         "config/puma.rb" => "plugin :statsd\n# plugin :heroku\n",
         "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\n",
         "spec/features/login_spec.rb" => "describe 'Login', type: :feature do\nend\n",
@@ -273,11 +278,12 @@ RSpec.describe GemXray::CodeScanner do
           wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
           redcarpet puma-plugin-statsd gmail_xoauth capybara mysql2 mocha unidecoder omniauth-facebook omniauth-google-oauth2
           redis-session-store active_median active_model_otp json_translate safely_block responders
+          kaminari sqlite3 mysql tiny_tds mdl
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku omniauth-github].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku omniauth-github trilogy rouge].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 

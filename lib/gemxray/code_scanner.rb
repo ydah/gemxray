@@ -10,7 +10,8 @@ module GemXray
       .rb .erb .haml .slim .rake .thor .gemspec .ru .jbuilder .builder .arb .axlsx .prawn .rabl
     ].to_set.freeze
     RUBY_EXTENSIONS = (SCAN_EXTENSIONS - %w[.erb .haml .slim]).freeze
-    ROOT_RUBY_FILES = %w[Gemfile Rakefile Capfile Guardfile Dangerfile Steepfile Thorfile *.gemspec *.ru].freeze
+    # A Gemfile below the top belongs to another bundle, so it is not on this list.
+    RUBY_FILE_NAMES = %w[Capfile Dangerfile Fastfile Guardfile Rakefile Steepfile Thorfile].freeze
     # Hidden directories are left out as well. The second list only applies to the top of the project.
     PRUNED_DIRECTORIES = %w[node_modules vendor tmp].freeze
     PRUNED_ROOT_DIRECTORIES = %w[coverage log public storage].freeze
@@ -20,7 +21,7 @@ module GemXray
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
       .*.yml .*.yaml .rspec .rspec_parallel .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
-      bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml config/*/database.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
+      bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml config/*/database.yml */config/database.yml */*/config/database.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
       _config*.yml _config*.yaml config.rb
     ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
@@ -46,6 +47,7 @@ module GemXray
       "hiredis-client" => %w[hiredis],
       "image_processing" => %w[has_one_attached has_many_attached],
       "json_translate" => %w[translates],
+      "kaminari" => %w[page_entries_info paginates_per],
       "magiclabs-userstamp" => %w[model_stamper stampable],
       "maxminddb" => %w[geoip2],
       "mini_magick" => %w[has_one_attached has_many_attached],
@@ -85,6 +87,8 @@ module GemXray
       "session_store" => ""
     }.freeze
     EXTENSION_PATTERN = /\b(#{EXTENSION_PREFIXES.keys.join('|')})[\s(]+:(\w+)/.freeze
+    # establish_connection(adapter: "sqlite3")
+    ADAPTER_PATTERN = /\badapter["']?(?::|\s*=>)\s*["'](\w+)["']/.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
@@ -230,7 +234,7 @@ module GemXray
 
     def scan_files
       extra = config.scan_dirs.map { |dir| File.expand_path(dir, config.project_root) }.select { |dir| Dir.exist?(dir) }
-      ([config.project_root, *extra].flat_map { |dir| source_files_in(dir) } + root_glob(ROOT_RUBY_FILES)).uniq
+      ([config.project_root, *extra].flat_map { |dir| source_files_in(dir) } + root_glob("Gemfile")).uniq
     end
 
     def scan_in_processes(files)
@@ -291,6 +295,8 @@ module GemXray
 
     # Commands in directories such as bin and script often have no extension.
     def ruby_script?(path)
+      return File.file?(path) if RUBY_FILE_NAMES.include?(File.basename(path))
+
       File.extname(path).empty? && File.file?(path) && File.open(path, "rb") { |file| file.gets("\n", 100) }.to_s.match?(/\A#!.*ruby/)
     rescue SystemCallError
       false
@@ -328,7 +334,7 @@ module GemXray
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
-        mentions: aliases_in(content) + extensions_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
+        mentions: aliases_in(content) + extensions_in(content) + adapters_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
       }
     end
 
@@ -344,6 +350,11 @@ module GemXray
       return [] unless EXTENSION_PREFIXES.each_key.any? { |call| content.include?(call) }
 
       content.scan(EXTENSION_PATTERN).map { |call, name| "#{EXTENSION_PREFIXES.fetch(call)}#{name}" }
+    end
+
+    # The first check is much faster, and few files contain the word.
+    def adapters_in(content)
+      content.include?("adapter") ? content.scan(ADAPTER_PATTERN).flatten : []
     end
 
     def aliases_in(content)
