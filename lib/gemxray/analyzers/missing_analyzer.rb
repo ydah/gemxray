@@ -68,13 +68,10 @@ module GemXray
         # carrierwave-aws adds to classes of carrierwave.
         shared = constants_of(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name])
         namespaces.each do |namespace|
-          # No other gem defines HTTParty. Inspecting all gems takes a while, so it comes last and only for other names.
-          unique = namespace.casecmp?(gem_entry.name.delete("-_"))
           use = uses.fetch(namespace).find do |constant, path|
             # Several gems share a namespace such as Aws, so the longest name decides: Aws::SQS
             match = prefixes_of(constant).find { |prefix| own.include?(prefix) }
-            match && !shared.include?(match) && used_unconditionally?(namespace, path) &&
-              (unique || !deployed_constants(installed).include?(match))
+            match && !shared.include?(match) && used_unconditionally?(namespace, path) && !deployed_constants(installed).include?(match)
           end
           return use if use && !defined_in_project?(namespace)
         end
@@ -102,8 +99,10 @@ module GemXray
       end
 
       def constants_of(gem_names)
-        concurrent_filter_map(gem_names.to_a) do |name|
-          gem_metadata_resolver.constant_candidates_for(name, version_requirement: gemfile_parser.resolved_version(name)&.to_s)
+        # Default gems that the lockfile lacks would be looked up on RubyGems.
+        locked = gemfile_parser.locked_versions.slice(*gem_names)
+        concurrent_filter_map(locked.to_a) do |name, version|
+          gem_metadata_resolver.constant_candidates_for(name, version_requirement: version.to_s)
         end.flatten(1).to_set
       end
 
