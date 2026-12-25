@@ -9,6 +9,8 @@ module GemXray
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
     PUBLIC_MIRRORS = %w[gem.coop beta.gem.coop/cooldown].freeze
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
+    # Unencrypted addresses of gem servers and Git repositories, in a Gemfile or a lockfile.
+    INSECURE_SOURCE_PATTERN = %r{^(?!\s*\#).*?(?:\b(?:source|git)\b[\s(:=>]+|^\s+remote:\s)["']?((?:http|git)://[^"'\s]+)}.freeze
 
     attr_reader :gemfile_path, :lockfile_path, :warnings
 
@@ -40,6 +42,13 @@ module GemXray
           end
         end
       end
+    end
+
+    def insecure_sources
+      files = [gemfile_path, lockfile_path].select { |path| File.file?(path) }
+      addresses = files.flat_map { |path| File.read(path, encoding: "utf-8").scrub.scan(INSECURE_SOURCE_PATTERN).flatten }
+      # An address may contain a password.
+      addresses.map { |address| address.sub(%r{//[^/@]*@}, "//").chomp("/") }.uniq
     end
 
     def dependency_tree

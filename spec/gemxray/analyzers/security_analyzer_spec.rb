@@ -245,6 +245,15 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "warns about sources that are not encrypted" do
+    with_project("Gemfile" => %(source "http://rubygems.org"\n), "Gemfile.lock" => "GEM\n  specs:\n    rack (3.0)\n", "advisory-db/gems/x/y.yml" => "") do |dir|
+      analyzer, parser = build_security_analyzer(dir)
+      analyzer.analyze(parser.parse)
+
+      expect(analyzer.warnings).to contain_exactly(%r{\Ahttp://rubygems\.org is not encrypted})
+    end
+  end
+
   it "warns that only exact versions can be checked without a lockfile" do
     with_project({ "Gemfile" => %(gem "rack", "2.0.8"\ngem "rake"\n) }.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
       analyzer, parser = build_security_analyzer(project_dir)

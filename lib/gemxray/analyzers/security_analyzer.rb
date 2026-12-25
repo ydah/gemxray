@@ -13,6 +13,7 @@ module GemXray
         )
         locked_versions = gemfile_parser.locked_versions
         ignored = config.security_ignored_advisories
+        warnings.concat(gemfile_parser.insecure_sources.map { |address| "#{address} is not encrypted, so gems from there can be replaced on the way" })
         if locked_versions.empty?
           warnings << "there is no lockfile, so only gems with an exact version in the Gemfile were checked for vulnerabilities"
         end

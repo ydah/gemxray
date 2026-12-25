@@ -192,6 +192,28 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "finds unencrypted sources without revealing passwords" do
+    gemfile = <<~RUBY
+      source "http://rubygems.org"
+      source("https://example.com")
+      # source "http://disabled.test"
+      gem "a", git: "git://one.test/a.git"
+      gem "b", :git => 'http://me:secret@two.test/b.git'
+      gem "c", source: "http://three.test/"
+      gem "d", git: "https://four.test/d.git" # see http://docs.test
+      git "git://five.test/e.git" do
+        gem "e"
+      end
+    RUBY
+    lockfile = "GEM\n  remote: http://rubygems.org/\n  remote: http://six.test/\n  specs:\n    a (1.0)\n"
+
+    with_project("Gemfile" => gemfile, "Gemfile.lock" => lockfile) do |dir|
+      expect(described_class.new(File.join(dir, "Gemfile")).insecure_sources).to eq(
+        %w[http://rubygems.org git://one.test/a.git http://two.test/b.git http://three.test git://five.test/e.git http://six.test]
+      )
+    end
+  end
+
   it "knows where the gemspec of a gem from GitHub is" do
     lockfile = <<~LOCK
       GIT

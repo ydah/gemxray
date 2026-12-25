@@ -5,6 +5,7 @@
 ### Added
 
 - Reports in the terminal and on the summary page of GitHub Actions end with a single `bundle update` command for all vulnerable gems that can be updated right away.
+- `security` warns about gem sources and Git repositories with an `http://` or `git://` address, because gems can be replaced on the way.
 - When a gem cannot be updated to a version without known vulnerabilities yet, `security` tells how many of them an update within the current limits fixes.
 - With the new setting `security.danger_cvss: 7.0`, vulnerabilities with a lower CVSS score are only a `warning`. `scan --ci --fail-on danger` then fails for serious ones only.
 - `security` shows the CVSS score of each vulnerability, such as `CVSS 9.8 critical`, and lists the most severe ones first. JSON and YAML reports have the score as `cvss`.
