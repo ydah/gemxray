@@ -138,8 +138,9 @@ module GemXray
       words ? words.split : value.scan(/["']([^"']+)["']/).flatten
     end
 
+    # RubyGems 3.5 nests the licenses of a published gemspec in another array.
     def normalize_licenses(licenses)
-      Array(licenses).map(&:to_s).reject(&:empty?).uniq
+      Array(licenses).flatten.map(&:to_s).reject(&:empty?).uniq
     end
   end
 end
