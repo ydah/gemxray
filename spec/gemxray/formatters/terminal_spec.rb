@@ -37,6 +37,20 @@ RSpec.describe GemXray::Formatters::Terminal do
     expect(described_class.new.render(report).scan(/→ .*/)).to eq(["→ Update rack to 3.0.1"])
   end
 
+  it "ends with one command for all gems that can be updated right away" do
+    reason = GemXray::Result::Reason.new(type: :security_vulnerability, detail: "x", severity: :danger)
+    advice = { "rexml" => "Update: bundle update --conservative rexml; also this", "rails" => "Update rails; what requires an older version",
+               "rack" => "Update: bundle update --conservative rack" }
+    last_line = lambda do |*names|
+      results = names.map { |name| GemXray::Result.new(gem_name: name, reasons: [reason], suggestion: advice[name]) }
+      report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results)
+      described_class.new.render(report).lines.last
+    end
+
+    expect(last_line.call("rexml", "rails", "rack")).to end_with(": bundle update --conservative rack rexml")
+    expect(last_line.call("rexml", "rails")).to start_with("Total: 2")
+  end
+
   it "renders pinned redundant notes as additional tree lines" do
     report = GemXray::Report.new(
       version: GemXray::VERSION,

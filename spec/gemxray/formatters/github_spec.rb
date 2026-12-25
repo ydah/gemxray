@@ -51,6 +51,15 @@ RSpec.describe GemXray::Formatters::Github do
     MARKDOWN
   end
 
+  it "ends the job summary with one command for all gems that can be updated right away" do
+    results = %w[rack rexml].map do |name|
+      GemXray::Result.new(gem_name: name, reasons: [], suggestion: "Update: bundle update --conservative #{name}")
+    end
+    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results)
+
+    expect(described_class.new(gemfile_path: "Gemfile").summary(report)).to end_with("\n\n```\nbundle update --conservative rack rexml\n```\n")
+  end
+
   it "says so when there is nothing to report" do
     expect(render).to eq("No issues found.")
   end
