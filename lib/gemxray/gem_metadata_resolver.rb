@@ -18,6 +18,8 @@ module GemXray
     # Calls such as Host.register(Plugin), and settings such as Tool.command = "path".
     REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_|register)\w*|\n[ \t]*+([A-Z][\w:]*)\.\w+[ \t]*=(?![=~>])/.freeze
     METHOD_DEFINITION_PATTERN = /\bdef (?:self\.)?([a-z][a-z0-9]*_\w+)/.freeze
+    # Asks for a library that may be there: defined?(Elasticsearch::Client).
+    OPTIONAL_CONSTANT_PATTERN = /\bdefined\?[\s(]*(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
     MAX_FILES = 500
     MAX_FAILURES = 3
     MANIFEST = ".gemxray.json"
@@ -28,7 +30,8 @@ module GemXray
     ].freeze
     # Rails finds what gems add here by itself, whereas Rack middleware has to be named.
     RAILS_NAMESPACES = (SHARED_NAMESPACES - %w[Rack Rails]).map { |name| "#{name}::" }.freeze
-    Profile = Struct.new(:require_paths, :requires, :executables, :constants, :method_names, :railtie, :extends_others, keyword_init: true)
+    Profile = Struct.new(:require_paths, :requires, :optional_constants, :executables, :constants, :method_names, :railtie, :extends_others,
+                         keyword_init: true)
     RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, keyword_init: true)
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
@@ -68,6 +71,11 @@ module GemXray
     # What the code of the gem itself requires, or nil when the gem could not be inspected.
     def requires_of(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.requires
+    end
+
+    # The constants for which the gem checks whether they exist, or nil when the gem could not be inspected.
+    def optional_constants_of(gem_name, version_requirement: nil)
+      profile_for(gem_name, version_requirement)&.optional_constants
     end
 
     def executables_for(gem_name, version_requirement: nil)
@@ -138,7 +146,7 @@ module GemXray
       rescue SystemCallError
         [path]
       end
-      Digest::SHA256.hexdigest([VERSION, RUBY_VERSION, Array(source.executables), stats].inspect)
+      Digest::SHA256.hexdigest([VERSION, RUBY_VERSION, Profile.members, Array(source.executables), stats].inspect)
     end
 
     def read_profile(path)
@@ -166,6 +174,7 @@ module GemXray
       Profile.new(
         require_paths: files.map { |_root, path| path.delete_suffix(".rb") },
         requires: contents.flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
+        optional_constants: contents.flat_map { |content| content.scan(OPTIONAL_CONSTANT_PATTERN).flatten }.uniq,
         executables: Array(source.executables),
         constants: constants,
         method_names: contents.flat_map { |content| content.scan(METHOD_DEFINITION_PATTERN).flatten }.uniq,

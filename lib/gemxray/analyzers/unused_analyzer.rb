@@ -36,6 +36,10 @@ module GemXray
         "yard" => %w[RedCloth asciidoctor bluecloth commonmarker kramdown maruku org-ruby rdiscount redcarpet rpeg-markdown]
       }.freeze
 
+      # These look for many libraries to record what they do, which does not make the libraries necessary.
+      MONITORING_GEMS = /\A(?:airbrake|appsignal|bugsnag|datadog|ddtrace|elastic-apm|honeybadger|instana|newrelic|opentelemetry|rollbar|
+                             scout_apm|sentry|skylight)(?:[-_]|\z)/x.freeze
+
       UNREAD_DIRECTORIES = (CodeScanner::PRUNED_DIRECTORIES + CodeScanner::PRUNED_ROOT_DIRECTORIES).freeze
 
       # Jekyll and Nanoc load the gems in these groups on their own.
@@ -43,7 +47,8 @@ module GemXray
 
       def initialize(**)
         super
-        @requirers_lock = Mutex.new
+        @needs_lock = Mutex.new
+        @needs = {}
       end
 
       def analyze(gems)
@@ -129,16 +134,24 @@ module GemXray
         return "other gems may need it because it ships with Ruby" if stdgems_client&.bundled_gem?(gem_entry.name)
         return if gem_entry.development_group?
 
-        requirers = requirers_among(gems).values_at(*features_of(gem_entry)).compact.flatten - [gem_entry.name]
-        "#{requirers.first} requires it without declaring the dependency" if requirers.any?
+        requirer = other_gems_with(:requires_of, features_of(gem_entry), gem_entry, gems).first
+        return "#{requirer} requires it without declaring the dependency" if requirer
+
+        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        user = other_gems_with(:optional_constants_of, constants, gem_entry, gems).grep_v(MONITORING_GEMS).first
+        "#{user} uses it when it is installed" if user
       end
 
-      # Maps each required feature to the gems that require it, including dependencies of gemspecs in the project.
+      def other_gems_with(need, names, gem_entry, gems)
+        needs_among(gems, need).values_at(*names).compact.flatten - [gem_entry.name]
+      end
+
+      # Maps each feature or constant to the gems that need it, including dependencies of gemspecs in the project.
       # All gems are inspected once, and only when needed.
-      def requirers_among(gems)
-        @requirers_lock.synchronize do
-          @requirers ||= concurrent_filter_map(possible_requirers(gems).to_a) do |name, version|
-            gem_metadata_resolver.requires_of(name, version_requirement: version)&.map { |feature| [feature, name] }
+      def needs_among(gems, need)
+        @needs_lock.synchronize do
+          @needs[need] ||= concurrent_filter_map(possible_requirers(gems).to_a) do |name, version|
+            gem_metadata_resolver.public_send(need, name, version_requirement: version)&.map { |needed| [needed, name] }
           end.flatten(1).group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
         end
       end

@@ -246,6 +246,23 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "only warns about gems for which another gem looks, unless that just monitors them" do
+      findings = lambda do |other|
+        stub_installed_gems(
+          { other => { "#{other}.rb" => "def client\n  :fancy if defined?(::Fancy::Client)\nend\n" },
+            "fancy" => { "fancy.rb" => "module Fancy\n  class Client\n  end\nend\n" } }
+        )
+        with_project("Gemfile" => "") do |dir|
+          analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new([other])))
+          analyzer.analyze([build_gem_entry(name: other), build_gem_entry(name: "fancy")])
+        end
+      end
+
+      expect(findings.call("search").map { |result| [result.gem_name, result.severity] }).to eq([["fancy", :warning]])
+      expect(findings.call("search").first.reasons.first.detail).to include("search uses it when it is installed")
+      expect(findings.call("sentry-ruby").map(&:severity)).to eq([:danger])
+    end
+
     it "only warns about gems that another gem requires without declaring them" do
       stub_installed_gems(
         { "settings" => { "settings.rb" => %(def toml\n  require "toml-parser"\nend\n) },
