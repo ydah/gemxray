@@ -17,6 +17,32 @@ RSpec.describe GemXray::Config do
       expect(config.bundle_install?).to be false
     end
 
+    it "finds the Gemfile and its settings from a subdirectory, but not outside the repository" do
+      files = {
+        "Gemfile" => "", "app/.git/HEAD" => "", "app/Gemfile" => "", "app/.gemxray.yml" => "whitelist: [rack]\n", "app/lib/a.rb" => "",
+        "bare/.git/HEAD" => "", "plain/a.rb" => ""
+      }
+      with_project(files) do |dir|
+        load_in = ->(path) { Dir.chdir(File.join(dir, path)) { described_class.load } }
+        root = File.realpath(dir)
+
+        expect(load_in.call("app/lib")).to have_attributes(gemfile_path: "#{root}/app/Gemfile", whitelist: ["rack"])
+        expect(load_in.call("app")).to have_attributes(gemfile_path: "#{root}/app/Gemfile", config_path: ".gemxray.yml", whitelist: ["rack"])
+        expect(load_in.call("bare").gemfile_path).to eq("#{root}/bare/Gemfile")
+        expect(load_in.call("plain").gemfile_path).to eq("#{root}/plain/Gemfile")
+      end
+    end
+
+    it "prefers the settings in the current directory to those next to the Gemfile" do
+      with_project("api/Gemfile" => "", "api/.gemxray.yml" => "whitelist: [rack]\n") do |dir|
+        Dir.chdir(dir) do
+          expect(described_class.load(gemfile_path: "api/Gemfile").whitelist).to eq(["rack"])
+          File.write(".gemxray.yml", "whitelist: [puma]\n")
+          expect(described_class.load(gemfile_path: "api/Gemfile").whitelist).to eq(["puma"])
+        end
+      end
+    end
+
     it "merges CLI options over defaults" do
       config = described_class.load(
         gemfile_path: "/tmp/Gemfile",

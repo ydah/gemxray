@@ -134,7 +134,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 - `--gemfile PATH`
   Selects the target Gemfile. This also changes the project root used for file edits, `bundle install`, and git operations, because the project root is derived from the Gemfile directory.
 - `--config PATH`
-  Loads a specific `.gemxray.yml` instead of the default file in the current working directory.
+  Loads a specific `.gemxray.yml` instead of the default file in the current working directory or next to the Gemfile.
 - `--only unused,redundant,version,missing,license,archive,security,deprecated,unmaintained`
   Restricts analysis to the listed analyzers. This accepts a comma-separated list. For example, `--only unused` means `clean` and `pr` only act on unused-gem findings. Using `--only` with `license`, `archive`, `security`, `deprecated`, or `unmaintained` enables those analyzers even if they are not enabled in config.
 - `--except LIST`
@@ -285,7 +285,7 @@ bundle exec gemxray scan --help
 
 ## Configuration
 
-`gemxray` reads `.gemxray.yml` from the working directory unless you pass `--config PATH`.
+`gemxray` reads `.gemxray.yml` from the working directory, or else from the directory of the Gemfile, unless you pass `--config PATH`.
 
 The effective config is built in this order:
 
@@ -360,7 +360,7 @@ unmaintained:
 | Field | Default | Description |
 | --- | --- | --- |
 | `version` | `1` | Schema marker for future compatibility. Currently accepted but does not change behavior. |
-| `gemfile_path` | `Gemfile` or `gems.rb` | Path to the target Gemfile. Expanded from the current working directory. |
+| `gemfile_path` | `Gemfile` or `gems.rb` | Path to the target Gemfile. Expanded from the current working directory. In a Git repository, the default is also looked up in the directories above. |
 | `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`, `github`, `sarif`, `overrides`. |
 | `only` | all | Restricts analysis to listed analyzers: `unused`, `redundant`, `version`, `missing`, `license`, `archive`, `security`, `deprecated`, `unmaintained`. |
 | `except` | `[]` | Analyzers to leave out. Accepts the same names as `only`. |

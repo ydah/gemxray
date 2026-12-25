@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "pathname"
 require "yaml"
 
 module GemXray
@@ -124,7 +125,7 @@ module GemXray
       explicit_path = raw_options.delete(:config_path)
       raise Error, "config file not found: #{explicit_path}" if explicit_path && !File.file?(explicit_path)
 
-      config_path = explicit_path || DEFAULT_CONFIG_PATH
+      config_path = explicit_path || default_config_path(raw_options[:gemfile_path] || default_gemfile)
       file_options = load_file_config(config_path)
       # Lists are merged, so an explicit --only has to replace the selection of the file.
       selection = raw_options.key?(:only) ? %i[only except] : []
@@ -132,6 +133,19 @@ module GemXray
       merged = deep_merge(DEFAULTS, deep_merge(kept_options, raw_options))
 
       new(merged, config_path: config_path, warnings: unknown_key_warnings(file_options, config_path))
+    end
+
+    # Settings next to the Gemfile count too, because they may protect gems from being removed.
+    def self.default_config_path(gemfile_path)
+      nearby = File.join(File.dirname(gemfile_path), DEFAULT_CONFIG_PATH)
+      !File.file?(DEFAULT_CONFIG_PATH) && File.file?(nearby) ? nearby : DEFAULT_CONFIG_PATH
+    end
+
+    # Looks in the directories above as well, but not outside the Git repository.
+    def self.default_gemfile
+      directories = Pathname.pwd.ascend.to_a
+      top = directories.index { |directory| directory.join(".git").exist? } || 0
+      directories.first(top + 1).product(%w[Gemfile gems.rb]).map { |directory, name| directory.join(name) }.find(&:file?)&.to_s || "Gemfile"
     end
 
     def self.load_file_config(path)
@@ -181,7 +195,7 @@ module GemXray
     def initialize(options, config_path:, warnings: [])
       @config_path = config_path
       @warnings = warnings
-      @gemfile_path = File.expand_path(options.fetch(:gemfile_path) || default_gemfile)
+      @gemfile_path = File.expand_path(options.fetch(:gemfile_path) || self.class.default_gemfile)
       @format = options.fetch(:format).to_s
       @only = normalize_analyzers(options[:only])
       @except = normalize_analyzers(options[:except]) || []
@@ -354,10 +368,6 @@ module GemXray
     end
 
     private
-
-    def default_gemfile
-      %w[Gemfile gems.rb].find { |name| File.file?(name) } || "Gemfile"
-    end
 
     def validate_overrides(overrides)
       overrides.each do |gem_name, override|

@@ -4,7 +4,7 @@ description: Every setting in .gemxray.yml, with its default.
 order: 6
 ---
 
-gemxray reads `.gemxray.yml` from the current directory. Use `--config PATH` for another file. You only need to write down what differs from the defaults.
+gemxray reads `.gemxray.yml` from the current directory, or else from the directory of the Gemfile. Use `--config PATH` for another file. You only need to write down what differs from the defaults.
 
 * TOC
 {:toc}
