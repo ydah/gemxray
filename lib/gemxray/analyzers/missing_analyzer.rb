@@ -2,13 +2,13 @@
 
 module GemXray
   module Analyzers
-    # Under Bundler, requiring a bundled gem that is not part of the bundle raises LoadError.
+    # Finds code that fails because its gem is not part of the bundle, or because production does not load it.
     class MissingAnalyzer < Base
       # Ruby 4.0 still has cgi/escape, so only the rest of the library needs the gem.
       FULL_CGI_PATTERN = /^(?:[^#\n]|#\{)*?(?<![\w:])(?:::)?(CGI(?:\.(?:new|parse|parse_multipart|pretty|rfc1123_date)|::(?:Cookie|Session|Html\w*))\b)/.freeze
 
       # Code that runs in production, and the ways in which it can do without a gem.
-      PRODUCTION_DIRECTORIES = %w[app config/initializers].freeze
+      PRODUCTION_PATHS = %w[app/ config/initializers/ config/application.rb config/environments/production.rb config/puma.rb].freeze
       DEVELOPMENT_PATH = %r{/(?:r?spec|rubocop|tests?|testing|support|factories|fixtures|\w*previews?|generators|tasks|templates|dev|development)(?:/|\.rb\z)}.freeze
       CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
 
@@ -55,7 +55,7 @@ module GemXray
           build_result(
             gem_entry: gem_entry, type: :missing, severity: :warning,
             detail: "#{path.delete_prefix("#{config.project_root}/")} uses #{constant}, but the Gemfile has the gem only for #{groups}, so production does not load it",
-            suggestion: "Move gem \"#{gem_entry.name}\" out of the group #{groups}, or use it only where it is installed"
+            suggestion: "Move gem \"#{gem_entry.name}\" out of the group#{'s' if gem_entry.groups.length > 1} #{groups}, or use it only where it is installed"
           )
         end
       end
@@ -80,10 +80,9 @@ module GemXray
 
       # Maps each namespace to its constants and the files that use them: "Aws" => [["Aws::SQS", "app/models/queue.rb"]]
       def production_uses
-        directories = PRODUCTION_DIRECTORIES.map { |name| "#{config.project_root}/#{name}/" }
-        directories = ["#{config.project_root}/lib/"] unless File.directory?(directories.first)
+        paths = (File.directory?("#{config.project_root}/app") ? PRODUCTION_PATHS : ["lib/"]).map { |path| "#{config.project_root}/#{path}" }
         files = code_snapshot.constants_by_file.select do |path, _constants|
-          path.start_with?(*directories) && path.end_with?(".rb") && !path.delete_prefix(config.project_root).match?(DEVELOPMENT_PATH)
+          path.start_with?(*paths) && path.end_with?(".rb") && !path.delete_prefix(config.project_root).match?(DEVELOPMENT_PATH)
         end
         files.flat_map { |path, constants| constants.map { |constant| [constant, path] } }.group_by { |constant, _path| constant[/\A\w+/] }
       end

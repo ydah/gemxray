@@ -89,10 +89,10 @@ Finally, it reports gems that your application uses, but that the Gemfile only h
 ```text
 [WARNING] httparty (missing) Gemfile:12
   └─ app/models/weather.rb uses HTTParty, but the Gemfile has the gem only for development and test, so production does not load it
-  → Move gem "httparty" out of the group development and test, or use it only where it is installed
+  → Move gem "httparty" out of the groups development and test, or use it only where it is installed
 ```
 
-For this, gemxray reads the Ruby files in `app` and `config/initializers`, or in `lib` if there is no `app`. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, and directories such as `previews` and `tasks`. It also skips projects with a gemspec.
+For this, gemxray reads the Ruby files in `app` and `config/initializers`, as well as `config/application.rb`, `config/environments/production.rb`, and `config/puma.rb`. If there is no `app`, it reads `lib` instead. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, and directories such as `previews` and `tasks`. It also skips projects with a gemspec.
 
 **Severity.** `warning`.
 

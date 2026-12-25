@@ -127,6 +127,9 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
         "app/models/item.rb uses Fetcher, but the Gemfile has the gem only for development and test, so production does not load it"
       )
       expect(scan_app("Fetcher.setup\n", path: "config/initializers/fetcher.rb").map(&:gem_name)).to eq(["fetcher"])
+      expect(scan_app("Fetcher.setup\n", path: "config/environments/production.rb").map(&:gem_name)).to eq(["fetcher"])
+      expect(scan_app("Fetcher.setup\n", path: "config/environments/test.rb")).to be_empty
+      expect(result.suggestion).to start_with(%(Move gem "fetcher" out of the groups development and test,))
     end
 
     it "distinguishes gems that share a namespace" do
