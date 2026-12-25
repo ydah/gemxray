@@ -30,7 +30,7 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
-    it "finds the same in several processes, even when one of them fails" do
+    it "finds the same in several processes, even when one of them fails", if: Process.respond_to?(:fork) do
       files = (1..6).to_h { |number| ["lib/file#{number}.rb", %(require "gem#{number}"\nGem#{number}::Client.new\n)] }
 
       with_project(files.merge("Gemfile" => "")) do |dir|
@@ -162,7 +162,7 @@ RSpec.describe GemXray::CodeScanner do
         "script/deploy" => %(#!/bin/sh\nrequire "shell"\n),
         "LICENSE" => %(require "license"\n)
       ) do |dir|
-        File.mkfifo(File.join(dir, "pipe"))
+        File.mkfifo(File.join(dir, "pipe")) unless Gem.win_platform?
         snapshot = described_class.new(build_config(dir)).scan
 
         expect(snapshot.requires).to contain_exactly("librato/metrics")

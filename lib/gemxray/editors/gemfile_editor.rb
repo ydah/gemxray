@@ -19,7 +19,8 @@ module GemXray
 
       # An entry is either removed everywhere it is declared or left alone.
       def apply(results, dry_run:, comment:, backup: true)
-        files = Hash.new { |contents, path| contents[path] = File.readlines(path, chomp: false) }
+        # In text mode, Windows would change the line endings of the whole file.
+        files = Hash.new { |contents, path| contents[path] = File.readlines(path, mode: "rb", encoding: "utf-8") }
         removable, skipped = results.partition do |result|
           result.locations.any? && result.locations.all? do |location|
             gem_line?(files[path_of(location)][location.line - 1], result.gem_name)
@@ -80,7 +81,7 @@ module GemXray
 
       def write(path, lines, backup:)
         FileUtils.cp(path, "#{path}.bak") if backup
-        File.write(path, lines.join)
+        File.binwrite(path, lines.join)
       end
 
       def gem_line?(line, gem_name)

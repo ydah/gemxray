@@ -60,7 +60,9 @@ RSpec.describe GemXray::HttpClient do
     saved = names.to_h { |name| [name, ENV.delete(name)] }
     with_server({}) do |base, requests|
       { "https_proxy" => "one.test", "http_proxy" => "two.test" }.each do |name, host|
-        ENV.update(names.to_h { |other| [other, nil] }.merge(name => base.sub("//", "//me:p%40ss@")))
+        # Windows does not distinguish between upper and lower case here.
+        names.each { |other| ENV.delete(other) }
+        ENV[name] = base.sub("//", "//me:p%40ss@")
         described_class.new.get("https://#{host}/a")
 
         path, headers = requests.pop(true)

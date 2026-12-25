@@ -134,14 +134,14 @@ RSpec.describe GemXray::Config do
   describe "#lockfile_path" do
     it "appends .lock to gemfile_path" do
       config = described_class.load(gemfile_path: "/tmp/Gemfile")
-      expect(config.lockfile_path).to eq("/tmp/Gemfile.lock")
+      expect(config.lockfile_path).to eq(File.expand_path("/tmp/Gemfile.lock"))
     end
   end
 
   describe "#project_root" do
     it "returns directory of gemfile_path" do
       config = described_class.load(gemfile_path: "/tmp/myproject/Gemfile")
-      expect(config.project_root).to eq("/tmp/myproject")
+      expect(config.project_root).to eq(File.expand_path("/tmp/myproject"))
     end
   end
 

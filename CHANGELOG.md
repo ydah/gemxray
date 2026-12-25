@@ -54,6 +54,7 @@ Other analyzers:
 
 ### Fixed
 
+- On Windows, `clean` keeps the line endings of the Gemfile. Before, it changed those of the whole file if they were not CRLF. gemxray is now tested on Windows as well.
 - When `whitelist` or `severity: ignore` hides a gem with known vulnerabilities, a warning says so. Add `ignore: [security]` for the gem to accept them.
 - `init` writes its examples as comments. Before, they were active and hid all findings about `puma`, `bootsnap`, and `tzinfo-data`, even vulnerabilities. If you created `.gemxray.yml` with an earlier version, remove these entries unless you want them.
 - `unused` reports `uglifier`, `hiredis`, and `ruby-vips` when nothing uses them. Before, their own entries in the Gemfile counted as use.

@@ -413,7 +413,7 @@ RSpec.describe GemXray::CLI do
     code = described_class.start(["scan", "--gemfile", "/nonexistent/Gemfile"], out: StringIO.new, err: err, stdin: StringIO.new)
 
     expect(code).to eq(1)
-    expect(err.string).to eq("Error: Gemfile not found: /nonexistent/Gemfile\n")
+    expect(err.string).to eq("Error: Gemfile not found: #{File.expand_path('/nonexistent/Gemfile')}\n")
   end
 
   it "writes a starter config with init" do

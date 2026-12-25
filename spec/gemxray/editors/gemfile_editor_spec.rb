@@ -35,8 +35,8 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
-  it "keeps the line ending of the replaced entry when it leaves a comment" do
-    with_project("Gemfile" => "gem \"rails\"\r\ngem \"foo\",\r\n  \"1.0\"\r\n") do |project_dir|
+  it "keeps the line endings of the file and of the replaced entry when it leaves a comment" do
+    with_project("Gemfile" => "") do |project_dir|
       path = File.join(project_dir, "Gemfile")
       result = GemXray::Result.new(
         gem_name: "foo",
@@ -46,9 +46,12 @@ RSpec.describe GemXray::Editors::GemfileEditor do
         severity: :danger
       )
 
-      described_class.new(path).apply([result], dry_run: false, comment: true, backup: false)
+      ["\n", "\r\n"].each do |line_ending|
+        File.binwrite(path, ["gem \"rails\"", "gem \"foo\",", "  \"1.0\"", ""].join(line_ending))
+        described_class.new(path).apply([result], dry_run: false, comment: true, backup: false)
 
-      expect(File.binread(path)).to eq("gem \"rails\"\r\n# Removed by gemxray: foo - unused\r\n")
+        expect(File.binread(path)).to eq(["gem \"rails\"", "# Removed by gemxray: foo - unused", ""].join(line_ending))
+      end
     end
   end
 
@@ -184,9 +187,9 @@ RSpec.describe GemXray::Editors::GemfileEditor do
 
   it "runs bundle install for the edited file and outside of the current bundle" do
     allow(Open3).to receive(:capture3) do |environment, *command, **options|
-      expect(environment).to eq("BUNDLE_GEMFILE" => "/project/Gemfile.next")
+      expect(environment).to eq("BUNDLE_GEMFILE" => File.expand_path("/project/Gemfile.next"))
       expect(command).to eq(%w[bundle install])
-      expect(options).to eq(chdir: "/project")
+      expect(options).to eq(chdir: File.expand_path("/project"))
       expect(ENV.fetch("RUBYOPT", "")).not_to include("bundler/setup")
       ["done", "", instance_double(Process::Status, success?: true)]
     end
