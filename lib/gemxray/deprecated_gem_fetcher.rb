@@ -4,21 +4,25 @@ module GemXray
   class DeprecatedGemFetcher
     COMPACT_INDEX = "https://index.rubygems.org/info/"
     DEPRECATED_PATTERN = /deprecated/i
-    NO_LONGER = /no longer (?:being |actively )*(?:maintained|supported|developed|updated|updating)/.freeze
+    NO_LONGER = /no longer (?:being |actively )*(?:maintained|supported|developed|updated|updating)(?!\s+by\s+(?:the|its)\s+original\b)/.freeze
     # The words also appear in READMEs of healthy gems, so where they appear matters: in the first line, in a sentence
     # about the project itself, or as a heading near the top.
     FIRST_LINE_NOTICE = /\b(?:deprecated|deprecation (?:notice|warning)|discontinued|unmaintained|end[- ]of[- ]life|#{NO_LONGER})\b/i.freeze
     END_OF_PROJECT = /
       (?:is|has\ been|should\ be\ considered)\ (?:now\ |officially\ |currently\ )?
-      (?:deprecated|discontinued|unmaintained|abandoned|archived|obsolete|retired|#{NO_LONGER}|not\ (?:being\ |actively\ )*maintained)\b
+      (?:deprecated|discontinued|unmaintained|abandoned|archived|obsolete|retired|out\ of\ support|#{NO_LONGER}|not\ (?:being\ |actively\ )*maintained)\b
     /xi.freeze
     SENTENCE_NOTICE = %r{\bthis (?:ruby )?(?:gem|project|repository|repo|library|package)(?:/\w+)? #{END_OF_PROJECT}}i.freeze
+    HEADING_WORDS = /(?:deprecation\ (?:notice|warning)|discontinued|unmaintained|end[-\ ]of[-\ ]life)/i.freeze
     HEADING_NOTICE = /
-      ^[\#=]+[^\w\n]*(?:deprecation\ (?:notice|warning)|discontinued|unmaintained|end[-\ ]of[-\ ]life)(?:[^\w\n]*$|\s+[-–—]\s)
+      ^[\#=]+[^\w\n]*(?:status[^\w\n]+)?#{HEADING_WORDS}(?:[^\w\n]*$|\s+[-–—]\s) |
+      ^#{HEADING_WORDS}[^\w\n]*\n[-=]{3,}\s*$
     /xi.freeze
     README_TOP = 2_000
+    # The rest of a paragraph often names the successor. Headings, lists, tables, and badges start something else.
+    PARAGRAPH = /\A[^\n]*(?:\n(?![ \t\r>]*(?:[\#=|<*+-]|\[?!\[|```|\d+\.\s|$))[^\n]*)*/.freeze
     MAX_NOTICE_LENGTH = 150
-    README_FILES = %w[README.md README.markdown README.rdoc README.txt README].freeze
+    README_FILES = %w[README.md readme.md README.markdown README.rdoc README.txt README].freeze
 
     GemDeprecationInfo = Struct.new(
       :name,
@@ -95,17 +99,23 @@ module GemXray
 
     def notice_in(readme, gem_name)
       first_line = readme[/\S.*/]
-      return plain_text(first_line) if first_line&.match?(FIRST_LINE_NOTICE)
+      return notice_at(readme, readme.index(first_line)) if first_line&.match?(FIRST_LINE_NOTICE)
 
       position = readme.index(SENTENCE_NOTICE) || readme[0, README_TOP].index(named_notice(gem_name)) ||
                  readme[0, README_TOP].index(HEADING_NOTICE)
-      position && plain_text(readme.lines[readme[0, position].count("\n")])
+      notice_at(readme, position) if position
+    end
+
+    def notice_at(readme, position)
+      start = readme[0, position].rindex("\n")&.succ || 0
+      notice = readme[start..]
+      plain_text(notice[notice.match?(/\A[> ]*[#=]/) ? /\A.*/ : PARAGRAPH].gsub(/\s*\n[\s>]*/, " "))
     end
 
     # The name has to start a sentence, because "support for NAME is deprecated" is about something else.
     def named_notice(gem_name)
       name = gem_name.split(/[-_]/).map { |word| Regexp.escape(word) }.join("[-_ ]?")
-      /(?:^|[.:!] )[^\w\n]*(?:the )?[^\w\n]*\b#{name}\b[^\w\n]*(?:(?:gem|project|library) )?#{END_OF_PROJECT}/i
+      /(?:^|[.:!][*_]* )[^\w\n]*(?:the )?[^\w\n]*\b#{name}\b[^\w\n]*(?:(?:gem|project|library) )?#{END_OF_PROJECT}/i
     end
 
     def plain_text(markdown)

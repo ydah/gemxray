@@ -78,6 +78,23 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     expect(notice_in("# Old\n\n> This project/repo is currently unmaintained.\n")).to eq("This project/repo is currently unmaintained.")
   end
 
+  it "finds notices in other kinds of headings" do
+    expect(notice_in("[badge]\n\nDISCONTINUED\n------------\n\nText\n")).to eq("DISCONTINUED")
+    expect(notice_in("# old\n\n### Status: UNMAINTAINED\n\nText\n")).to eq("Status: UNMAINTAINED")
+    expect(notice_in("# NOTICE: This gem is out of support as of 2019-03-31\n")).to eq("NOTICE: This gem is out of support as of 2019-03-31")
+    expect(notice_in("# Old\n\n**Notice:** Old Gem is no longer supported.\n")).to eq("Notice: Old Gem is no longer supported.")
+    expect(notice_in("# old\n\nDiscontinued\n\n---\n\n### Status: stable\n")).to be_nil
+  end
+
+  it "shows a notice to the end of its paragraph" do
+    expect(notice_in("# Old\n\nThis gem is deprecated in favor of\n[new_gem](https://example.com).\n\nMore text.\n"))
+      .to eq("This gem is deprecated in favor of new_gem.")
+    expect(notice_in("# Old\r\n\r\n> [!WARNING]\r\n> This gem is deprecated. Use\r\n> new_gem.\r\n>\r\n> Thanks.\r\n\r\nText\r\n"))
+      .to eq("This gem is deprecated. Use new_gem.")
+    expect(notice_in("This gem is no longer maintained.\n* a list\n")).to eq("This gem is no longer maintained.")
+    expect(notice_in("# Old\n\n## Deprecation notice\nUse new_gem.\n")).to eq("Deprecation notice")
+  end
+
   it "does not mistake other uses of these words for the end of the gem" do
     [
       "# Deprecation Toolkit\n\n## Deprecation policy\n",
@@ -85,7 +102,8 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
       "# old\n\nRuby 3.0 is end-of-life.\n\n### Deprecated in 0.9.0\n\n## End-of-life Rubies\n",
       "# old\n\nIt replaces `other`, which is no longer maintained.\n",
       "# old\n\nSupport for old_gem is deprecated in Rails.\n\nold_gem 1.x is no longer supported.\n",
-      "# old\n\nThe old_gem-extras gem is deprecated.\n"
+      "# old\n\nThe old_gem-extras gem is deprecated.\n",
+      "# old\n\nold_gem is no longer actively maintained by the original author and\nhas been transferred to another organization.\n"
     ].each { |readme| expect(notice_in(readme)).to be_nil }
   end
 end
