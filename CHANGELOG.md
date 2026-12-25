@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Before you upgrade
+
+- If you created `.gemxray.yml` with `gemxray init`, look for entries about `puma`, `bootsnap`, and `tzinfo-data` that you did not add yourself, and remove them. They hide all findings about these gems, even vulnerabilities. `init` now writes its examples as comments.
+- gemxray stops at settings of the wrong kind, such as `threshold_days: two`, `security: false`, or `enabled: "no"`, and says what it expects. Write `true` or `false` without quotes.
+- Some findings are `info` instead of `warning` now and no longer fail `scan --ci` by default. These are redundant gems that your project uses directly, and entries that only limit the version of another gem's dependency or point it to a fork, such as `gem "rexml", ">= 3.4.2"`.
+
 ### Added
 
 - Reports in the terminal and on the summary page of GitHub Actions end with a single `bundle update` command for all vulnerable gems that can be updated right away.
@@ -28,6 +34,7 @@
 - `unused` accepts gems that only load another gem into Rails, such as `dotenv-rails` and `rails_12factor`.
 - `unused` reads the code of gems that ship with Ruby, and of the few gems with an unusual load path, such as `php-serialize`. Before, it could not tell whether these are used.
 - A gem that another gem installs as well is only a `warning` if the project has an `Appraisals` file, because older versions of the other gem may not install it.
+
 `unused` and `redundant` now find these uses of a gem:
 
 - in `Rakefile`, `Dangerfile`, and similar files in every directory instead of only the top one
@@ -52,9 +59,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 
 Other analyzers:
 
-- `redundant` reports gems that your project uses directly as `info` instead of `warning`, so they no longer fail `scan --ci` by default.
 - `version` no longer reports default gems that are only for other implementations of Ruby, such as `gem "psych", platforms: :jruby`, or a `zeitwerk` entry with a version requirement.
-- `unused` reports entries that only limit the version of another gem's dependency, such as `gem "rexml", ">= 3.4.2"`, or point it to a fork as `info` instead of `warning`, as `redundant` already did. They no longer fail `scan --ci` by default.
 - `deprecated` no longer reports gems whose original author handed them over to others, such as `inherited_resources`. It shows a notice to the end of its paragraph, which often names the successor, and finds more kinds of notices, such as `### Status: UNMAINTAINED`.
 - `license` and `archive` say what you can do about a finding. If a gem has several licenses, `license` also names those that you allow.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
@@ -64,13 +69,12 @@ Other analyzers:
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - Ctrl-C stops gemxray without printing a Ruby backtrace.
 - A setting without a value, such as `enabled:` in the section `security`, keeps its default. Before, this turned off the analyzer.
-- gemxray stops at settings of the wrong kind, such as `threshold_days: two` or `security: false`, and says what it expects. It also warns about unknown settings in `overrides.<gem>`.
+- gemxray warns about unknown settings in `overrides.<gem>`.
 - Findings have a line number, and `clean` and `pr` can remove the gem, when its entry uses a variable from the Gemfile, such as `gem "rack", rack_version`. If a gem was declared more than once, they removed only the other entries before.
 - `security` warns when it cannot read an advisory, for example because of a typo in your own copy of the database (`advisory_db_path`). Before, it skipped the advisory without a word.
 - `pr` no longer tells you to delete the branch when the pull request was created but GitHub refused a label or a reviewer. It prints a warning instead. It also explains connection errors.
 - On Windows, `clean` keeps the line endings of the Gemfile. Before, it changed those of the whole file if they were not CRLF. gemxray is now tested on Windows as well.
 - When `whitelist` or `severity: ignore` hides a gem with known vulnerabilities, a warning says so. Add `ignore: [security]` for the gem to accept them.
-- `init` writes its examples as comments. Before, they were active and hid all findings about `puma`, `bootsnap`, and `tzinfo-data`, even vulnerabilities. If you created `.gemxray.yml` with an earlier version, remove these entries unless you want them.
 - `unused` reports `uglifier`, `hiredis`, and `ruby-vips` when nothing uses them. Before, their own entries in the Gemfile counted as use.
 - gemxray finds the Gemfile and `.gemxray.yml` when you run it in a subdirectory of a Git repository.
 - `--gemfile api/Gemfile` uses the settings in `api/.gemxray.yml` when the current directory has none. Before, gemxray ignored them, so `clean` could remove a gem that they protect.
