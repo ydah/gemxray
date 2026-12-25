@@ -47,7 +47,7 @@ module GemXray
                       use_ssl: uri.scheme == "https", **options, &block)
     end
 
-    def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "http"), cache_ttl: 0)
+    def initialize(cache_dir: Cache.directory("http"), cache_ttl: 0)
       @cache_dir = cache_dir
       @cache_ttl = cache_ttl
       @mutex = Mutex.new

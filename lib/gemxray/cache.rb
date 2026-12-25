@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "tmpdir"
 
 module GemXray
   # Keeps ~/.gemxray/cache from growing forever, because the code of a gem is only useful until the gem is updated.
@@ -10,7 +11,34 @@ module GemXray
     INTERVAL = 86_400
     STAMP = "cleaned_at"
 
+    @lock = Mutex.new
+
     module_function
+
+    # Containers often have no home directory that can be written to, so everything is kept for this run only.
+    def directory(*names)
+      File.join(writable?(home) ? home : @lock.synchronize { @temporary ||= temporary_directory }, *names)
+    end
+
+    def home
+      File.join(Dir.home, ".gemxray", "cache")
+    rescue ArgumentError
+      File::NULL
+    end
+
+    def writable?(path)
+      FileUtils.mkdir_p(path)
+      File.writable?(path)
+    rescue SystemCallError
+      false
+    end
+
+    def temporary_directory
+      owner = Process.pid
+      Dir.mktmpdir("gemxray").tap { |path| at_exit { FileUtils.rm_rf(path) if Process.pid == owner } }
+    rescue ArgumentError, SystemCallError
+      home
+    end
 
     # Marks an entry as used, so that it is neither removed now nor while it is being read.
     def used(path)
@@ -19,7 +47,7 @@ module GemXray
       nil
     end
 
-    def clean(directory: File.join(Dir.home, ".gemxray", "cache"), now: Time.now)
+    def clean(directory: home, now: Time.now)
       stamp = File.join(directory, STAMP)
       return if !File.directory?(directory) || (File.exist?(stamp) && now - File.mtime(stamp) < INTERVAL)
 

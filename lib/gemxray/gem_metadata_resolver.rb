@@ -45,7 +45,7 @@ module GemXray
                          keyword_init: true)
     RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, :engine_files, keyword_init: true)
 
-    def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
+    def initialize(cache_dir: Cache.directory("gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
                    remote_fetcher: Gem::RemoteFetcher.fetcher, unpublished: [], github_revisions: {}, http: HttpClient.new)
       @cache_dir = cache_dir

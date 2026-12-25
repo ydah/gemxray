@@ -53,7 +53,7 @@ If your network only allows certain hosts, gemxray needs these. A scan sends the
 
 ## A result is out of date
 
-Responses about gems are kept for one day in `~/.gemxray/cache`. Get fresh data with:
+Responses about gems are kept for one day in `~/.gemxray/cache`, or not at all if gemxray cannot write to that directory. Get fresh data with:
 
 ```console
 $ gemxray scan --no-cache

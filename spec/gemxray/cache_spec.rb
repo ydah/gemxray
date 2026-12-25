@@ -48,4 +48,23 @@ RSpec.describe GemXray::Cache do
       expect { described_class.used(File.join(dir, "none")) }.not_to raise_error
     end
   end
+
+  it "uses a temporary directory when the home directory cannot be written to" do
+    home = Dir.home
+    expect(described_class.directory("http")).to eq(File.join(home, ".gemxray", "cache", "http"))
+
+    with_project("home" => "a file") do |dir|
+      ENV["HOME"] = File.join(dir, "home")
+      directory = described_class.directory("http")
+      expect(directory).not_to start_with(dir)
+      expect(File.writable?(File.dirname(directory))).to be(true)
+      expect(described_class.directory("licenses")).to eq(File.join(File.dirname(directory), "licenses"))
+
+      allow(Dir).to receive(:mktmpdir).and_raise(ArgumentError)
+      described_class.instance_variable_set(:@temporary, nil)
+      expect(described_class.directory("http")).to eq(File.join(dir, "home", ".gemxray", "cache", "http"))
+    ensure
+      ENV["HOME"] = home
+    end
+  end
 end

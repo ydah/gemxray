@@ -90,7 +90,7 @@ module GemXray
       end
     end
 
-    def initialize(advisory_db_path: nil, cache_dir: File.join(Dir.home, ".gemxray", "cache", "security"),
+    def initialize(advisory_db_path: nil, cache_dir: Cache.directory("security"),
                    cache_ttl: CACHE_TTL, http: HttpClient.new, warnings: [])
       @advisory_db_path = advisory_db_path.to_s
       @cache_dir = cache_dir

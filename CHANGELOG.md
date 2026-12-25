@@ -81,6 +81,7 @@ Other analyzers:
 ### Fixed
 
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
+- gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
 - Ctrl-C stops gemxray without printing a Ruby backtrace.
 - A setting without a value, such as `enabled:` in the section `security`, keeps its default. Before, this turned off the analyzer.
 - gemxray warns about unknown settings in `overrides.<gem>`, and suggests the right name for a misspelled setting: `unknown setting in .gemxray.yml: whitlist (did you mean whitelist?)`.

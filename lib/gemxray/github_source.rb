@@ -16,7 +16,7 @@ module GemXray
     DEVELOPMENT_COMMANDS = %w[appraisal bundle console rails rake release rspec rubocop setup test].freeze
     Package = Struct.new(:full_gem_path, :require_paths, :executables, :gemspec_path, keyword_init: true)
 
-    def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata", "github"), base_url: "https://codeload.github.com")
+    def initialize(cache_dir: Cache.directory("gem_metadata", "github"), base_url: "https://codeload.github.com")
       @cache_dir = cache_dir
       @base_url = base_url
       @locks = Hash.new { |locks, directory| locks[directory] = Mutex.new }

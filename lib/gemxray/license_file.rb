@@ -19,7 +19,7 @@ module GemXray
     # Someone has to read these, because the text also depends on a version, an exception, or a choice.
     OTHER_TEXTS = /general public license|mozilla public license|advertising materials|same terms as ruby|dual[- ]licensed/i.freeze
 
-    def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "licenses"))
+    def initialize(cache_dir: Cache.directory("licenses"))
       @cache_dir = cache_dir
     end
 
