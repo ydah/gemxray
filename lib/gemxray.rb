@@ -8,6 +8,7 @@ end
 
 require_relative "gemxray/version"
 require_relative "gemxray/gem_entry"
+require_relative "gemxray/cache"
 require_relative "gemxray/config"
 require_relative "gemxray/result"
 require_relative "gemxray/report"

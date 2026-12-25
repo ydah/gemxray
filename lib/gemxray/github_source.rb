@@ -32,6 +32,7 @@ module GemXray
       @locks_guard.synchronize { @locks[directory] }.synchronize do
         download("#{@base_url}/#{owner_repo}/tar.gz/#{revision}", directory) unless File.directory?(directory)
       end
+      Cache.used(directory)
       gemspecs = Dir.glob("{,*/,*/*/}*.gemspec", base: directory)
       # The file of cocoapods-deintegrate is cocoapods_deintegrate.gemspec, for example.
       gemspec = gemspecs.find { |path| File.basename(path, ".gemspec") == gem_name } || (gemspecs.first if gemspecs.one?)

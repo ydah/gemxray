@@ -36,6 +36,15 @@ The token needs no special permissions for public gems.
 
 Behind a proxy, set `https_proxy`, and `no_proxy` for hosts that need none.
 
+If your network only allows certain hosts, gemxray needs these. A scan sends the names and versions of gems, but never your code.
+
+| Host | Used for |
+| --- | --- |
+| `index.rubygems.org`, `rubygems.org` | Versions, licenses, and the code of gems that are not installed |
+| `codeload.github.com` | Vulnerability data, and the code of gems that come from GitHub |
+| `raw.githubusercontent.com` | READMEs and gemspecs |
+| `api.github.com` | `archive`, `unmaintained`, and the `pr` command |
+
 ## The scan is slow
 
 - The first scan downloads data. The next ones use the cache.
@@ -44,11 +53,13 @@ Behind a proxy, set `https_proxy`, and `no_proxy` for hosts that need none.
 
 ## A result is out of date
 
-Downloaded data is kept for one day in `~/.gemxray/cache`. Get fresh data with:
+Responses about gems are kept for one day in `~/.gemxray/cache`. Get fresh data with:
 
 ```console
 $ gemxray scan --no-cache
 ```
+
+The code of gems stays longer, because a released version never changes. gemxray removes what it has not used for 30 days. You can delete the directory at any time.
 
 ## The Gemfile could not be evaluated
 

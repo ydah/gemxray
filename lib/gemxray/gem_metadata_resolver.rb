@@ -141,6 +141,7 @@ module GemXray
     end
 
     def read_profile(path)
+      Cache.used(path)
       JSON.parse(File.read(path, encoding: "utf-8"), symbolize_names: true)
     rescue SystemCallError, JSON::ParserError
       nil
@@ -269,6 +270,7 @@ module GemXray
 
     def read_package(directory)
       manifest = JSON.parse(File.read(File.join(directory, MANIFEST), encoding: "utf-8"))
+      Cache.used(directory)
       RemotePackage.new(
         full_gem_path: directory,
         require_paths: manifest.fetch("require_paths"),

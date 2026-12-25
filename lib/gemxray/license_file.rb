@@ -37,6 +37,7 @@ module GemXray
 
       directory = File.join(cache_dir, "#{gem_name}-#{version}")
       download(gem_name, version, directory) unless File.directory?(directory)
+      Cache.used(directory)
       licenses_in(directory)
     rescue Gem::Exception, SystemCallError, Zlib::Error
       []

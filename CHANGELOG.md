@@ -14,6 +14,10 @@
 - With RubyGems 3.5 or later, `license`, `licenses`, and `deprecated` look up gems that are not installed several times as fast. For these gems, `licenses` now shows the homepage of the version you use, not that of the latest one.
 - Scans after the first one take about a third less time. gemxray remembers what it found in the code of your gems and reads a gem again only after its files changed. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
 
+### Smaller cache
+
+- gemxray removes data from `~/.gemxray/cache` that it has not used for 30 days. Before, the code of every version it ever inspected stayed there.
+
 ### Fewer wrong findings
 
 `unused` and `redundant` now find these uses of a gem:

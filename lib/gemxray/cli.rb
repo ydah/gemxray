@@ -45,6 +45,8 @@ module GemXray
     rescue Error => e
       err.puts("Error: #{e.message}")
       1
+    ensure
+      Cache.clean
     end
 
     private
