@@ -36,5 +36,22 @@ jobs:
       - name: Run the default task
         run: bundle exec rake
       - name: Scan the Gemfile with gemxray itself
-        if: matrix.ruby == '4.0' && matrix.os == 'ubuntu-latest'
-        run: bundle exec exe/gemxray scan --format github --except archive,unmaintained
+        if: matrix.ruby == '4.0'
+        run: bundle exec ruby exe/gemxray scan --format github --except archive,unmaintained
+      - name: Run other commands on a small project
+        if: matrix.ruby == '4.0'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/project/app/models"
+          cd "$RUNNER_TEMP/project"
+          printf 'source "https://rubygems.org"\r\ngem "bigdecimal"\r\ngem "faraday"\r\ngem "httparty", group: :test\r\n' > Gemfile
+          echo 'class Item; def get = HTTParty.get("/"); end' > app/models/item.rb
+          BUNDLE_GEMFILE="$PWD/Gemfile" bundle lock
+          gemxray() { BUNDLE_GEMFILE="$GITHUB_WORKSPACE/Gemfile" bundle exec ruby "$GITHUB_WORKSPACE/exe/gemxray" "$@"; }
+          gemxray scan --gemfile Gemfile --only unused,redundant,version,missing | tee scan.txt
+          grep 'httparty (missing)' scan.txt
+          grep 'faraday (unused)' scan.txt
+          gemxray licenses --gemfile Gemfile | grep faraday
+          gemxray clean --gemfile Gemfile --auto-fix
+          if grep faraday Gemfile; then exit 1; fi
+          test "$(grep -c $'\r' Gemfile)" = "$(grep -c '' Gemfile)"
