@@ -47,9 +47,9 @@ Reports a gem that another entry in the Gemfile already installs as a dependency
   └─ already installed as a dependency of rails (rails -> actionpack -> nokogiri)
 ```
 
-**Severity.** `warning`, or `info` when the entry has a version requirement, because you may have pinned the version on purpose. An entry that takes the gem from Git, a local directory, or another source is not redundant.
+**Severity.** `warning`, or `info` when you may have added the entry on purpose: it has a version requirement, or your code uses the gem directly. An entry that takes the gem from Git, a local directory, or another source is not redundant.
 
-**What to do.** Remove the entry if you don't care which version you get. Keep it if your code uses the gem directly and you want that to be visible.
+**What to do.** Keep the entry if your code uses the gem directly, so that the gem stays when the other one drops it. Otherwise, remove the entry if you don't care which version you get.
 
 > Bundler only requires gems that the Gemfile lists. If your code relies on that, the report tells you to add a `require` when you remove the entry.
 

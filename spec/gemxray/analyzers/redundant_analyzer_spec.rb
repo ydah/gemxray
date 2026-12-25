@@ -95,6 +95,21 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     end
   end
 
+  it "reports gems that the code uses directly as info" do
+    stub_installed_gems("mail" => { "mail.rb" => "module Mail\nend\n" })
+    result = lambda do |code|
+      with_project(sample_project_files.merge("app/mailers/user_mailer.rb" => code)) do |dir|
+        GemXray::Scanner.new(build_config(dir, only: ["redundant"])).run.results.find { |entry| entry.gem_name == "mail" }
+      end
+    end
+
+    expect(result.call("# Mail.new\n").severity).to eq(:warning)
+    [%(require "mail"\n), "Mail::Message.new\n"].each do |code|
+      expect(result.call(code).severity).to eq(:info)
+      expect(result.call(code).reasons.last.detail).to eq("your code uses it directly, so this may be intentional")
+    end
+  end
+
   it "warns when only Bundler.require loads the gem" do
     detail = lambda do |entry, code, parent_code|
       stub_installed_gems({ "actionmailer" => { "action_mailer.rb" => parent_code } }, [], "7.1.3")

@@ -16,21 +16,23 @@ module GemXray
       private
 
       def redundant_result(gem_entry, chain, roots)
-        pinned = gem_entry.pinned_version?
+        intention = intention_of(gem_entry)
         result = build_result(
           gem_entry: gem_entry,
           type: :redundant,
-          severity: pinned ? :info : :warning,
+          severity: intention ? :info : :warning,
           detail: detail_for(gem_entry, chain, roots),
           provided_by: chain.first
         )
-        return result unless pinned
+        return result unless intention
 
-        result.add_reason(
-          type: :redundant,
-          severity: :info,
-          detail: "version is pinned in Gemfile (#{gem_entry.version}), so this may be intentional"
-        )
+        result.add_reason(type: :redundant, severity: :info, detail: "#{intention}, so this may be intentional")
+      end
+
+      def intention_of(gem_entry)
+        return "version is pinned in Gemfile (#{gem_entry.version})" if gem_entry.pinned_version?
+
+        "your code uses it directly" if required?(gem_entry) || constants_used?(gem_entry)
       end
 
       def detail_for(gem_entry, chain, roots)
@@ -43,12 +45,19 @@ module GemXray
 
       # Bundler.require only loads gems that the Gemfile lists itself.
       def relies_on_auto_require?(gem_entry, parent_name, roots)
-        candidates = require_candidates(gem_entry)
-        return false if code_snapshot.nil? || candidates.empty? || code_snapshot.require_used?(candidates)
+        return false if require_candidates(gem_entry).empty? || required?(gem_entry)
 
-        version = metadata_version(gem_entry)
-        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: version)
-        code_snapshot.constant_used?(constants) && !loaded_by?(parent_name, gem_entry, roots)
+        constants_used?(gem_entry) && !loaded_by?(parent_name, gem_entry, roots)
+      end
+
+      def required?(gem_entry)
+        code_snapshot&.require_used?(require_candidates(gem_entry))
+      end
+
+      def constants_used?(gem_entry)
+        code_snapshot&.constant_used?(
+          gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        )
       end
 
       def loaded_by?(parent_name, gem_entry, roots)
