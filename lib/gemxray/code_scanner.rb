@@ -172,10 +172,10 @@ module GemXray
     end
 
     class Snapshot
-      attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :matchers, :files, :unreadable
+      attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :matchers, :files, :unreadable, :constants_by_file
 
       def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, method_names: Set.new,
-                     matchers: Set.new, require_locations: [], unreadable: [])
+                     matchers: Set.new, require_locations: [], unreadable: [], constants_by_file: {})
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
@@ -184,6 +184,7 @@ module GemXray
         @matchers = matchers
         @files = files
         @unreadable = unreadable
+        @constants_by_file = constants_by_file
         @require_locations = require_locations
         @require_index = expand_prefixes(requires, "/").to_set
         @constant_index = expand_prefixes(constants, "::").to_set { |name| constant_key(name) }
@@ -279,6 +280,7 @@ module GemXray
         matchers: collect(payloads, :matchers),
         files: files,
         require_locations: require_locations(payloads),
+        constants_by_file: payloads.to_h { |payload| [payload.fetch(:path), payload.fetch(:constants)] },
         # A link to a file that does not exist hides nothing.
         unreadable: @unreadable + (files - payloads.map { |payload| payload.fetch(:path) }).select { |path| File.file?(path) }
       )

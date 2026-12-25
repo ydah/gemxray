@@ -11,7 +11,7 @@ All nine analyzers run by default. Choose some with `--only` or `--except`, or [
 | [`unused`](#unused) | Nothing in the project refers to the gem | danger, warning | Yes |
 | [`redundant`](#redundant) | Another gem in the Gemfile installs it | warning, info | Yes |
 | [`version`](#version) | Ruby or Rails already includes it | warning | Yes |
-| [`missing`](#missing) | Your code requires a gem that the lockfile lacks | warning | No |
+| [`missing`](#missing) | Your code needs a gem that the lockfile lacks, or that production does not load | warning | No |
 | [`security`](#security) | The locked version has a known vulnerability | danger | No |
 | [`license`](#license) | The license is unknown or not allowed | danger, warning | No |
 | [`deprecated`](#deprecated) | The version was yanked or the gem is deprecated | danger, warning | No |
@@ -84,9 +84,19 @@ Reports a `require` that will fail. Over time, Ruby turns parts of its standard 
 
 It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 dropped. Methods such as `CGI.escape` still work without the gem.
 
+Finally, it reports gems that your application uses, but that the Gemfile only has in the groups `development` and `test`. Such code passes all tests and fails after the deployment.
+
+```text
+[WARNING] httparty (missing) Gemfile:12
+  └─ app/models/weather.rb uses HTTParty, but the Gemfile has the gem only for development and test, so production does not load it
+  → Move gem "httparty" out of the group development and test, or use it only where it is installed
+```
+
+For this, gemxray reads the Ruby files in `app` and `config/initializers`, or in `lib` if there is no `app`. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, and directories such as `previews` and `tasks`. It also skips projects with a gemspec.
+
 **Severity.** `warning`.
 
-**What to do.** Add the gem to your Gemfile. This analyzer needs a lockfile.
+**What to do.** Add the gem to your Gemfile, or move it out of the group. This analyzer needs a lockfile.
 
 ## security
 

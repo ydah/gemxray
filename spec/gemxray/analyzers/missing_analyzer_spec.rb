@@ -100,4 +100,53 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results).to be_empty
     end
   end
+
+  describe "gems that production does not load" do
+    let(:gemfile) { %(gem "rack"\ngem "cloud-disk"\ngem "cloud-queue", group: :test\ngroup(:development, :test) { gem "fetcher" }\n) }
+
+    before do
+      stub_installed_gems(
+        "rack" => { "rack.rb" => "module Rack\nend\n" },
+        "cloud-core" => { "cloud-core.rb" => "module Cloud\nend\n" },
+        "cloud-disk" => { "cloud-disk.rb" => "module Cloud\n  module Disk\n  end\nend\n" },
+        "cloud-queue" => { "cloud-queue.rb" => "module Cloud\n  module Queue\n  end\nend\n" },
+        "fetcher" => { "fetcher.rb" => "module Fetcher\nend\n" }
+      )
+    end
+
+    def scan_app(code, path: "app/models/item.rb", **files)
+      lock = lockfile("cloud-core (1.0.0)", "cloud-disk (1.0.0)", "  cloud-core", "cloud-queue (1.0.0)", "  cloud-core", "fetcher (1.0.0)")
+      scan({ "Gemfile" => gemfile, "Gemfile.lock" => lock, "app/models/other.rb" => "", path => code }.merge(files.transform_keys(&:to_s)))
+    end
+
+    it "reports them when the application uses them" do
+      result = scan_app("class Item\n  def get = Fetcher.get\nend\n").first
+
+      expect(result).to have_attributes(gem_name: "fetcher", severity: :warning, cleanup_candidate?: false)
+      expect(result.reasons.first.detail).to eq(
+        "app/models/item.rb uses Fetcher, but the Gemfile has the gem only for development and test, so production does not load it"
+      )
+      expect(scan_app("Fetcher.setup\n", path: "config/initializers/fetcher.rb").map(&:gem_name)).to eq(["fetcher"])
+    end
+
+    it "distinguishes gems that share a namespace" do
+      expect(scan_app("Cloud::Disk.new\nCloud.logger\n")).to be_empty
+      expect(scan_app("Cloud::Disk.new\nCloud::Queue.new\n").map(&:gem_name)).to eq(["cloud-queue"])
+    end
+
+    it "accepts code that only runs in development or checks for the gem" do
+      expect(scan_app("Fetcher.get if defined?(Fetcher)\n")).to be_empty
+      expect(scan_app("Fetcher.get if Rails.env.test?\n")).to be_empty
+      expect(scan_app("Fetcher.get\n", path: "app/mailers/previews/item_preview.rb")).to be_empty
+      expect(scan_app("Fetcher.get\n", path: "lib/tasks/item.rb")).to be_empty
+      expect(scan_app("puts 'Fetcher' # Fetcher\n")).to be_empty
+    end
+
+    it "accepts gems that production installs anyway and classes of the application" do
+      expect(scan_app("Fetcher.get\n", Gemfile: %(#{gemfile}gem "fetcher", group: :production\n))).to be_empty
+      expect(scan_app("Fetcher.get\n", "app/services/fetcher.rb": "class Fetcher\nend\n")).to be_empty
+      expect(scan_app("Fetcher = Struct.new(:url)\nFetcher.new(1)\n")).to be_empty
+      expect(scan_app("Fetcher.get\n", "app.gemspec": "")).to be_empty
+    end
+  end
 end

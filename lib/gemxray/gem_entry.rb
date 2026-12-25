@@ -26,6 +26,11 @@ module GemXray
       !(groups & %i[development test]).empty?
     end
 
+    # Without a group, or with another one, the gem may be installed in production as well.
+    def only_for_development?
+      groups.any? && (groups - %i[development test]).empty?
+    end
+
     def gemfile_group
       return nil if groups.empty?
       return groups.first.to_s if groups.one?

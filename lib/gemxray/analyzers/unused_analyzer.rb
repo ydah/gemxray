@@ -96,10 +96,6 @@ module GemXray
         "your code uses #{name}, which would no longer be installed" if name
       end
 
-      def default_gems
-        stdgems_client ? stdgems_client.default_gems_for(gemfile_parser.ruby_version) : []
-      end
-
       def usage_blind_spot(gem_entry, gems, installed_anyway:)
         return "another gem may load them" if unused_assets(gem_entry).any?
 
@@ -162,15 +158,6 @@ module GemXray
 
         user = other_gems_with(:optional_constants_of, main_constants_of(gem_entry), gem_entry, gems).grep_v(MONITORING_GEMS).first
         "#{user} uses it when it is installed" if user
-      end
-
-      # Gems can add to constants of others, such as TZInfo in icalendar. Their own have the name of the gem or hold most of its code.
-      def main_constants_of(gem_entry)
-        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
-        namespaces = constants.group_by { |name| name[/\A\w+/].downcase }
-        largest = namespaces.max_by { |_name, members| members.length }&.first
-        name = gem_entry.name.downcase.delete("-_")
-        namespaces.select { |namespace, _members| namespace == largest || name.start_with?(namespace) }.values.flatten
       end
 
       def other_gems_with(need, names, gem_entry, gems)

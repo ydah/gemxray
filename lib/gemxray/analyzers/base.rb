@@ -60,6 +60,19 @@ module GemXray
           )
       end
 
+      # Gems can add to constants of others, such as TZInfo in icalendar. Their own have the name of the gem or hold most of its code.
+      def main_constants_of(gem_entry)
+        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        namespaces = constants.group_by { |name| name[/\A\w+/].downcase }
+        largest = namespaces.max_by { |_name, members| members.length }&.first
+        name = gem_entry.name.downcase.delete("-_")
+        namespaces.select { |namespace, _members| namespace == largest || name.start_with?(namespace) }.values.flatten
+      end
+
+      def default_gems
+        stdgems_client ? stdgems_client.default_gems_for(gemfile_parser.ruby_version) : []
+      end
+
       # Tells which entry of the Gemfile brings in a gem that is only installed as a dependency.
       def with_path(result, gem_entry, gems)
         path = path_to(gem_entry, gems)
