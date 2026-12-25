@@ -197,8 +197,10 @@ module GemXray
       end
     end
 
-    def initialize(config)
+    # Looks only for the aliases of +gem_names+ when they are given, because that takes a large part of the time.
+    def initialize(config, gem_names: MENTION_ALIASES.keys)
       @config = config
+      @alias_patterns = ALIAS_PATTERNS.slice(*gem_names, *MENTION_ALIASES.values_at(*gem_names).flatten)
       @asset_gems = Set.new
     end
 
@@ -358,7 +360,7 @@ module GemXray
     end
 
     def aliases_in(content)
-      ALIAS_PATTERNS.filter_map { |name, pattern| name if content.include?(name) && content.match?(pattern) }
+      @alias_patterns.filter_map { |name, pattern| name if content.include?(name) && content.match?(pattern) }
     end
 
     def scan_mentions(path)

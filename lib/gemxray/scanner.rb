@@ -67,7 +67,9 @@ module GemXray
     end
 
     def build_analyzers(selected)
-      code_snapshot = CodeScanner.new(config).scan if selected.intersect?(%i[unused redundant missing])
+      if selected.intersect?(%i[unused redundant missing])
+        code_snapshot = CodeScanner.new(config, gem_names: gemfile_parser.parse.map(&:name)).scan
+      end
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new
       rails_knowledge = RailsKnowledge.new

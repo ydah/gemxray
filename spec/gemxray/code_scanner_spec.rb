@@ -287,6 +287,16 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "looks for the aliases of the given gems and for their own names" do
+      with_project("Gemfile" => "", "lib/client.rb" => "connect(driver: :hiredis)\nfile.detect_encoding\n") do |dir|
+        snapshot = ->(*names) { described_class.new(build_config(dir), gem_names: names).scan }
+
+        expect(snapshot.call("hiredis-client").mentioned?("hiredis-client")).to be(true)
+        expect(snapshot.call("hiredis").mentioned?("hiredis")).to be(true)
+        expect(snapshot.call("rack").mentions).not_to include("hiredis", "detect_encoding")
+      end
+    end
+
     it "recognizes calls that carry the name of the gem" do
       with_project("Gemfile" => "", "app/models/user.rb" => "class User\n  attr_encrypted :token\n  # acts_as_list\n  nested_form_for self\nend\n") do |dir|
         snapshot = described_class.new(build_config(dir)).scan
