@@ -21,6 +21,9 @@
 
 ### Fewer wrong findings
 
+- `unused` accepts gems that only load another gem into Rails, such as `dotenv-rails` and `rails_12factor`.
+- `unused` reads the code of gems that ship with Ruby, and of the few gems with an unusual load path, such as `php-serialize`. Before, it could not tell whether these are used.
+- A gem that another gem installs as well is only a `warning` if the project has an `Appraisals` file, because older versions of the other gem may not install it.
 `unused` and `redundant` now find these uses of a gem:
 
 - in `Rakefile`, `Dangerfile`, and similar files in every directory instead of only the top one

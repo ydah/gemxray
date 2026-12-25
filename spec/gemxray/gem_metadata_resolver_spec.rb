@@ -132,6 +132,20 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "reads the package of a gem whose code is not in its own directory, also with a slash after the require path" do
+    Dir.mktmpdir("gem-metadata") do |dir|
+      gem_path, spec = build_remote_gem(dir, "fancy_remote", "1.2.3", require_path: "lib/")
+      allow(spec).to receive(:full_gem_path).and_return(File.join(dir, "empty"))
+      allow(Gem::Specification).to receive(:find_all_by_name).with("fancy_remote").and_return([spec])
+      resolver = described_class.new(
+        cache_dir: File.join(dir, "cache"), spec_fetcher: instance_double(Gem::SpecFetcher),
+        remote_fetcher: instance_double(Gem::RemoteFetcher, download: gem_path)
+      )
+
+      expect(resolver.require_paths_for("fancy_remote", version_requirement: "1.2.3")).to eq(["fancy_remote"])
+    end
+  end
+
   it "looks up the newest matching version of a single gem and reuses its package" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")
@@ -228,7 +242,7 @@ RSpec.describe GemXray::GemMetadataResolver do
     expect(resolver.usage_blind_spot("private_gem")).to include("could not be inspected")
   end
 
-  def build_remote_gem(dir, name, version)
+  def build_remote_gem(dir, name, version, require_path: "lib")
     lib_dir = File.join(dir, "build", "lib")
     FileUtils.mkdir_p(lib_dir)
     File.write(
@@ -242,7 +256,7 @@ RSpec.describe GemXray::GemMetadataResolver do
       gem_spec.summary = "test gem"
       gem_spec.author = "gemxray"
       gem_spec.files = ["lib/#{name}.rb"]
-      gem_spec.require_paths = ["lib"]
+      gem_spec.require_paths = [require_path]
     end
 
     gem_path = nil

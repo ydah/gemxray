@@ -284,6 +284,37 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "accepts gems that load a dependency with a railtie, unless the Gemfile has that one as well" do
+      stub_installed_gems(
+        { "env-loader" => { "env-loader.rb" => %(require "env"\n) }, "env" => { "env.rb" => "class Env < Rails::Railtie\nend\n" } }
+      )
+      edge = GemXray::GemfileParser::DependencyEdge.new(name: "env")
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        unused = lambda do |*names|
+          build_analyzer(config: build_config(dir), snapshot: build_snapshot,
+                         dependency_resolver: GemXray::DependencyResolver.new("env-loader" => [edge]))
+            .analyze(names.map { |name| build_gem_entry(name: name) }).map(&:gem_name)
+        end
+
+        expect(unused.call("env-loader")).to be_empty
+        expect(unused.call("env-loader", "env")).to eq(["env-loader"])
+      end
+    end
+
+    it "only warns about a dependency of another gem if the project tests several versions with Appraisal" do
+      stub_installed_gems({ "sorter" => { "sorter.rb" => "module Sorter\nend\n" } })
+      tree = { "host" => [GemXray::GemfileParser::DependencyEdge.new(name: "sorter")] }
+      severities = [{}, { "Appraisals" => "" }].map do |files|
+        with_project({ "Gemfile" => 'source "https://rubygems.org"' }.merge(files)) do |dir|
+          build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["host"])),
+                         dependency_resolver: GemXray::DependencyResolver.new(tree))
+            .analyze([build_gem_entry(name: "host"), build_gem_entry(name: "sorter")]).map(&:severity)
+        end
+      end
+
+      expect(severities).to eq([[:danger], [:warning]])
+    end
+
     it "only warns about bundled gems unless another gem installs them" do
       stub_installed_gems({ "ostruct" => { "ostruct.rb" => "class Unrelated\nend\n" } })
       edge = GemXray::GemfileParser::DependencyEdge.new(name: "ostruct")

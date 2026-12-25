@@ -89,6 +89,7 @@ module GemXray
     def usage_blind_spot(gem_name, version_requirement: nil)
       profile = profile_for(gem_name, version_requirement)
       return "the gem could not be inspected and may not be installed" unless profile
+      return "the gem contains no Ruby code" if profile.require_paths.empty?
 
       "the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?
     end
@@ -184,7 +185,10 @@ module GemXray
 
     def installed_spec_for(gem_name, version_requirement)
       requirement = build_requirement(version_requirement)
-      Gem::Specification.find_all_by_name(gem_name).find { |spec| requirement.satisfied_by?(spec.version) }
+      # The code of a gem that ships with Ruby can be elsewhere, together with that of all others.
+      Gem::Specification.find_all_by_name(gem_name).find do |spec|
+        requirement.satisfied_by?(spec.version) && spec.require_paths.any? { |path| Dir.exist?(File.expand_path(path, spec.full_gem_path)) }
+      end
     end
 
     def remote_package_for(gem_name, version_requirement)
@@ -291,7 +295,7 @@ module GemXray
       gem_package = Gem::Package.new(gem_path)
       spec = gem_package.spec
       # Only the Ruby code is inspected. In this pattern "*" also matches slashes.
-      spec.require_paths.each { |path| gem_package.extract_files(directory, path == "." ? "*.rb" : "#{path}/*.rb") }
+      spec.require_paths.each { |path| gem_package.extract_files(directory, path == "." ? "*.rb" : "#{path.chomp('/')}/*.rb") }
       File.write(File.join(directory, MANIFEST),
                  JSON.generate(require_paths: Array(spec.require_paths), executables: Array(spec.executables)))
       read_package(directory)

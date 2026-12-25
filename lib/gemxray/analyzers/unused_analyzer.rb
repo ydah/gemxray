@@ -22,6 +22,7 @@ module GemXray
         "multi_xml" => %w[libxml-ruby nokogiri oga ox],
         "net-ssh" => %w[bcrypt_pbkdf ed25519 x25519],
         "octokit" => %w[faraday-retry],
+        "rack" => %w[falcon puma thin webrick],
         "sequel" => %w[mysql2 pg sqlite3 tiny_tds trilogy],
         "sprockets" => %w[
           babel-transpiler closure-compiler coffee-script eco ejs jsminc sass sassc uglifier yui-compressor zopfli
@@ -82,7 +83,12 @@ module GemXray
 
         (undeclared_need(gem_entry, gems) unless installed_anyway) ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry)) ||
-          unconfirmed_dependency(gem_entry) || missing_code
+          unconfirmed_dependency(gem_entry) || (other_versions if installed_anyway) || missing_code
+      end
+
+      # The lockfile only tells what another gem installs in one of the combinations that Appraisal tests.
+      def other_versions
+        "it may be there for one of the Appraisals" if File.file?(File.join(config.project_root, "Appraisals"))
       end
 
       # Without the entry, the other gem would get a different version or the original instead of a fork.
@@ -159,7 +165,19 @@ module GemXray
           code_snapshot.dependency_used?(gem_entry.name) ||
           used_directly?(gem_entry) ||
           autoloaded_gem?(gem_entry) ||
-          used_through_component?(gem_entry.name, gems)
+          used_through_component?(gem_entry.name, gems) ||
+          loads_railtie?(gem_entry, gems)
+      end
+
+      # All that dotenv-rails does is to require dotenv, which then adds itself to Rails.
+      def loads_railtie?(gem_entry, gems)
+        dependencies = dependency_resolver ? dependency_resolver.dependencies_of(gem_entry.name) - gems.map(&:name) : []
+        return false if dependencies.empty?
+
+        required = gem_metadata_resolver.requires_of(gem_entry.name, version_requirement: metadata_version(gem_entry)) || []
+        (dependencies & required).any? do |name|
+          gem_metadata_resolver.railtie?(name, version_requirement: gemfile_parser.resolved_version(name)&.to_s)
+        end
       end
 
       # Gems such as kaminari only bundle others, like kaminari-core, that hold the code.
