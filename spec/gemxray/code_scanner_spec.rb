@@ -245,6 +245,9 @@ RSpec.describe GemXray::CodeScanner do
         "app/views/crops/index.csv.shaper" => "csv.headers :name\n",
         "app/uploads/reader.rb" => "file.read.detect_encoding!\n",
         "config/storage.yml" => "microsoft:\n  service: AzureBlob\n",
+        "config/docker/database.yml" => "production:\n  adapter: mysql2\n",
+        "config/initializers/devise.rb" => "config.omniauth :facebook, ENV['ID']\nprovider(:google_oauth2)\n# provider :github\n",
+        "test/user_test.rb" => "Socket.stubs(:gethostname)\n'é'.to_ascii\n",
         "config/puma.rb" => "plugin :statsd\n# plugin :heroku\n",
         "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\n",
         "spec/features/login_spec.rb" => "describe 'Login', type: :feature do\nend\n",
@@ -262,12 +265,12 @@ RSpec.describe GemXray::CodeScanner do
         used = %w[
           paranoia pretender decent_exposure ptools babosa sass-rails eco babel-transpiler erb-format turbo_tests dynamic_form
           wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
-          redcarpet puma-plugin-statsd gmail_xoauth capybara
+          redcarpet puma-plugin-statsd gmail_xoauth capybara mysql2 mocha unidecoder omniauth-facebook omniauth-google-oauth2
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku omniauth-github].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 

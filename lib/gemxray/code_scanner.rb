@@ -20,7 +20,7 @@ module GemXray
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
       .*.yml .*.yaml .rspec .rspec_parallel .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
-      bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
+      bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml config/*/database.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
       _config*.yml _config*.yaml config.rb
     ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
@@ -46,6 +46,7 @@ module GemXray
       "magiclabs-userstamp" => %w[model_stamper stampable],
       "maxminddb" => %w[geoip2],
       "mini_magick" => %w[has_one_attached has_many_attached],
+      "mocha" => %w[.stubs],
       "newrelic_rpm" => %w[newrelic],
       "omniauth" => %w[omniauthable],
       "paranoia" => %w[acts_as_paranoid],
@@ -58,6 +59,7 @@ module GemXray
       "ruby-vips" => %w[vips],
       "selenium-webdriver" => %w[driven_by],
       "uglifier" => %w[uglifier],
+      "unidecoder" => %w[to_ascii],
       "wkhtmltopdf-binary" => %w[PDFKit WickedPdf]
     }.freeze
     # Checking for each text first is faster than one pattern with all of them, because few files contain any.
@@ -72,9 +74,11 @@ module GemXray
       ".scss" => %w[sass-rails sassc-rails],
       ".shaper" => %w[csv_shaper]
     }.freeze
-    # Middleman turns "activate :blog" into middleman-blog, and Puma turns "plugin :statsd" into puma-plugin-statsd.
-    EXTENSION_PREFIXES = { "activate" => "middleman-", "plugin" => "puma-plugin-" }.freeze
-    EXTENSION_PATTERN = /\b(activate|plugin)[ (]+:(\w+)/.freeze
+    # "activate :blog" is for middleman-blog, and "provider :github" is for omniauth-github.
+    EXTENSION_PREFIXES = {
+      "activate" => "middleman-", "omniauth" => "omniauth-", "plugin" => "puma-plugin-", "provider" => "omniauth-"
+    }.freeze
+    EXTENSION_PATTERN = /\b(#{EXTENSION_PREFIXES.keys.join('|')})[ (]+:(\w+)/.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
