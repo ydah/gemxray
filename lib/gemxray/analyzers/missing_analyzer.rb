@@ -13,7 +13,7 @@ module GemXray
 
         ruby_version = gemfile_parser.ruby_version
         bundled = missing_among(stdgems_client.bundled_gems_for(ruby_version), locked).filter_map do |name|
-          feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq)
+          feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq) { |candidate| provides?(name, candidate) }
           build_missing_result(name, path, "requires \"#{feature}\", which Ruby #{ruby_version} only bundles as a gem") if feature
         end
         dropped = missing_among(stdgems_client.dropped_gems_for(ruby_version) & ["cgi"], locked).filter_map do |name|
@@ -27,6 +27,12 @@ module GemXray
 
       def missing_among(names, locked)
         (names - locked.keys).reject { |name| config.whitelisted?(name) || config.ignore_gem?(name) }
+      end
+
+      # The file benchmark/ips, for example, is part of benchmark-ips instead of benchmark.
+      def provides?(name, feature)
+        paths = gem_metadata_resolver.require_paths_for(name)
+        paths.empty? || paths.include?(feature)
       end
 
       def full_cgi_usage

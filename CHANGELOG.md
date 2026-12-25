@@ -14,6 +14,7 @@
 - `unused` and `redundant` inspect gems from public GitHub repositories even when they are not installed, at the revision in the lockfile. Before, `unused` reported many of them although they are used.
 - When `unused` could not inspect a gem, it now says that the gem may not be installed.
 - `clean --auto-fix` no longer removes a gem when a Git submodule of the project is not checked out, because the code in it may use the gem.
+- `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
 - Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors. Before, `license` reported every gem that is not installed, and `unused` could not inspect them.
 - `--gemfile` accepts a Gemfile in another directory that reads files next to it, such as `ruby File.read(".ruby-version")`.
 

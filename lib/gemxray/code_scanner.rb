@@ -132,9 +132,10 @@ module GemXray
       end
 
       # Finds the first require of a library, as [feature, path], unless the project has a file of that name itself.
+      # The block decides about a feature below one of the libraries, which may belong to another gem.
       def required_feature(libraries)
         @require_locations.find do |feature, path|
-          libraries.any? { |library| feature == library || feature.start_with?("#{library}/") } &&
+          (libraries.include?(feature) || (feature.start_with?(*libraries.map { |library| "#{library}/" }) && yield(feature))) &&
             files.none? { |file| file.end_with?("/#{feature}.rb") } && executed?(feature, path)
         end
       end

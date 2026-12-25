@@ -36,6 +36,13 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan(files).map(&:gem_name)).to contain_exactly("net-smtp", "bigdecimal")
   end
 
+  it "leaves out features of other gems with a similar name" do
+    stub_installed_gems("csv" => { "csv.rb" => "", "csv/table.rb" => "" })
+
+    expect(scan({ "lib/export.rb" => %(require "csv/extra"\n) })).to be_empty
+    expect(scan({ "lib/export.rb" => %(require "csv/table"\n) }).map(&:gem_name)).to eq(["csv"])
+  end
+
   it "depends on the Ruby version" do
     expect(scan({ "lib/export.rb" => %(require "csv"\n) }, ruby_version: "3.3")).to be_empty
   end
