@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `unused` recognizes Puma plugins such as `plugin :statsd` for `puma-plugin-statsd`, `capybara` by feature and system specs, and `gmail_xoauth` by the name of its authentication method.
+
 ## 0.7.0 (2026-12-25)
 
 - Add `scan --ci --strict`, which also fails when a warning says that the scan is incomplete, for example because the advisories could not be downloaded.

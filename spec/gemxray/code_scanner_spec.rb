@@ -229,6 +229,9 @@ RSpec.describe GemXray::CodeScanner do
         "app/views/crops/index.csv.shaper" => "csv.headers :name\n",
         "app/uploads/reader.rb" => "file.read.detect_encoding!\n",
         "config/storage.yml" => "microsoft:\n  service: AzureBlob\n",
+        "config/puma.rb" => "plugin :statsd\n# plugin :heroku\n",
+        "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\n",
+        "spec/features/login_spec.rb" => "describe 'Login', type: :feature do\nend\n",
         "config/newrelic.yml" => "common:\n  app_name: shop\n",
         "app/assets/javascripts/list.jst.eco" => "<%= @name %>\n",
         "app/assets/javascripts/uploader.es6" => "class Uploader {}\n",
@@ -242,12 +245,13 @@ RSpec.describe GemXray::CodeScanner do
         snapshot = described_class.new(build_config(dir)).scan
         used = %w[
           paranoia pretender decent_exposure ptools babosa sass-rails eco babel-transpiler erb-format turbo_tests dynamic_form
-          wkhtmltopdf-binary redcarpet daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
+          wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
+          redcarpet puma-plugin-statsd gmail_xoauth capybara
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 

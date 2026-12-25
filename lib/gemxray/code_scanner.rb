@@ -29,13 +29,14 @@ module GemXray
       "azure-blob" => %w[AzureBlob],
       "babosa" => %w[to_slug],
       "bcrypt" => %w[has_secure_password BCrypt],
-      "capybara" => %w[driven_by],
+      "capybara" => ["driven_by", "RSpec.feature", "type: :feature", "type: :system"],
       "charlock_holmes" => %w[detect_encoding],
       "daemons" => %w[daemonize],
       "dalli" => %w[mem_cache_store],
       "decent_exposure" => %w[expose],
       "dynamic_form" => %w[error_message_on error_messages_for f.error_messages],
       "fog-aws" => %w[fog_credentials fog_provider],
+      "gmail_xoauth" => %w[XOAUTH XOAUTH2],
       "goldiloader" => %w[goldiload],
       "google-cloud-storage" => %w[GCS],
       "aws-sdk-s3" => %w[S3],
@@ -71,8 +72,9 @@ module GemXray
       ".scss" => %w[sass-rails sassc-rails],
       ".shaper" => %w[csv_shaper]
     }.freeze
-    # Middleman turns "activate :blog" into middleman-blog.
-    ACTIVATE_PATTERN = /\bactivate[ (]+:(\w+)/.freeze
+    # Middleman turns "activate :blog" into middleman-blog, and Puma turns "plugin :statsd" into puma-plugin-statsd.
+    EXTENSION_PREFIXES = { "activate" => "middleman-", "plugin" => "puma-plugin-" }.freeze
+    EXTENSION_PATTERN = /\b(activate|plugin)[ (]+:(\w+)/.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
@@ -311,9 +313,9 @@ module GemXray
     end
 
     def extensions_in(content)
-      return [] unless content.include?("activate")
+      return [] unless EXTENSION_PREFIXES.each_key.any? { |call| content.include?(call) }
 
-      content.scan(ACTIVATE_PATTERN).flatten.map { |name| "middleman-#{name}" }
+      content.scan(EXTENSION_PATTERN).map { |call, name| "#{EXTENSION_PREFIXES.fetch(call)}#{name}" }
     end
 
     def aliases_in(content)
