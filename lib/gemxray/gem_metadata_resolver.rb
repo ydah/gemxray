@@ -145,9 +145,16 @@ module GemXray
     end
 
     def build_profile(source)
-      roots = source.require_paths.map { |path| File.join(source.full_gem_path, path) }
-      files = roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }.first(MAX_FILES)
+      # The files of a package in the cache never change after its manifest was written.
+      return cached_profile(source, [[source.full_gem_path, MANIFEST]]) { inspect_files(source, files_of(source)) } if source.is_a?(RemotePackage)
+
+      files = files_of(source)
       cached_profile(source, files) { inspect_files(source, files) }
+    end
+
+    def files_of(source)
+      roots = source.require_paths.map { |path| File.join(source.full_gem_path, path) }
+      roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }.first(MAX_FILES)
     end
 
     # Reading the code of all gems takes most of the time of a scan, whereas it hardly ever changes.
@@ -332,7 +339,10 @@ module GemXray
       return unless exact_version?(version_requirement)
 
       directory = File.join(cache_extract_dir, "#{gem_name}-#{version_requirement}")
-      manifest = Dir["#{directory}{,-*}/#{MANIFEST}"].first
+      return read_package(directory) if File.file?(File.join(directory, MANIFEST))
+
+      # A package for one platform: "nokogiri-1.19.0-arm64-darwin".
+      manifest = Dir["#{directory}-*/#{MANIFEST}"].first
       read_package(File.dirname(manifest)) if manifest
     end
 
