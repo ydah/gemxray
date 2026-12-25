@@ -52,6 +52,7 @@ module GemXray
       "jdbc-sqlite3" => %w[sqlite3],
       "json_translate" => %w[translates],
       "kaminari" => %w[page_entries_info paginates_per],
+      "launchy" => %w[save_and_open_email save_and_open_page save_and_open_screenshot],
       "magiclabs-userstamp" => %w[model_stamper stampable],
       "maxminddb" => %w[geoip2],
       "mini_magick" => %w[has_one_attached has_many_attached],

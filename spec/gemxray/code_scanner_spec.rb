@@ -309,6 +309,12 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "recognizes launchy by the Capybara helper that opens it" do
+      with_project("Gemfile" => "", "spec/a_spec.rb" => "save_and_open_page\n") do |dir|
+        expect(described_class.new(build_config(dir)).scan.mentioned?("launchy")).to be(true)
+      end
+    end
+
     it "recognizes JDBC adapters by the adapter, but not by a file name" do
       names = %w[activerecord-jdbcsqlite3-adapter jdbc-sqlite3 sqlite3]
       mentioned = lambda do |code|

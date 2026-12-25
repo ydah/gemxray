@@ -15,10 +15,13 @@ module GemXray
       # Gems that these libraries load by themselves, without depending on them.
       OPTIONAL_BACKENDS = {
         "activerecord" => %w[mysql2 pg sqlite3 trilogy],
+        "capybara" => %w[launchy],
         "execjs" => %w[duktape mini_racer therubyracer therubyrhino],
+        "i18n-tasks" => %w[deepl-rb ruby-openai],
         "multi_json" => %w[fast_jsonparser oj yajl-ruby],
         "multi_xml" => %w[libxml-ruby nokogiri oga ox],
         "net-ssh" => %w[bcrypt_pbkdf ed25519 x25519],
+        "octokit" => %w[faraday-retry],
         "sequel" => %w[mysql2 pg sqlite3 tiny_tds trilogy],
         "sprockets" => %w[
           babel-transpiler closure-compiler coffee-script eco ejs jsminc sass sassc uglifier yui-compressor zopfli
