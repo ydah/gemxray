@@ -56,6 +56,7 @@ Other analyzers:
 - `version` no longer reports default gems that are only for other implementations of Ruby, such as `gem "psych", platforms: :jruby`, or a `zeitwerk` entry with a version requirement.
 - `unused` reports entries that only limit the version of another gem's dependency, such as `gem "rexml", ">= 3.4.2"`, or point it to a fork as `info` instead of `warning`, as `redundant` already did. They no longer fail `scan --ci` by default.
 - `deprecated` no longer reports gems whose original author handed them over to others, such as `inherited_resources`. It shows a notice to the end of its paragraph, which often names the successor, and finds more kinds of notices, such as `### Status: UNMAINTAINED`.
+- `license` and `archive` say what you can do about a finding. If a gem has several licenses, `license` also names those that you allow.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
 
 ### Fixed

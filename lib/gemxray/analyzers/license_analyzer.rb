@@ -36,7 +36,8 @@ module GemXray
           gem_entry: gem_entry,
           type: :license_unknown,
           severity: config.license_deny_unknown? ? :danger : :warning,
-          detail: "no license information found"
+          detail: "no license information found",
+          suggestion: "Look for the license in the repository of the gem, and #{acceptance_of(gem_entry)}"
         )
       end
 
@@ -45,15 +46,23 @@ module GemXray
         return if allowed.empty?
 
         matcher = LicenseMatcher.new
-        violating = licenses.reject { |license| matcher.match?(license, allowed) }
+        permitted, violating = licenses.partition { |license| matcher.match?(license, allowed) }
         return if violating.empty?
+
+        # Many gems with several licenses let their users choose, but the gemspec does not tell.
+        choice = " (the gem also names #{permitted.join(', ')}, which is allowed)" if permitted.any?
 
         build_result(
           gem_entry: gem_entry,
           type: :license_violation,
           severity: :danger,
-          detail: "license not in allowed list: #{violating.join(', ')}"
+          detail: "license not in allowed list: #{violating.join(', ')}#{choice}",
+          suggestion: "Replace the gem, add the license to license.allowed, or #{acceptance_of(gem_entry)}"
         )
+      end
+
+      def acceptance_of(gem_entry)
+        "accept it for this gem only with overrides.#{gem_entry.name}.ignore: [license]"
       end
     end
   end

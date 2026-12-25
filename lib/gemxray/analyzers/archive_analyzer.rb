@@ -24,7 +24,8 @@ module GemXray
             gem_entry: gem_entry,
             type: :archived,
             severity: :warning,
-            detail: "source repository is archived: #{owner_repo}"
+            detail: "source repository is archived: #{owner_repo}",
+            suggestion: "Look for a fork or an alternative that is maintained, or set archive.overrides if the project moved"
           )
         end
       end

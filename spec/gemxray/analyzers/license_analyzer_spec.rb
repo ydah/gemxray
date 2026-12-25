@@ -42,6 +42,17 @@ RSpec.describe GemXray::Analyzers::LicenseAnalyzer do
       end
     end
 
+    it "names the licenses that are allowed, too, and how to accept the others" do
+      with_project("Gemfile" => "") do |dir|
+        stub_fetcher(licenses: %w[Ruby GPL-2.0])
+        analyzer = build_analyzer(config: build_config(dir, license: { enabled: true, allowed: %w[Ruby MIT] }))
+        result = analyzer.analyze([build_gem_entry(name: "both")]).first
+
+        expect(result.reasons.first.detail).to eq("license not in allowed list: GPL-2.0 (the gem also names Ruby, which is allowed)")
+        expect(result.suggestion).to include("overrides.both.ignore: [license]")
+      end
+    end
+
     it "checks dependencies on request and names what brings them in" do
       lock = <<~LOCK
         PATH
