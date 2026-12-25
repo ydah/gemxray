@@ -22,7 +22,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, **collaborators)
-    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions)
+    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions, ruby_version: "3.4.0")
     allow(parser).to receive(:sets_source?) { |entry| entry.options.key?(:github) }
     described_class.new(
       config: config,
@@ -228,6 +228,50 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(unused.call("it { should with_tag(:p) }\n")).to be_empty
         expect(unused.call("it { expect(page).to respond_to(:p) }\nhave = { have_tag: 1 }\n")).to eq(["page_check"])
       end
+    end
+
+    it "doubts gems when the code uses a dependency that only unused gems install" do
+      stub_installed_gems(
+        "api_one" => { "api_one.rb" => "module ApiOne\nend\n" }, "api_two" => { "api_two.rb" => "module ApiTwo\nend\n" },
+        "http_kit" => { "http_kit.rb" => "module HttpKit\nend\n" }, "server" => { "server.rb" => "module Server\nend\n" }
+      )
+      lock = lambda do |server_dependency|
+        <<~LOCK
+          GEM
+            remote: https://rubygems.org/
+            specs:
+              api_one (1.0.0)
+                middle
+              api_two (1.0.0)
+                http_kit
+              http_kit (1.0.0)
+              json (2.9.1)
+              middle (1.0.0)
+                http_kit
+                json
+              server (1.0.0)
+          #{server_dependency}
+          PLATFORMS
+            ruby
+
+          DEPENDENCIES
+            api_one
+            api_two
+            server
+        LOCK
+      end
+      scan = lambda do |code, server_dependency = ""|
+        files = { "Gemfile" => %w[api_one api_two server].map { |name| %(gem "#{name}"\n) }.join, "Gemfile.lock" => lock.call(server_dependency), "app.rb" => code }
+        with_project(files) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["unused"], ruby_version: "3.4.0")).run.results.to_h { |result| [result.gem_name, result] }
+        end
+      end
+
+      results = scan.call("Server.run\nHttpKit.get\n")
+      expect(results.transform_values(&:severity)).to eq("api_one" => :warning, "api_two" => :warning)
+      expect(results.values.map { |result| result.reasons.first.detail }).to all(include("your code uses http_kit, which would no longer be installed"))
+      expect(scan.call("Server.run\nHttpKit.get\n", "      http_kit\n").values.map(&:severity)).to eq(%i[danger danger])
+      expect(scan.call(%(Server.run\nrequire "json"\n)).values.map(&:severity)).to eq(%i[danger danger])
     end
 
     it "reports gems that only have assets when the project mentions none of them" do

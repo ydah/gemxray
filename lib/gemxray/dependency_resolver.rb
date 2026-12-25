@@ -12,6 +12,14 @@ module GemXray
       Array(dependency_tree[gem_name]).map(&:name)
     end
 
+    # The given gems with all that they install, directly or through others.
+    def installed_by(gem_names)
+      installed = Set.new(gem_names)
+      queue = gem_names.dup
+      dependencies_of(queue.shift).each { |name| queue << name if installed.add?(name) } until queue.empty?
+      installed
+    end
+
     # Maps the gems that depend on this one to the versions they allow.
     def requirements_on(gem_name)
       dependency_tree.filter_map do |parent, edges|

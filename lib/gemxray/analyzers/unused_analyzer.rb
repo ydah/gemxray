@@ -54,14 +54,15 @@ module GemXray
       end
 
       def analyze(gems)
-        concurrent_filter_map(gems) do |gem_entry|
-          next if skipped?(gem_entry)
-          next if known_dev_tool?(gem_entry.name)
-          next if gem_used?(gem_entry, gems)
+        unused = concurrent_filter_map(gems) do |gem_entry|
+          gem_entry unless skipped?(gem_entry) || known_dev_tool?(gem_entry.name) || gem_used?(gem_entry, gems)
+        end
+        kept = dependency_resolver ? dependency_resolver.installed_by((gems - unused).map(&:name)) : []
 
+        concurrent_filter_map(unused) do |gem_entry|
           path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
           adjustment = adjusted_dependency(gem_entry, path[:gems][-2]) if path
-          blind_spot = adjustment || usage_blind_spot(gem_entry, gems, installed_anyway: !path.nil?)
+          blind_spot = adjustment || needed_dependency(gem_entry, kept) || usage_blind_spot(gem_entry, gems, installed_anyway: !path.nil?)
 
           build_result(
             gem_entry: gem_entry,
@@ -81,6 +82,22 @@ module GemXray
         return :info if adjustment
 
         gem_entry.development_group? || blind_spot ? :warning : :danger
+      end
+
+      # Without twilio-ruby, for example, code that uses Faraday fails if no other gem installs it.
+      def needed_dependency(gem_entry, kept)
+        return unless dependency_resolver
+
+        lost = dependency_resolver.installed_by([gem_entry.name]) - kept - [gem_entry.name] - default_gems
+        name = lost.find do |dependency|
+          code_snapshot.require_used?([dependency, dependency.tr("-", "/")]) ||
+            used_through_package?(dependency, gemfile_parser.resolved_version(dependency)&.to_s)
+        end
+        "your code uses #{name}, which would no longer be installed" if name
+      end
+
+      def default_gems
+        stdgems_client ? stdgems_client.default_gems_for(gemfile_parser.ruby_version) : []
       end
 
       def usage_blind_spot(gem_entry, gems, installed_anyway:)

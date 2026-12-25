@@ -63,6 +63,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 - `ed25519` when `ssh_data` is installed, and Markdown libraries such as `bluecloth` when YARD is installed
 - any gem when there is no Ruby code in the directory of the Gemfile, for example with `--gemfile gemfiles/rails.gemfile`
 - gems for which another gem looks with `defined?`, such as `elasticsearch` when Searchkick is installed, and `hiredis-client` when `redis-client` is
+- gems that install another gem which your code uses. For example, code that uses `Faraday` fails without `twilio-ruby` if no other gem installs `faraday`. `unused` names the other gem, so that you can add it to the Gemfile
 - gems with a command that someone may run by hand, such as `iodine`
 - gems that add themselves to a list of another library, such as `prawn-svg`, which adds the method `svg` to Prawn
 - gems with a method that can be called everywhere, such as `tp` from `table_print`
