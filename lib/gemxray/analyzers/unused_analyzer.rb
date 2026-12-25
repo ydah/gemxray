@@ -71,7 +71,7 @@ module GemXray
         path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
         (path ? adjusted_dependency(gem_entry, path[:gems][-2]) : undeclared_need(gem_entry, gems)) ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry)) ||
-          unconfirmed_dependency(gem_entry) || missing_submodule
+          unconfirmed_dependency(gem_entry) || missing_code
       end
 
       # Without the entry, the other gem would get a different version or the original instead of a fork.
@@ -85,6 +85,13 @@ module GemXray
         return unless gemfile_parser.locked_versions.empty? && adjusted_dependency(gem_entry, nil)
 
         "only a lockfile shows whether it adjusts a dependency of another gem"
+      end
+
+      def missing_code
+        # Gemfiles in a directory of their own, such as gemfiles, belong to code that is elsewhere.
+        return "there is no Ruby code in the directory of the Gemfile" if (code_snapshot.files - [config.gemfile_path]).empty?
+
+        missing_submodule
       end
 
       def missing_submodule

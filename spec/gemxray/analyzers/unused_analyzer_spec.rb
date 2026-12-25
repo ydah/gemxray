@@ -11,13 +11,13 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     )
   end
 
-  def build_snapshot(requires: Set.new, constants: Set.new, dependency_names: Set.new, mentions: Set.new)
+  def build_snapshot(requires: Set.new, constants: Set.new, dependency_names: Set.new, mentions: Set.new, files: ["app.rb"])
     GemXray::CodeScanner::Snapshot.new(
       requires: requires,
       constants: constants,
       dependency_names: dependency_names,
       mentions: mentions,
-      files: []
+      files: files
     )
   end
 
@@ -55,6 +55,20 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(results.first.gem_name).to eq("awesome_print")
         expect(results.first.reasons.first.type).to eq(:unused)
       end
+    end
+
+    it "is not certain when there is no code next to the Gemfile" do
+      stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+      files = { "gemfiles/rails.gemfile" => %(gem "fancy"\n), "gemfiles/rails.gemfile.lock" => "GEM\n  specs:\n    fancy (1.0.0)\n", "lib/a.rb" => "Fancy.call\n" }
+      scan = lambda do |extra|
+        with_project(files.merge(extra)) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["unused"], gemfile_path: File.join(dir, "gemfiles/rails.gemfile"))).run.results.first
+        end
+      end
+
+      expect(scan.call({}).reasons.first.detail).to include("no Ruby code in the directory of the Gemfile")
+      expect(scan.call({}).severity).to eq(:warning)
+      expect(scan.call("gemfiles/a.rb" => "").severity).to eq(:danger)
     end
 
     it "is not certain while the code of a submodule is missing" do
