@@ -87,23 +87,9 @@ module GemXray
 
         pinned_requirement = Gem::Requirement.new(gem_entry.version.split(","))
         resolved_version = gemfile_parser.resolved_version(gem_entry.name)
-        if resolved_version
-          return pinned_requirement.satisfied_by?(resolved_version) && requirement.satisfied_by?(resolved_version)
-        end
-
-        allowed_versions = sample_versions_for(gem_entry.version)
-
-        allowed_versions.any? do |version|
-          pinned_requirement.satisfied_by?(version) && requirement.satisfied_by?(version)
-        end
+        !resolved_version.nil? && pinned_requirement.satisfied_by?(resolved_version) && requirement.satisfied_by?(resolved_version)
       rescue ArgumentError
         false
-      end
-
-      def sample_versions_for(requirement_string)
-        versions = requirement_string.scan(/\d+(?:\.\d+)+/).map { |value| Gem::Version.new(value) }
-        versions << Gem::Version.new(requirement_string[/\d+(?:\.\d+)+/] || "0")
-        versions.uniq
       end
     end
   end
