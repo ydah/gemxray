@@ -21,7 +21,7 @@ $ gemxray scan --format json --ci --fail-on danger
 
 | Option | Description |
 | --- | --- |
-| `-f`, `--format FORMAT` | `terminal` (default), `json`, `yaml`, `github`, or `overrides`. See [Output formats](../output/). |
+| `-f`, `--format FORMAT` | `terminal` (default), `json`, `yaml`, `github`, `sarif`, or `overrides`. See [Output formats](../output/). |
 | `--ci` | Exit with status 1 when a finding reaches the `--fail-on` level. |
 | `--fail-on LEVEL` | Lowest severity that fails a `--ci` run: `info`, `warning` (default), or `danger`. |
 | `--strict` | Fail a `--ci` run also when gemxray prints a warning, for example because it could not download the advisories. |

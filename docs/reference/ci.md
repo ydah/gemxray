@@ -45,6 +45,24 @@ jobs:
 
 Set `ruby-version` to the version of your project, or leave it out if you have a `.ruby-version` file.
 
+## GitHub code scanning
+
+Annotations belong to a single run. To keep track of findings and dismiss them one by one, upload them to [code scanning](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning). Replace the last step of the workflow above with these:
+
+{% raw %}
+```yaml
+      - run: gemxray scan --format sarif > gemxray.sarif
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: gemxray.sarif
+          category: gemxray
+```
+{% endraw %}
+
+The job also needs the permission `security-events: write`. When you dismiss a vulnerable gem, a vulnerability that is found later still opens a new alert.
+
 ## Other CI services
 
 Only the exit status matters, so any service works:

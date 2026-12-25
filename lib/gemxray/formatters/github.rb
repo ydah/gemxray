@@ -7,6 +7,12 @@ module GemXray
     class Github
       LEVELS = { danger: "error", warning: "warning", info: "notice" }.freeze
 
+      # Findings are matched against paths relative to the repository root.
+      def self.relative_path(path)
+        root = ENV["GITHUB_WORKSPACE"].to_s.empty? ? Dir.pwd : ENV["GITHUB_WORKSPACE"]
+        path.delete_prefix("#{root}/")
+      end
+
       def initialize(gemfile_path:)
         @gemfile_path = gemfile_path
       end
@@ -38,18 +44,12 @@ module GemXray
       end
 
       def annotation(result)
-        properties = { file: relative_path(result.gemfile_path || @gemfile_path), line: result.gemfile_line, endLine: result.gemfile_end_line,
+        properties = { file: self.class.relative_path(result.gemfile_path || @gemfile_path), line: result.gemfile_line, endLine: result.gemfile_end_line,
                        title: "#{result.gem_name} (#{result.type_label})" }.compact
         message = [*result.reasons.map(&:detail), result.suggestion].join("\n")
         attributes = properties.map { |key, value| "#{key}=#{escape_property(value)}" }.join(",")
 
         "::#{LEVELS.fetch(result.severity)} #{attributes}::#{escape(message)}"
-      end
-
-      # Annotations are matched against paths relative to the repository root.
-      def relative_path(path)
-        root = ENV["GITHUB_WORKSPACE"].to_s.empty? ? Dir.pwd : ENV["GITHUB_WORKSPACE"]
-        path.delete_prefix("#{root}/")
       end
 
       def escape(value)

@@ -12,6 +12,7 @@ Select a format with `--format` or the `format` setting.
 | `json` | Scripts and other tools. |
 | `yaml` | The same data as `json`, in YAML. |
 | `github` | Annotations in GitHub Actions. |
+| `sarif` | GitHub code scanning and other tools that import SARIF. |
 | `overrides` | Settings that ignore the current findings. |
 
 The report goes to standard output. Warnings about the run itself, such as a failed request, go to standard error.
@@ -82,6 +83,12 @@ $ gemxray scan --format json | jq -r '.results[] | select(.severity == "danger")
 ```
 
 [Continuous integration](../ci/) has a complete workflow.
+
+## SARIF
+
+`--format sarif` prints the findings in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html), a format that many tools can import. Findings about a gem that is not in the Gemfile are reported on its first line.
+
+[GitHub code scanning](../ci/#github-code-scanning) shows how to upload the report.
 
 ## Overrides
 
