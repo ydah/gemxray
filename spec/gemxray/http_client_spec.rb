@@ -113,6 +113,22 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "tries once more after an error of the server, but not after other refusals" do
+    routes = { "/down" => [503, ""], "/refused" => [400, ""] }
+    recovering = [[502, ""], [200, "ok"]]
+    allow(routes).to receive(:fetch).and_call_original
+    allow(routes).to receive(:fetch).with("/unsteady", anything) { recovering.shift }
+    with_server(routes) do |base, requests|
+      expect(client.get("#{base}/unsteady").body).to eq("ok")
+      expect(client.failures).to be_empty
+      expect(client.get("#{base}/down").error).to eq("HTTP 503")
+      expect(client.get("#{base}/refused").error).to eq("HTTP 400")
+
+      expect(Array.new(requests.size) { requests.pop.first }.tally).to eq("/unsteady" => 2, "/down" => 2, "/refused" => 1)
+      expect(client.failures).to eq(["127.0.0.1", "HTTP 503"] => 1, ["127.0.0.1", "HTTP 400"] => 1)
+    end
+  end
+
   it "does not send the GitHub token to other hosts" do
     with_server("/a" => [200, ""]) do |base, requests|
       client.get("#{base}/a", token: "secret")

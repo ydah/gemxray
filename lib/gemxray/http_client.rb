@@ -11,6 +11,8 @@ module GemXray
   class HttpClient
     MAX_REDIRECTS = 5
     MAX_ATTEMPTS = 2
+    # An overloaded server needs a moment, but nobody should wait long for one that is down.
+    RETRY_DELAY = 0.5
     TIMEOUT = 10
     GITHUB_API_HOST = "api.github.com"
     RATE_LIMITED = "rate limit exceeded"
@@ -135,13 +137,15 @@ module GemXray
 
     def perform(uri, token)
       attempts = 0
-      begin
+      loop do
         attempts += 1
         throttle(uri.host)
-        with_connection(uri) { |connection| connection.request(build_request(uri, token)) }
+        response = with_connection(uri) { |connection| connection.request(build_request(uri, token)) }
+        return response unless response.is_a?(Net::HTTPServerError) && attempts < MAX_ATTEMPTS
+
+        sleep(RETRY_DELAY)
       rescue SystemCallError, IOError, Timeout::Error
-        retry if attempts < MAX_ATTEMPTS
-        raise
+        raise if attempts >= MAX_ATTEMPTS
       end
     end
 

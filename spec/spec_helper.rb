@@ -232,6 +232,7 @@ RSpec.configure do |config|
   # Examples must not depend on the network; those that need a response stub it themselves.
   config.before do
     stub_const("GemXray::HttpClient::MIN_INTERVALS", {})
+    stub_const("GemXray::HttpClient::RETRY_DELAY", 0)
     offline = SocketError.new("network access is disabled in specs")
     allow(Net::HTTP).to receive(:start).and_raise(offline)
     allow(Net::HTTP).to receive(:get_response).and_raise(offline)

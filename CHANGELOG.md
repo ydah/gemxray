@@ -58,6 +58,7 @@ Other analyzers:
 
 ### Fixed
 
+- When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - Ctrl-C stops gemxray without printing a Ruby backtrace.
 - A setting without a value, such as `enabled:` in the section `security`, keeps its default. Before, this turned off the analyzer.
 - gemxray stops at settings of the wrong kind, such as `threshold_days: two` or `security: false`, and says what it expects. It also warns about unknown settings in `overrides.<gem>`.
