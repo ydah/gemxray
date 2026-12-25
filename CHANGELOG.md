@@ -7,6 +7,7 @@
 - If you created `.gemxray.yml` with `gemxray init`, look for entries about `puma`, `bootsnap`, and `tzinfo-data` that you did not add yourself, and remove them. They hide all findings about these gems, even vulnerabilities. `init` now writes its examples as comments.
 - `scan --ci` may fail because of new `warning` findings about gems that only have JavaScript, CSS, or image files. Remove such a gem if you do not need it, or [silence the finding](https://ydah.github.io/gemxray/reference/configuration/#silence-a-finding).
 - gemxray stops at settings of the wrong kind, such as `threshold_days: two`, `security: false`, or `enabled: "no"`, and says what it expects. Write `true` or `false` without quotes.
+- More unused libraries are a `danger` instead of a `warning`. `scan --ci --fail-on danger` may fail because of them, and `clean --auto-fix` removes them. Preview the changes with `gemxray clean --auto-fix --dry-run`.
 - Some findings are `info` instead of `warning` now and no longer fail `scan --ci` by default. These are redundant gems that your project uses directly, and entries that only limit the version of another gem's dependency or point it to a fork, such as `gem "rexml", ">= 3.4.2"`.
 
 ### Added
@@ -33,6 +34,7 @@
 
 ### Fewer wrong findings
 
+- Many unused libraries, such as `faraday`, `jwt`, and `rubyzip`, are now a `danger` instead of a `warning`, so `clean --auto-fix` can remove them. gemxray took a check such as `NAMES.include?(name)` in the code of a gem for a sign that the gem extends other code.
 - `unused` accepts gems that only load another gem into Rails, such as `dotenv-rails` and `rails_12factor`.
 - `unused` reads the code of gems that ship with Ruby, and of the few gems with an unusual load path, such as `php-serialize`. Before, it could not tell whether these are used.
 - A gem that another gem installs as well is only a `warning` if the project has an `Appraisals` file, because older versions of the other gem may not install it.
@@ -61,6 +63,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 - `ed25519` when `ssh_data` is installed, and Markdown libraries such as `bluecloth` when YARD is installed
 - any gem when there is no Ruby code in the directory of the Gemfile, for example with `--gemfile gemfiles/rails.gemfile`
 - gems for which another gem looks with `defined?`, such as `elasticsearch` when Searchkick is installed, and `hiredis-client` when `redis-client` is
+- gems with a command that someone may run by hand, such as `iodine`
 - gems with a method that can be called everywhere, such as `tp` from `table_print`
 - any gem while a Git submodule of the project is not checked out, because the code in it may use the gem
 - any gem while a part of the code cannot be read, for example because a directory in `scan_dirs` does not exist

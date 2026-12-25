@@ -15,7 +15,8 @@ module GemXray
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
     # A method outside of any module, such as "def tp", can be called everywhere.
     EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|<\s*(?:::)?ActiveModel::(?:Each)?Validator\b|\bclass\s*<<\s*(?:::)?[A-Z]|
-                         \b[A-Z][\w:]*\.(?:singleton_class\.)?(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b|
+                         \b[A-Z][\w:]*\.(?:singleton_class\.)?(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b(?!\?)|
+                         \b[a-z]\w*\.prepend[ (]+[A-Za-z:]|
                          \ndef[ ](?!self\.)/x.freeze
     # Calls such as Host.register(Plugin), and settings such as Tool.command = "path".
     REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_|register)\w*|\n[ \t]*+([A-Z][\w:]*)\.\w+[ \t]*=(?![=~>])/.freeze
@@ -117,7 +118,9 @@ module GemXray
       return "the gem could not be inspected and may not be installed" unless profile
       return "the gem contains no Ruby code" if profile.require_paths.empty?
 
-      "the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?
+      return "the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?
+
+      "someone may run its command #{profile.executables.first} by hand" if profile.executables.any?
     end
 
     private

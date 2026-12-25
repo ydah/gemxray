@@ -233,14 +233,21 @@ RSpec.describe GemXray::GemMetadataResolver do
       "deadlock_retry" => { "deadlock_retry.rb" => "module DeadlockRetry\nend\nActiveRecord::Base.singleton_class.prepend(DeadlockRetry)\n" },
       "defaults" => { "defaults.rb" => "module Defaults\nend\nclass << ActiveRecord::Base\n  def defaults; end\nend\n" },
       "printer" => { "printer.rb" => "class Printer\nend\ndef tp(data); end\n" },
-      "registry" => { "registry.rb" => "class Registry\nend\ndef self.registry; end\nRegistry.register(:default)\nRegistry.size = 1\n# Other.size = 1\nRack::Mime == 1\n" }
+      "comments" => { "comments.rb" => "module Comments\nend\ntarget = 'ActiveRecord::Base'.constantize\ntarget.prepend Comments\n" },
+      "registry" => { "registry.rb" => "NAMES.include?(1)\npath.prepend('/')\nclass Registry\nend\ndef self.registry; end\nRegistry.register(:default)\nRegistry.size = 1\n# Other.size = 1\nRack::Mime == 1\n" }
     )
     resolver = described_class.new
 
-    extensions = %w[native_patch grouping hooked login tracker tool_vendored form_errors isbn helpers deadlock_retry defaults printer]
+    extensions = %w[native_patch grouping hooked login tracker tool_vendored form_errors isbn helpers deadlock_retry defaults printer comments]
     expect(extensions.reject { |name| resolver.usage_blind_spot(name).to_s.include?("extends other code") }).to eq([])
     expect(resolver.usage_blind_spot("registry")).to be_nil
     expect(resolver.usage_blind_spot("private_gem")).to include("could not be inspected")
+  end
+
+  it "doubts that a gem with a command is unused, because someone may run it by hand" do
+    stub_installed_gems({ "server" => { "server.rb" => "class Server\nend\n" } }, ["serve"])
+
+    expect(described_class.new.usage_blind_spot("server")).to eq("someone may run its command serve by hand")
   end
 
   def build_remote_gem(dir, name, version, require_path: "lib")
