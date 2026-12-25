@@ -26,6 +26,21 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
         expect(advisories.first.title).to eq("Directory traversal")
       end
     end
+
+    it "tells which advisories could not be read and uses the others" do
+      with_project(
+        "db/gems/rack/a.yml" => "gem: rack\ncve: 2099-1\ntitle: Broken: colon\n",
+        "db/gems/rack/b.yml" => "gem: rack\nghsa: aaaa-bbbb-cccc\npatched_versions:\n  - \"=> 9\"\n",
+        "db/gems/rack/c.yml" => "",
+        "db/gems/rack/d.yml" => "gem: rack\ncve: 2099-4\npatched_versions:\n  - \">= 9\"\n"
+      ) do |dir|
+        warnings = []
+        fetcher = described_class.new(advisory_db_path: File.join(dir, "db"), warnings: warnings)
+
+        expect(fetcher.fetch("rack").map(&:identifier)).to eq(["CVE-2099-4"])
+        expect(warnings).to match([/\Aadvisory 2099-1 for rack could not be read/, /\Aadvisory aaaa-bbbb-cccc for rack .*=> 9/, /\Aadvisory for rack/])
+      end
+    end
   end
 
   describe "downloaded database" do

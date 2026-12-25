@@ -9,7 +9,8 @@ module GemXray
         fetcher = SecurityAdvisoryFetcher.new(
           advisory_db_path: config.security_advisory_db_path,
           cache_ttl: config.cache_ttl,
-          http: http
+          http: http,
+          warnings: warnings
         )
         locked_versions = gemfile_parser.locked_versions
         ignored = config.security_ignored_advisories

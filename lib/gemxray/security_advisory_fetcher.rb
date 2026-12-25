@@ -50,8 +50,6 @@ module GemXray
         return false if patched_versions.any? && requirement_set_satisfied?(patched_versions, gem_version)
 
         true
-      rescue ArgumentError, Gem::Requirement::BadRequirementError
-        false
       end
 
       # The rating scale of CVSS 3 and 4. Older scores use it as well.
@@ -93,21 +91,22 @@ module GemXray
     end
 
     def initialize(advisory_db_path: nil, cache_dir: File.join(Dir.home, ".gemxray", "cache", "security"),
-                   cache_ttl: CACHE_TTL, http: HttpClient.new)
+                   cache_ttl: CACHE_TTL, http: HttpClient.new, warnings: [])
       @advisory_db_path = advisory_db_path.to_s
       @cache_dir = cache_dir
       @cache_ttl = cache_ttl.to_i
       @http = http
+      @warnings = warnings
     end
 
     # An unavailable database raises, because an empty answer would read as "not vulnerable".
     def fetch(gem_name)
-      documents_for(gem_name.to_s).filter_map { |body| parse_advisory(body) }
+      documents_for(gem_name.to_s).filter_map { |body| parse_advisory(gem_name, body) }
     end
 
     private
 
-    attr_reader :advisory_db_path, :cache_dir, :cache_ttl, :http
+    attr_reader :advisory_db_path, :cache_dir, :cache_ttl, :http, :warnings
 
     def documents_for(gem_name)
       return database.fetch(gem_name, []) if advisory_db_path.empty?
@@ -165,9 +164,10 @@ module GemXray
       File.join(cache_dir, "ruby-advisory-db.json")
     end
 
-    def parse_advisory(body)
+    # Skipping an advisory without a word would read as "not vulnerable", too.
+    def parse_advisory(gem_name, body)
       payload = YAML.safe_load(body, permitted_classes: [Date, Time], aliases: true)
-      return unless payload.is_a?(Hash)
+      raise ArgumentError, "it is not a mapping" unless payload.is_a?(Hash)
 
       Advisory.new(
         gem_name: payload["gem"],
@@ -181,12 +181,14 @@ module GemXray
         unaffected_versions: version_list(payload["unaffected_versions"]),
         cvss: payload.values_at("cvss_v4", "cvss_v3", "cvss_v2").grep(Numeric).first&.to_f
       )
-    rescue Psych::Exception
+    rescue Psych::Exception, ArgumentError => e
+      name = ["advisory", body[/^(?:cve|ghsa|id):\s*(\S+)/, 1]].compact.join(" ")
+      warnings << "#{name} for #{gem_name} could not be read, so it was not checked: #{e.message}"
       nil
     end
 
     def version_list(value)
-      Array(value).map(&:to_s).map(&:strip).reject(&:empty?)
+      Array(value).map(&:to_s).map(&:strip).reject(&:empty?).each { |text| Gem::Requirement.new(text.split(",")) }
     end
   end
 end

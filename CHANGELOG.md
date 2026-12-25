@@ -57,6 +57,7 @@ Other analyzers:
 
 ### Fixed
 
+- `security` warns when it cannot read an advisory, for example because of a typo in your own copy of the database (`advisory_db_path`). Before, it skipped the advisory without a word.
 - `pr` no longer tells you to delete the branch when the pull request was created but GitHub refused a label or a reviewer. It prints a warning instead. It also explains connection errors.
 - On Windows, `clean` keeps the line endings of the Gemfile. Before, it changed those of the whole file if they were not CRLF. gemxray is now tested on Windows as well.
 - When `whitelist` or `severity: ignore` hides a gem with known vulnerabilities, a warning says so. Add `ignore: [security]` for the gem to accept them.
