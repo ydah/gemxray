@@ -64,6 +64,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 - any gem when there is no Ruby code in the directory of the Gemfile, for example with `--gemfile gemfiles/rails.gemfile`
 - gems for which another gem looks with `defined?`, such as `elasticsearch` when Searchkick is installed, and `hiredis-client` when `redis-client` is
 - gems with a command that someone may run by hand, such as `iodine`
+- gems that add themselves to a list of another library, such as `prawn-svg`, which adds the method `svg` to Prawn
 - gems with a method that can be called everywhere, such as `tp` from `table_print`
 - any gem while a Git submodule of the project is not checked out, because the code in it may use the gem
 - any gem while a part of the code cannot be read, for example because a directory in `scan_dirs` does not exist

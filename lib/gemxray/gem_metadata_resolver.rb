@@ -18,8 +18,8 @@ module GemXray
                          \ndef[ ](?!self\.)[a-z]/x.freeze
     EXTENDED_PATTERN = /(?<![$:\w])(?:::)?([A-Z][\w:]*)\.(?:singleton_class\.)?(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b(?!\?)|
                         \bclass\s*<<\s*(?:::)?([A-Z][\w:]*)/x.freeze
-    # Calls such as Host.register(Plugin), and settings such as Tool.command = "path".
-    REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_|register)\w*|\n[ \t]*+([A-Z][\w:]*)\.\w+[ \t]*=(?![=~>])/.freeze
+    # Calls such as Host.register(Plugin), settings such as Tool.command = "path", and lists such as Host.extensions << Plugin.
+    REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_|register)\w*|\n[ \t]*+([A-Z][\w:]*)\.\w+[ \t]*(?:=(?![=~>])|<<)/.freeze
     ASSIGNED_CONSTANT_PATTERN = /\n[ \t]*+([A-Z]\w*)[ \t]*=/.freeze
     METHOD_DEFINITION_PATTERN = /(?:\bdef (?:self\.)?|\balias(?:_method)?[ (]+:?|\bMatchers\.define[ (]+:)([a-z][a-z0-9]*_\w+)/.freeze
     # Asks for a library that may be there: defined?(Elasticsearch::Client).
@@ -241,9 +241,10 @@ module GemXray
     end
 
     # A gem that adds itself to the registry of another library is used under the name it registers.
+    # Translations for I18n are only for the gem itself.
     def registers_elsewhere?(contents, constants)
       own = constants.flat_map { |name| [name, name.split("::").last] } + contents.flat_map { |content| content.scan(ASSIGNED_CONSTANT_PATTERN).flatten }
-      contents.any? { |content| (content.scan(REGISTRATION_PATTERN).flatten.compact - own).any? }
+      contents.any? { |content| (content.scan(REGISTRATION_PATTERN).flatten.compact - own - %w[I18n]).any? }
     end
 
     def installed_spec_for(gem_name, version_requirement)
