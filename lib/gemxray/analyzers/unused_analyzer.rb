@@ -23,6 +23,7 @@ module GemXray
         "net-ssh" => %w[bcrypt_pbkdf ed25519 x25519],
         "octokit" => %w[faraday-retry],
         "rack" => %w[falcon puma thin webrick],
+        "redis-client" => %w[hiredis-client],
         "sequel" => %w[mysql2 pg sqlite3 tiny_tds trilogy],
         "sprockets" => %w[
           babel-transpiler closure-compiler coffee-script eco ejs jsminc sass sassc uglifier yui-compressor zopfli
@@ -137,9 +138,17 @@ module GemXray
         requirer = other_gems_with(:requires_of, features_of(gem_entry), gem_entry, gems).first
         return "#{requirer} requires it without declaring the dependency" if requirer
 
-        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
-        user = other_gems_with(:optional_constants_of, constants, gem_entry, gems).grep_v(MONITORING_GEMS).first
+        user = other_gems_with(:optional_constants_of, main_constants_of(gem_entry), gem_entry, gems).grep_v(MONITORING_GEMS).first
         "#{user} uses it when it is installed" if user
+      end
+
+      # Gems can add to constants of others, such as TZInfo in icalendar. Their own have the name of the gem or hold most of its code.
+      def main_constants_of(gem_entry)
+        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        namespaces = constants.group_by { |name| name[/\A\w+/].downcase }
+        largest = namespaces.max_by { |_name, members| members.length }&.first
+        name = gem_entry.name.downcase.delete("-_")
+        namespaces.select { |namespace, _members| namespace == largest || name.start_with?(namespace) }.values.flatten
       end
 
       def other_gems_with(need, names, gem_entry, gems)

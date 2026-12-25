@@ -247,10 +247,10 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     end
 
     it "only warns about gems for which another gem looks, unless that just monitors them" do
-      findings = lambda do |other|
+      findings = lambda do |other, constant = "FanCy::Client"|
         stub_installed_gems(
-          { other => { "#{other}.rb" => "def client\n  :fancy if defined?(::Fancy::Client)\nend\n" },
-            "fancy" => { "fancy.rb" => "module Fancy\n  class Client\n  end\nend\n" } }
+          { other => { "#{other}.rb" => "def client\n  :fancy if defined?(::#{constant})\nend\n" },
+            "fancy" => { "fancy.rb" => "module FanCy\n  class Client\n  end\nend\nmodule Zones\nend\n" } }
         )
         with_project("Gemfile" => "") do |dir|
           analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new([other])))
@@ -261,6 +261,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       expect(findings.call("search").map { |result| [result.gem_name, result.severity] }).to eq([["fancy", :warning]])
       expect(findings.call("search").first.reasons.first.detail).to include("search uses it when it is installed")
       expect(findings.call("sentry-ruby").map(&:severity)).to eq([:danger])
+      expect(findings.call("search", "Zones").map(&:severity)).to eq([:danger])
     end
 
     it "only warns about gems that another gem requires without declaring them" do
