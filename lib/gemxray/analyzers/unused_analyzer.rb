@@ -108,6 +108,9 @@ module GemXray
         # Gemfiles in a directory of their own, such as gemfiles, belong to code that is elsewhere.
         return "there is no Ruby code in the directory of the Gemfile" if (code_snapshot.files - [config.gemfile_path]).empty?
 
+        path = code_snapshot.unreadable.first
+        return "#{path.delete_prefix("#{config.project_root}/")} could not be read" if path
+
         missing_submodule
       end
 

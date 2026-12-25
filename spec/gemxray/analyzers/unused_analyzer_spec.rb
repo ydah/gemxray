@@ -85,6 +85,25 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       expect(severity.call("vendor/grammars").severity).to eq(:danger)
     end
 
+    it "is not certain while a part of the code could not be read" do
+      finding = lambda do |unreadable: nil, link: nil, **options|
+        with_project("Gemfile" => "", "lib/a.rb" => "1", "lib/secret.rb" => "1") do |dir|
+          File.symlink(File.join(dir, "nowhere.rb"), File.join(dir, "lib", link)) if link
+          allow(File).to receive(:read).and_call_original
+          allow(File).to receive(:read).with(File.join(dir, unreadable), any_args).and_raise(Errno::EACCES) if unreadable
+          stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+          config = build_config(dir, **options)
+          build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan).analyze([build_gem_entry(name: "fancy")]).first
+        end
+      end
+
+      expect(finding.call.severity).to eq(:danger)
+      expect(finding.call(link: "gone.rb").severity).to eq(:danger) unless Gem.win_platform?
+      expect(finding.call(unreadable: "lib/secret.rb").severity).to eq(:warning)
+      expect(finding.call(unreadable: "lib/secret.rb").reasons.first.detail).to include("because lib/secret.rb could not be read")
+      expect(finding.call(scan_dirs: ["../shard"]).reasons.first.detail).to match(%r{because \S*shard could not be read})
+    end
+
     it "does not report gems that are required in code" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir)

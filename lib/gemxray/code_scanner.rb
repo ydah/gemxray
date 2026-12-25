@@ -124,16 +124,17 @@ module GemXray
     end
 
     class Snapshot
-      attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :files
+      attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :files, :unreadable
 
       def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, method_names: Set.new,
-                     require_locations: [])
+                     require_locations: [], unreadable: [])
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
         @mentions = mentions
         @method_names = method_names
         @files = files
+        @unreadable = unreadable
         @require_locations = require_locations
         @require_index = expand_prefixes(requires, "/").to_set
         @constant_index = expand_prefixes(constants, "::").to_set { |name| constant_key(name) }
@@ -211,6 +212,7 @@ module GemXray
       @config = config
       @alias_patterns = ALIAS_PATTERNS.slice(*gem_names, *MENTION_ALIASES.values_at(*gem_names).flatten)
       @asset_gems = Set.new
+      @unreadable = []
     end
 
     def scan
@@ -224,7 +226,9 @@ module GemXray
         mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) }),
         method_names: collect(payloads, :method_names),
         files: files,
-        require_locations: require_locations(payloads)
+        require_locations: require_locations(payloads),
+        # A link to a file that does not exist hides nothing.
+        unreadable: @unreadable + (files - payloads.map { |payload| payload.fetch(:path) }).select { |path| File.file?(path) }
       )
     end
 
@@ -244,7 +248,7 @@ module GemXray
     end
 
     def scan_files
-      extra = config.scan_dirs.map { |dir| File.expand_path(dir, config.project_root) }.select { |dir| Dir.exist?(dir) }
+      extra = config.scan_dirs.map { |dir| File.expand_path(dir, config.project_root) }
       ([config.project_root, *extra].flat_map { |dir| source_files_in(dir) } + root_glob("Gemfile")).uniq
     end
 
@@ -295,6 +299,7 @@ module GemXray
         pruned?(path) ? [] : source_files_at(path)
       end
     rescue SystemCallError
+      @unreadable << directory
       []
     end
 
