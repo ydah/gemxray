@@ -86,7 +86,7 @@ module GemXray
     # Explains why a missing reference does not prove that the gem is unused, or nil when it does.
     def usage_blind_spot(gem_name, version_requirement: nil)
       profile = profile_for(gem_name, version_requirement)
-      return "the gem could not be inspected" unless profile
+      return "the gem could not be inspected and may not be installed" unless profile
 
       "the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?
     end

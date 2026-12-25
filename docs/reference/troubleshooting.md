@@ -12,6 +12,8 @@ gemxray reads code without running it. It can miss a gem that is only used in on
 - by a file in a directory that is left out, such as `vendor`
 - by a program outside the project
 
+If the report says that the gem could not be inspected, run `bundle install` and scan again. gemxray can download gems from RubyGems.org to inspect them, but not gems from GitHub or a private server.
+
 If the code is in a directory that gemxray leaves out, add it to `scan_dirs`. Otherwise keep the gem with an override:
 
 ```yaml

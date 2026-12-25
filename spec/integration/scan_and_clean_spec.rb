@@ -191,7 +191,7 @@ RSpec.describe "scan and clean integration" do
       end
 
       expect(scan).not_to include("local_one")
-      expect(scan).to include("broken (unused)", "the gem could not be inspected")
+      expect(scan).to include("broken (unused)", "the gem could not be inspected and may not be installed")
       expect(licenses).to match(/local_one\s+1\.0\s+MIT/)
     end
   end
