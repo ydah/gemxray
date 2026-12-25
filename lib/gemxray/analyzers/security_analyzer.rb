@@ -100,14 +100,16 @@ module GemXray
           type: :security_vulnerability,
           severity: severity_of(first),
           detail: detail_for(gem_entry, version, first),
-          suggestion: suggestion_for(gem_entry, fix, gems)
+          suggestion: suggestion_for(gem_entry, fix, gems),
+          cvss: first.cvss
         )
 
         rest.each do |advisory|
           result.add_reason(
             type: :security_vulnerability,
             severity: severity_of(advisory),
-            detail: detail_for(gem_entry, version, advisory)
+            detail: detail_for(gem_entry, version, advisory),
+            cvss: advisory.cvss
           )
         end
 

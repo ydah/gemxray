@@ -108,18 +108,12 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
-    it "sorts results by severity then gem name" do
+    it "sorts the results" do
       with_project(sample_project_files) do |dir|
-        config = build_config(dir)
-        report = described_class.new(config).run
+        keys = described_class.new(build_config(dir)).run.results.map(&:sort_key)
 
-        severities = report.results.map(&:severity_order)
-        expect(severities).to eq(severities.sort)
-
-        report.results.chunk(&:severity_order).each do |_order, group|
-          names = group.map(&:gem_name)
-          expect(names).to eq(names.sort)
-        end
+        expect(keys.length).to be > 1
+        expect(keys).to eq(keys.sort)
       end
     end
 

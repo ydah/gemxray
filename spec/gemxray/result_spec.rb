@@ -96,20 +96,15 @@ RSpec.describe GemXray::Result do
     end
   end
 
-  describe "#severity_order" do
-    it "returns 0 for danger" do
-      result = build_result(severity: :danger)
-      expect(result.severity_order).to eq(0)
-    end
+  describe "#sort_key" do
+    it "puts serious findings first, then those with a high CVSS score" do
+      findings = [["a", :warning, 9.9], ["b", :danger, nil], ["c", :danger, 5.0], ["d", :danger, 7.5], ["e", :danger, nil], ["f", :info, nil]]
+      results = findings.map do |gem_name, severity, cvss|
+        described_class.new(gem_name: gem_name).add_reason(type: :unused, detail: "x", severity: severity)
+                       .merge!(described_class.new(gem_name: gem_name).add_reason(type: :x, detail: "y", severity: severity, cvss: cvss))
+      end
 
-    it "returns 1 for warning" do
-      result = build_result(severity: :warning)
-      expect(result.severity_order).to eq(1)
-    end
-
-    it "returns 2 for info" do
-      result = build_result(severity: :info)
-      expect(result.severity_order).to eq(2)
+      expect(results.shuffle.sort_by(&:sort_key).map(&:gem_name)).to eq(%w[d c b e a f])
     end
   end
 

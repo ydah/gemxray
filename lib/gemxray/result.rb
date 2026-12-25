@@ -6,9 +6,9 @@ module GemXray
     # Only these reasons mean the project works without the entry; every other finding concerns a gem still in use.
     CLEANUP_REASON_TYPES = %i[unused redundant version_redundant].freeze
 
-    Reason = Struct.new(:type, :detail, :severity, keyword_init: true) do
+    Reason = Struct.new(:type, :detail, :severity, :cvss, keyword_init: true) do
       def to_h
-        { type: type.to_s, detail: detail }
+        { type: type.to_s, detail: detail, cvss: cvss }.compact
       end
     end
 
@@ -51,15 +51,15 @@ module GemXray
       @severity = severity || infer_severity
     end
 
-    def add_reason(type:, detail:, severity:)
-      reasons << Reason.new(type: type.to_sym, detail: detail, severity: severity.to_sym)
+    def add_reason(type:, detail:, severity:, cvss: nil)
+      reasons << Reason.new(type: type.to_sym, detail: detail, severity: severity.to_sym, cvss: cvss)
       self.severity = infer_severity
       self
     end
 
     def merge!(other)
       other.reasons.each do |reason|
-        add_reason(type: reason.type, detail: reason.detail, severity: reason.severity)
+        add_reason(type: reason.type, detail: reason.detail, severity: reason.severity, cvss: reason.cvss)
       end
       @locations |= other.locations
       self.gemfile_group ||= other.gemfile_group
@@ -84,8 +84,9 @@ module GemXray
       locations.first&.end_line
     end
 
-    def severity_order
-      SEVERITIES.fetch(severity)
+    # The most severe vulnerabilities come first, because GitHub shows only the first ten annotations.
+    def sort_key
+      [SEVERITIES.fetch(severity), -(reasons.filter_map(&:cvss).max || 0), gem_name]
     end
 
     def reason_types

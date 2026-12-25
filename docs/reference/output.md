@@ -38,7 +38,8 @@ $ gemxray scan --only security --format json
       "reasons": [
         {
           "type": "security_vulnerability",
-          "detail": "rubyzip 3.7.1 is affected by GHSA-fmhr-2h97-2qjq (…); patched versions: >= 3.9.0"
+          "detail": "rubyzip 3.7.1 is affected by GHSA-fmhr-2h97-2qjq (…), CVSS 7.5 high; patched versions: >= 3.9.0",
+          "cvss": 7.5
         }
       ],
       "gemfile_path": "/app/Gemfile",
@@ -52,12 +53,18 @@ $ gemxray scan --only security --format json
 }
 ```
 
-`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. `warnings` repeats what was printed to standard error.
+`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. `cvss` is only there if the vulnerability has a score. `warnings` repeats what was printed to standard error.
 
 To list the names of all gems that need action:
 
 ```console
 $ gemxray scan --format json | jq -r '.results[] | select(.severity == "danger") | .gem_name'
+```
+
+To list the critical vulnerabilities:
+
+```console
+$ gemxray scan --only security --format json | jq -r '.results[].reasons[] | select(.cvss >= 9) | .detail'
 ```
 
 ### Reason types

@@ -41,7 +41,7 @@ module GemXray
       end
 
       filtered = merged_results.select { |result| config.severity_in_scope?(result.severity) }
-      sorted = filtered.sort_by { |result| [result.severity_order, result.gem_name] }
+      sorted = filtered.sort_by(&:sort_key)
 
       Report.new(
         version: GemXray::VERSION,

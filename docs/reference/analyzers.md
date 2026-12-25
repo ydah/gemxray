@@ -90,7 +90,7 @@ Compares every gem in the lockfile with the [Ruby Advisory Database](https://git
 
 ```text
 [DANGER] rubyzip (security-vulnerability) Gemfile:10
-  └─ rubyzip 3.7.1 is affected by GHSA-fmhr-2h97-2qjq (…); patched versions: >= 3.9.0
+  └─ rubyzip 3.7.1 is affected by GHSA-fmhr-2h97-2qjq (…), CVSS 7.5 high; patched versions: >= 3.9.0
   → Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities: bundle update --conservative rubyzip
 ```
 

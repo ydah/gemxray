@@ -12,7 +12,7 @@ order: 5
 | `warning` | Review it. The gem is probably unnecessary or needs attention soon. |
 | `info` | Good to know, for example an entry that limits the version of another gem's dependency, or a redundant gem that your project uses directly. |
 
-A gem with several findings appears once, with the highest severity among them.
+A gem with several findings appears once, with the highest severity among them. Reports list the most severe gems first. Within a level, those with the highest CVSS score lead.
 
 Use `--severity` to hide lower levels, and `--fail-on` to choose the level that fails a CI run.
 

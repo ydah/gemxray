@@ -36,7 +36,7 @@ jobs:
 ```
 {% endraw %}
 
-- `--format github` shows findings on their lines in the Gemfile. GitHub shows at most 10 errors and 10 warnings for each step. The full list is on the summary page of the workflow run. A warning titled "gemxray" means that a part of the scan could not be done.
+- `--format github` shows findings on their lines in the Gemfile. GitHub shows at most 10 errors and 10 warnings for each step, so gemxray prints the most severe ones first. The full list is on the summary page of the workflow run. A warning titled "gemxray" means that a part of the scan could not be done.
 - `--ci --fail-on danger` fails the job for serious findings only. Every vulnerability counts as serious, unless you set [`security.danger_cvss`](../configuration/#security).
 - If a lookup fails, for example because a server is down, the job still passes, and a warning tells you what is missing. Add `--strict` to fail the job instead.
 - `GITHUB_TOKEN` lets the `archive` and `unmaintained` analyzers make enough requests to GitHub.

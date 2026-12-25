@@ -82,6 +82,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         [/CVE-2020-4 \(Vulnerable rack\), CVSS 9.0 critical; patched/, /CVE-2020-3 .*, CVSS 6.9 medium;/, /CVE-2020-2 .*, CVSS 3.9 low;/,
          /CVE-2020-1 \(Vulnerable rack\); patched/]
       )
+      expect(analyzer.analyze(parser.parse).first.reasons.map { |reason| reason.to_h[:cvss] }).to eq([9.0, 6.9, 3.9, nil])
     end
   end
 
