@@ -6,6 +6,8 @@ module GemXray
   class GemfileParser
     DependencyEdge = Struct.new(:name, :requirement, keyword_init: true)
 
+    # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
+    PUBLIC_MIRRORS = %w[gem.coop beta.gem.coop/cooldown].freeze
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
 
     attr_reader :gemfile_path, :lockfile_path, :warnings
@@ -81,7 +83,7 @@ module GemXray
       return (gem_entry.options.keys & CUSTOM_SOURCE_OPTIONS).empty? unless spec
 
       spec.source.is_a?(Bundler::Source::Rubygems) &&
-        spec.source.remotes.all? { |remote| remote.host.to_s.match?(/(?:\A|\.)rubygems\.org\z/) }
+        spec.source.remotes.all? { |remote| serves_rubygems_org?(remote) }
     end
 
     # Where to read the gemspec of a gem that is installed from GitHub instead of a release.
@@ -160,6 +162,10 @@ module GemXray
       nil
     end
 
+    def serves_rubygems_org?(uri)
+      uri.host.to_s.match?(/(?:\A|\.)rubygems\.org\z/) || PUBLIC_MIRRORS.include?("#{uri.host}#{uri.path}".chomp("/"))
+    end
+
     def locked_specs
       @locked_specs ||= (lockfile_parser&.specs || []).each_with_object({}) { |spec, specs| specs[spec.name] = spec }
     end
@@ -174,13 +180,22 @@ module GemXray
     end
 
     def bundler_dependencies
-      dsl = Bundler::Dsl.new
-      printing_to_stderr { dsl.eval_gemfile(gemfile_path) }
+      dsl = evaluate_gemfile
       own_names = dsl.gemspecs.map(&:name)
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
     rescue StandardError => e
       warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{first_line(e.message)}"
       []
+    end
+
+    # Relative paths, as in File.read(".ruby-version"), depend on the directory. That is not always the one of the Gemfile.
+    def evaluate_gemfile
+      evaluation = -> { Bundler::Dsl.new.tap { |dsl| printing_to_stderr { dsl.eval_gemfile(gemfile_path) } } }
+      begin
+        evaluation.call
+      rescue StandardError
+        Dir.chdir(File.dirname(gemfile_path)) { evaluation.call }
+      end
     end
 
     # Declarations in branches that were not taken have no dependency. They belong to the gem all the same.

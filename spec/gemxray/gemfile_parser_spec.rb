@@ -70,6 +70,15 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "evaluates a Gemfile that reads a file next to it from another directory" do
+    with_project("Gemfile" => %(File.read(".tools").split.each { |name| gem name }\n), ".tools" => "rake rack\n") do |project_dir|
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+
+      expect(parser.parse.map(&:name)).to contain_exactly("rake", "rack")
+      expect(parser.warnings).to be_empty
+    end
+  end
+
   it "warns when it has to read the Gemfile without evaluating it" do
     with_project("Gemfile" => %(gem "rake"\nraise "boom"\n)) do |project_dir|
       parser = described_class.new(File.join(project_dir, "Gemfile"))
@@ -138,6 +147,20 @@ RSpec.describe GemXray::GemfileParser do
 
       expect(parser.unpublished_gems).to contain_exactly("internal", "internal-core")
     end
+  end
+
+  it "treats mirrors of RubyGems.org like RubyGems.org" do
+    published = lambda do |remote|
+      lock = "GEM\n  remote: #{remote}\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"
+      with_project("Gemfile" => %(source "#{remote}"\ngem "rack"\n), "Gemfile.lock" => lock) do |dir|
+        described_class.new(File.join(dir, "Gemfile")).unpublished_gems.empty?
+      end
+    end
+
+    mirrors = %w[https://rubygems.org/ https://user:key@index.rubygems.org/ https://gem.coop/ https://beta.gem.coop/cooldown/]
+    others = %w[https://gem.coop/@acme/ https://beta.gem.coop/other/ https://rubygems.org.example.com/ https://rubygems.org:key@example.com/]
+    expect(mirrors.map(&published)).to all(be(true))
+    expect(others.map(&published)).to all(be(false))
   end
 
   it "reads gems.rb with gems.locked when there is no Gemfile" do

@@ -2,9 +2,12 @@
 
 ## Unreleased
 
-- `unused` recognizes Puma plugins such as `plugin :statsd` for `puma-plugin-statsd`, `capybara` by feature and system specs, and `gmail_xoauth` by the name of its authentication method.
+- `unused` recognizes Puma plugins such as `plugin :statsd` for `puma-plugin-statsd`, `capybara` by feature and system specs, and `gmail_xoauth` by the name of its authentication method, OmniAuth strategies such as `provider :github`, `mocha` by `stubs`, and `unidecoder` by `to_ascii`.
 - `unused` reads Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`. `clean --auto-fix` no longer removes gems that only such a script requires.
 - `unused` explains that `ssh_data` uses `ed25519` when it is installed. `clean --auto-fix` no longer removes it.
+- `clean --auto-fix` no longer removes database adapters such as `mysql2` when Active Record or Sequel is installed. `unused` also looks for them in files such as `config/docker/database.yml`.
+- Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors. Before, `license` reported every gem that is not installed, and `unused` could not inspect them.
+- `--gemfile` accepts a Gemfile in another directory that reads files next to it, such as `ruby File.read(".ruby-version")`.
 
 ## 0.7.0 (2026-12-25)
 
