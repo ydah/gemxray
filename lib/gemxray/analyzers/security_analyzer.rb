@@ -98,7 +98,7 @@ module GemXray
         result = build_result(
           gem_entry: gem_entry,
           type: :security_vulnerability,
-          severity: :danger,
+          severity: severity_of(first),
           detail: detail_for(gem_entry, version, first),
           suggestion: suggestion_for(gem_entry, fix, gems)
         )
@@ -106,12 +106,17 @@ module GemXray
         rest.each do |advisory|
           result.add_reason(
             type: :security_vulnerability,
-            severity: :danger,
+            severity: severity_of(advisory),
             detail: detail_for(gem_entry, version, advisory)
           )
         end
 
         with_path(result, gem_entry, gems)
+      end
+
+      # Nothing is known about how serious a vulnerability without a score is.
+      def severity_of(advisory)
+        advisory.cvss && advisory.cvss < config.security_danger_cvss ? :warning : :danger
       end
 
       def detail_for(gem_entry, version, advisory)

@@ -85,6 +85,19 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "only warns about scores below the configured one, but not about unknown scores" do
+    severities = [[{ cvss_v3: 6.9 }], [{ cvss_v3: 7.0 }], [{}], [{ cvss_v3: 6.9 }, { cvss_v3: 9.8 }], [{ cvss_v3: 6.9 }, {}]].map do |advisories|
+      files = advisories.map.with_index { |scores, index| advisory_db_files(gem_name: "rack", cve: "2020-#{index}", scores: scores) }.reduce(:merge)
+      with_project({ "Gemfile" => 'gem "rack", "2.0.8"' }.merge(files)) do |project_dir|
+        security = { enabled: true, advisory_db_path: File.join(project_dir, "advisory-db"), danger_cvss: 7 }
+        analyzer, parser = build_security_analyzer(project_dir, security: security)
+        analyzer.analyze(parser.parse).first.severity
+      end
+    end
+
+    expect(severities).to eq(%i[warning danger danger danger danger])
+  end
+
   it "reports vulnerable transitive dependencies from Gemfile.lock" do
     with_project(
       {

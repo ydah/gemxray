@@ -92,6 +92,7 @@ RSpec.describe GemXray::Config do
       expect { load_yaml("whitelist: [a\n") }.to raise_error(GemXray::Error, /not valid YAML/)
       expect { load_yaml("- a\n") }.to raise_error(GemXray::Error, /must contain a mapping/)
       expect { load_yaml("overrides:\n  rake: ignore\n") }.to raise_error(GemXray::Error, /overrides.rake must be a mapping/)
+      expect { load_yaml("security:\n  danger_cvss: high\n") }.to raise_error(GemXray::Error, /danger_cvss must be a number/)
     end
 
     it "keeps the defaults of sections that are left empty" do

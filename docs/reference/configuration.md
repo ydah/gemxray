@@ -27,6 +27,7 @@ gemxray warns about a setting that it does not know, so watch for typing errors 
 | --- | --- |
 | Keep one gem that looks unused | `overrides.<gem>.ignore: [unused]` |
 | Accept one vulnerability | `security.ignore: [CVE-2020-8161]` |
+| Lower the severity of less serious vulnerabilities | `security.danger_cvss: 7.0` |
 | Lower the severity for one gem | `overrides.<gem>.severity: info` |
 | Skip one gem in every analyzer | `whitelist: [<gem>]` |
 | Turn off an analyzer | `except: [<analyzer>]` |
@@ -120,6 +121,7 @@ Five analyzers have their own section. Each has an `enabled` setting, which is `
 | --- | --- | --- |
 | `enabled` | `true` | Run the analyzer. |
 | `advisory_db_path` | none | Local copy of [ruby-advisory-db](https://github.com/rubysec/ruby-advisory-db). Without it, gemxray downloads the database. |
+| `danger_cvss` | none | Lowest CVSS score that makes a vulnerability a `danger`, such as `7.0`. Lower scores become a `warning`. Vulnerabilities without a score stay `danger`. By default, all are `danger`. |
 | `ignore` | `[]` | Identifiers of vulnerabilities to leave out, such as `CVE-2020-8161`. |
 
 ### deprecated

@@ -46,6 +46,7 @@ module GemXray
       security: {
         enabled: true,
         advisory_db_path: nil,
+        danger_cvss: nil,
         ignore: []
       },
       deprecated: {
@@ -86,6 +87,7 @@ module GemXray
 
       # Vulnerabilities that do not affect you.
       #security:
+      #  danger_cvss: 7.0
       #  ignore:
       #    - CVE-2020-8161
 
@@ -195,7 +197,7 @@ module GemXray
       @github = options.fetch(:github)
       @license = options.fetch(:license)
       @archive = options.fetch(:archive)
-      @security = options.fetch(:security)
+      @security = validate_security(options.fetch(:security))
       @deprecated = options.fetch(:deprecated)
       @unmaintained = options.fetch(:unmaintained)
       @auto_fix = truthy?(options[:auto_fix])
@@ -324,6 +326,11 @@ module GemXray
       security.fetch(:advisory_db_path, nil)
     end
 
+    # Lower scores are only a warning. Without a setting, every vulnerability is a danger.
+    def security_danger_cvss
+      security.fetch(:danger_cvss, nil) || 0
+    end
+
     def security_ignored_advisories
       Array(security.fetch(:ignore, [])).map { |identifier| identifier.to_s.upcase }
     end
@@ -360,6 +367,13 @@ module GemXray
 
         raise Error, "overrides.#{gem_name} must be a mapping such as { severity: ignore }"
       end
+    end
+
+    def validate_security(security)
+      score = security[:danger_cvss]
+      return security if score.nil? || (score.is_a?(Numeric) && score.between?(0, 10))
+
+      raise Error, "security.danger_cvss must be a number from 0 to 10, such as 7.0"
     end
 
     def github_token(section)
