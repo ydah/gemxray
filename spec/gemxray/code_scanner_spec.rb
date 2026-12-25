@@ -112,7 +112,7 @@ RSpec.describe GemXray::CodeScanner do
         config = build_config(dir)
         snapshot = described_class.new(config).scan
 
-        expect(snapshot.dependency_names).to include("bar", "baz")
+        expect(snapshot.dependency_names).to contain_exactly("bar", "baz")
       end
     end
 
