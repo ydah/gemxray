@@ -16,6 +16,8 @@ module GemXray
     RATE_LIMITED = "rate limit exceeded"
     GITHUB_RATE_LIMIT = [GITHUB_API_HOST, RATE_LIMITED].freeze
     CACHEABLE_CODES = [200, 404].freeze
+    # This host has static files only and answers 403 for the ones that do not exist.
+    INDEX_HOST = "index.rubygems.org"
     # https://guides.rubygems.org/rubygems-org-rate-limits/ allows 10 requests per second.
     MIN_INTERVALS = { "rubygems.org" => 0.11 }.freeze
 
@@ -113,6 +115,7 @@ module GemXray
 
     def interpret(host, raw)
       code = raw.code.to_i
+      code = 404 if code == 403 && host == INDEX_HOST
       return Response.new(code: code, body: raw.body) if (200..299).cover?(code) || code == 404
       return failure(host, "HTTP #{code}", code: code) unless rate_limited?(raw)
 
@@ -183,8 +186,9 @@ module GemXray
       return unless cache_ttl.positive? && File.exist?(path) && Time.now - File.mtime(path) < cache_ttl
 
       payload = JSON.parse(File.read(path, encoding: "utf-8"))
-      Response.new(code: payload.fetch("code"), body: payload.fetch("body"))
-    rescue SystemCallError, JSON::ParserError, KeyError
+      body = payload.fetch("body")
+      Response.new(code: payload.fetch("code"), body: payload["binary"] ? body.unpack1("m0") : body)
+    rescue SystemCallError, JSON::ParserError, KeyError, ArgumentError
       nil
     end
 
@@ -193,12 +197,12 @@ module GemXray
       return unless cache_ttl.positive? && CACHEABLE_CODES.include?(response.code)
 
       body = response.body.dup.force_encoding("utf-8")
-      return unless body.valid_encoding?
+      content = body.valid_encoding? ? { body: body } : { body: [body].pack("m0"), binary: true }
 
       FileUtils.mkdir_p(cache_dir)
       path = cache_path(url)
       temporary = "#{path}.#{Process.pid}.#{Thread.current.object_id}"
-      File.write(temporary, JSON.generate(code: response.code, body: body))
+      File.write(temporary, JSON.generate(code: response.code, **content))
       File.rename(temporary, path)
     rescue SystemCallError
       nil

@@ -126,6 +126,28 @@ RSpec.describe GemXray::HttpClient do
     expect(client.failures.values).to eq([1])
   end
 
+  it "takes 403 from the index of RubyGems.org for a missing file" do
+    stub_const("GemXray::HttpClient::INDEX_HOST", "127.0.0.1")
+    with_server("/missing" => [403, ""]) do |base|
+      client = described_class.new
+
+      expect(client.get("#{base}/missing")).to be_not_found
+      expect(client.failures).to be_empty
+    end
+  end
+
+  it "keeps binary responses in the disk cache" do
+    body = "\xFF\x00\x80".b
+    with_server("/binary" => [200, body]) do |base, requests|
+      Dir.mktmpdir do |dir|
+        bodies = Array.new(2) { described_class.new(cache_dir: dir, cache_ttl: 60).get("#{base}/binary").body.b }
+
+        expect(bodies).to eq([body, body])
+        expect(requests.size).to eq(1)
+      end
+    end
+  end
+
   it "serves fresh responses from the disk cache" do
     Dir.mktmpdir do |dir|
       with_server("/a" => [200, "é"]) do |base, requests|

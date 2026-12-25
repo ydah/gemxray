@@ -25,6 +25,20 @@ RSpec.describe GemXray::LicenseFetcher do
     expect(result).to have_attributes(licenses: ["Apache-2.0"], source: :rubygems)
   end
 
+  it "reads the published gemspec instead of asking the API, if RubyGems can read it safely" do
+    skip "needs RubyGems 3.5" unless defined?(Gem::SafeMarshal)
+
+    spec = Gem::Specification.new("some_gem", "1.0") { |gem| gem.licenses = ["MIT"] }
+    published = "https://index.rubygems.org/quick/Marshal.4.8/some_gem-1.0.gemspec.rz"
+    api = { "https://rubygems.org/api/v2/rubygems/some_gem/versions/1.0.json" => { "version" => "1.0", "licenses" => ["Ruby"] } }
+    fetch = ->(body) { described_class.new(http: FakeHttp.new(api.merge(published => body))).fetch("some_gem", version: "1.0") }
+
+    expect(fetch.call(Zlib::Deflate.deflate(Marshal.dump(spec))))
+      .to have_attributes(licenses: ["MIT"], version: "1.0", source: :rubygems, homepage: "https://rubygems.org/gems/some_gem")
+    expect(fetch.call("broken").licenses).to eq(["Ruby"])
+    expect(fetch.call(Zlib::Deflate.deflate(Marshal.dump(Object.new))).licenses).to eq(["Ruby"])
+  end
+
   it "asks for the license of the exact version" do
     http = FakeHttp.new(
       "https://rubygems.org/api/v2/rubygems/some_gem/versions/1.0.json" => { "version" => "1.0", "licenses" => ["GPL-3.0"] },
