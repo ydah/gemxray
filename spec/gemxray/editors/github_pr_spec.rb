@@ -149,11 +149,12 @@ RSpec.describe GemXray::Editors::GithubPr do
     with_repository do |pull_request, _dir|
       stub_gh(pull_request, GemXray::Error.new("gh is not installed"))
       stub_const("ENV", ENV.to_h.merge("GH_TOKEN" => "token", "GITHUB_REPOSITORY" => "owner/repo"))
-      client = instance_double(GemXray::Editors::GithubApiClient, create_pull_request: "https://example.test/pr/1")
+      client = instance_double(GemXray::Editors::GithubApiClient, create_pull_request: "https://example.test/pr/1", warnings: ["no labels"])
       allow(GemXray::Editors::GithubApiClient).to receive(:new).with(token: "token", repository: "owner/repo").and_return(client)
 
       expect(pull_request.create([result("one", 2)], bundle_install: false)[:pr_url]).to eq("https://example.test/pr/1")
       expect(client).to have_received(:create_pull_request).with(hash_including(base: "main", labels: %w[dependencies cleanup]))
+      expect(pull_request.warnings).to eq(["no labels"])
     end
   end
 

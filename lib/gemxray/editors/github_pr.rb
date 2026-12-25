@@ -222,7 +222,7 @@ module GemXray
           body: body,
           labels: config.github_labels,
           reviewers: config.github_reviewers
-        )
+        ).tap { warnings.concat(client.warnings) }
       end
 
       def repository_slug

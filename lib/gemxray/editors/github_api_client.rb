@@ -9,9 +9,12 @@ module GemXray
     class GithubApiClient
       API_BASE = URI("https://api.github.com").freeze
 
+      attr_reader :warnings
+
       def initialize(token:, repository:)
         @token = token
         @repository = repository
+        @warnings = []
       end
 
       def create_pull_request(base:, head:, title:, body:, labels:, reviewers:)
@@ -23,8 +26,8 @@ module GemXray
                        })
 
         issue_number = pr.fetch("number")
-        post_json("/repos/#{repository}/issues/#{issue_number}/labels", { labels: labels }) unless labels.empty?
-        post_json("/repos/#{repository}/pulls/#{issue_number}/requested_reviewers", { reviewers: reviewers }) unless reviewers.empty?
+        add("labels", labels) { post_json("/repos/#{repository}/issues/#{issue_number}/labels", { labels: labels }) }
+        add("reviewers", reviewers) { post_json("/repos/#{repository}/pulls/#{issue_number}/requested_reviewers", { reviewers: reviewers }) }
 
         pr.fetch("html_url")
       end
@@ -32,6 +35,13 @@ module GemXray
       private
 
       attr_reader :token, :repository
+
+      # The pull request exists by now, so nothing that follows may make it look like a failure.
+      def add(name, values)
+        yield unless values.empty?
+      rescue Error => e
+        warnings << "the pull request has no #{name}: #{e.message}"
+      end
 
       def post_json(path, payload)
         uri = API_BASE.dup
@@ -50,6 +60,8 @@ module GemXray
         raise Error, "GitHub API request failed: #{response.code} #{response.body}" unless response.is_a?(Net::HTTPSuccess)
 
         JSON.parse(response.body)
+      rescue SystemCallError, SocketError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, JSON::ParserError => e
+        raise Error, "GitHub API request failed: #{e.message}"
       end
     end
   end
