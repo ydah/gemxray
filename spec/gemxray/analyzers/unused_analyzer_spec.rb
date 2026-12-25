@@ -230,6 +230,34 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "reports gems that only have assets when the project mentions none of them" do
+      engine = "module Picker\n  class Engine < ::Rails::Engine\n  end\nend\n"
+      stub_installed_gems(
+        "picker-rails" => { "picker-rails.rb" => engine, "../vendor/assets/javascripts/picker/_core.min.js" => "", "../vendor/assets/images/dots.png" => "" },
+        "helper-rails" => { "helper-rails.rb" => engine, "../app/assets/javascripts/helper.js" => "", "../app/helpers/a_helper.rb" => "" },
+        "coded-rails" => { "coded-rails.rb" => "#{engine}def self.run; end\n", "../app/assets/javascripts/coded.js" => "" }
+      )
+      gemfile = %w[picker-rails helper-rails coded-rails].map { |name| %(gem "#{name}"\n) }.join
+      unused = lambda do |files|
+        with_project({ "Gemfile" => gemfile }.merge(files)) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results
+        end
+      end
+
+      result, = results = unused.call("app/assets/javascripts/application.js" => "//= require jquery\n//= require ./picker\nlet picker = 1\n", "public/a.js" => "'picker'")
+      expect(results.map(&:gem_name)).to eq(["picker-rails"])
+      expect(result.severity).to eq(:warning)
+      expect(result.reasons.first.detail).to include('none of the assets of the gem, such as "dots"')
+
+      [
+        ["app/assets/javascripts/application.js", "//= require picker/core\n"], ["app/assets/stylesheets/a.css", " *= require picker/core\n"],
+        ["app/assets/stylesheets/a.scss", "@import 'picker/*';\n"], ["app/assets/stylesheets/a.sass", "@import picker/core\n"],
+        ["app/views/a.html.erb", "<%= image_tag 'dots.png' %>"], ["config/importmap.rb", %(pin "picker/core.min.js"\n)],
+        ["config/initializers/assets.rb", "Rails.application.config.assets.precompile += %w[ a.js picker/core.js ]\n"],
+        ["vendor/assets/javascripts/all.js", "//= require picker/core\n"]
+      ].each { |path, content| expect(unused.call(path => content)).to be_empty, path }
+    end
+
     it "recognizes declarations that the gem adds to other classes" do
       code = "module ClosureTree\n  def has_closure_tree; end\n  def update_order_value; end\nend\n"
       stub_installed_gems({ "closure_tree" => { "closure_tree.rb" => code } })

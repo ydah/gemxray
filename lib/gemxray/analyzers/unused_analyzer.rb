@@ -50,6 +50,7 @@ module GemXray
         super
         @needs_lock = Mutex.new
         @needs = {}
+        @asset_references = AssetReferences.new(config)
       end
 
       def analyze(gems)
@@ -73,6 +74,8 @@ module GemXray
 
       private
 
+      attr_reader :asset_references
+
       # Like for redundant gems, a version or source for a dependency of another gem is probably there on purpose.
       def severity_of(gem_entry, adjustment, blind_spot)
         return :info if adjustment
@@ -81,6 +84,8 @@ module GemXray
       end
 
       def usage_blind_spot(gem_entry, gems, installed_anyway:)
+        return "another gem may load them" if unused_assets(gem_entry).any?
+
         host = gems.find { |other| gem_entry.name.start_with?("#{other.name}-", "#{other.name}_") }
         return "it looks like a plugin of #{host.name}" if host
 
@@ -173,7 +178,10 @@ module GemXray
       end
 
       def detail_for(gem_entry, blind_spot)
-        detail = if gem_entry.development_group?
+        asset = unused_assets(gem_entry).min_by(&:length)
+        detail = if asset
+                   "none of the assets of the gem, such as \"#{asset}\", is mentioned in the project"
+                 elsif gem_entry.development_group?
                    "no usage found in code (group :development / :test)"
                  else
                    "no require or constant reference was found in the scanned code"
@@ -189,9 +197,17 @@ module GemXray
         gem_entry.groups.intersect?(PLUGIN_GROUPS) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
           used_directly?(gem_entry) ||
-          autoloaded_gem?(gem_entry) ||
+          (autoloaded_gem?(gem_entry) && unused_assets(gem_entry).empty?) ||
           used_through_component?(gem_entry.name, gems) ||
           loads_railtie?(gem_entry, gems)
+      end
+
+      # Rails makes the assets of these gems available, but an application has to load them.
+      def unused_assets(gem_entry)
+        return [] if AUTOLOADED_GEMS.include?(gem_entry.name)
+
+        assets = gem_metadata_resolver.assets_of(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        assets.empty? || asset_references.any?(assets) ? [] : assets
       end
 
       # All that dotenv-rails does is to require dotenv, which then adds itself to Rails.

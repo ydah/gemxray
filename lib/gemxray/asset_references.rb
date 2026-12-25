@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+require "set"
+
+module GemXray
+  # The names of JavaScript, CSS, and image files that a project mentions, such as "select2" in "//= require select2".
+  class AssetReferences
+    FILE_PATTERN = /\.(?:rb|erb|haml|slim|arb|js|cjs|mjs|jsx|ts|tsx|vue|coffee|es6|css|scss|sass|less|styl)\z/.freeze
+    DIRECTIVE_PATTERN = /=[ \t]*(?:require|link|depend_on|stub)\w*[ \t]+["']?([^\s"']+)/.freeze
+    # Import statements of Sass without quotes, strings, and lists such as %w[select2.js].
+    IMPORT_PATTERN = /@import[ \t]+([\w@.\/-]+)/.freeze
+    STRING_PATTERN = %r{["']([\w@.*/~-]+)["']}.freeze
+    LIST_PATTERN = /%w[\[({]([^\])}]*)/.freeze
+    EXTENSIONS = /(?:\.(?:min|js|css|scss|sass|less|styl|coffee|es6|erb|map|png|gif|jpe?g|svg|ico|cur|woff2?|ttf|otf|eot))+\z/.freeze
+
+    # "vendor/select2/_core.scss" is "vendor/select2/core" in an import.
+    def self.name_of(path)
+      path.sub(EXTENSIONS, "").sub(%r{(\A|/)_(?=[^/]*\z)}, '\1')
+    end
+
+    def initialize(config)
+      @config = config
+      @lock = Mutex.new
+    end
+
+    # A directory of files can be loaded as a whole: "@import 'select2/*'", or "select2" for select2/index.js.
+    def any?(names)
+      names.any? do |name|
+        segments = name.split("/")
+        segments.each_index.any? { |index| references.include?(segments[0..index].join("/")) }
+      end
+    end
+
+    private
+
+    attr_reader :config
+
+    # Reading the files takes a while, and only projects with such gems need it.
+    def references
+      @lock.synchronize { @references ||= directories.flat_map { |directory| files_in(directory) }.uniq.flat_map { |path| names_in(path) }.to_set }
+    end
+
+    def directories
+      root = config.project_root
+      [root, "#{root}/vendor/assets", *config.scan_dirs.map { |dir| File.expand_path(dir, root) }].select { |path| File.directory?(path) }
+    end
+
+    def files_in(directory)
+      Dir.children(directory).flat_map do |name|
+        path = "#{directory}/#{name}"
+        next [path] if name.match?(FILE_PATTERN)
+        pruned?(directory, name) || File.symlink?(path) || !File.directory?(path) ? [] : files_in(path)
+      end
+    rescue SystemCallError
+      []
+    end
+
+    def pruned?(directory, name)
+      name.start_with?(".") || CodeScanner::PRUNED_DIRECTORIES.include?(name) ||
+        (directory == config.project_root && CodeScanner::PRUNED_ROOT_DIRECTORIES.include?(name))
+    end
+
+    def names_in(path)
+      content = File.read(path, encoding: "utf-8").scrub
+      names = [DIRECTIVE_PATTERN, IMPORT_PATTERN, STRING_PATTERN].flat_map { |pattern| content.scan(pattern).flatten }
+      (names + content.scan(LIST_PATTERN).flatten.flat_map(&:split)).uniq.map { |name| self.class.name_of(name.sub(%r{\A~?/?}, "").sub(%r{(?:/\*+)+\z}, "")) }
+    rescue SystemCallError
+      []
+    end
+  end
+end

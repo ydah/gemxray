@@ -29,8 +29,12 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 - a call to a method that is characteristic of the gem, such as a declaration in a model
 - the gem's name or its commands in files such as `config/*.yml`, `bin/*`, `Procfile`, `Dockerfile`, `_config.yml`, `config.rb`, and CI workflows
 - a dependency in a gemspec of the project
+- a command such as `bundle exec erblint` in `package.json` or a `Makefile`
+- a symbol in a setting, such as `queue_adapter = :sneakers`, or an RSpec matcher that the gem defines
 - a Railtie, which makes Rails load the gem
 - a group that a tool loads itself: `jekyll_plugins` for Jekyll and `nanoc` for Nanoc
+
+Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. Rails makes these available, but your application has to load them. gemxray therefore reports such a gem when no file of the project mentions its assets, for example with `//= require select2`, `@import "select2"`, or `image_tag "select2.png"`.
 
 Well-known development tools, such as rspec, rubocop, and their plugins, are never reported.
 

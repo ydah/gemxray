@@ -22,6 +22,12 @@ module GemXray
     METHOD_DEFINITION_PATTERN = /(?:\bdef (?:self\.)?|\balias(?:_method)?[ (]+:?|\bMatchers\.define[ (]+:)([a-z][a-z0-9]*_\w+)/.freeze
     # Asks for a library that may be there: defined?(Elasticsearch::Client).
     OPTIONAL_CONSTANT_PATTERN = /\bdefined\?[\s(]*(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
+    # The files that Rails takes from a gem without any Ruby code: "vendor/assets/javascripts/select2.js".
+    ENGINE_FILES = "{app,assets,config,lib/assets,vendor/assets}/**/*"
+    ASSET_PATTERN = %r{\A(?:(?:app|lib|vendor)/)?assets/[^/]+/(.+\.\w+)\z}.freeze
+    ANY_METHOD_PATTERN = /\bdef (?:self\.)?([\w?!]+)/.freeze
+    # Gems with assets often have methods that tell where the files are or register them.
+    ASSET_METHOD_PATTERN = /\A(?:load!|\w+_path|\w+\?|register_\w+)\z/.freeze
     MAX_FILES = 500
     MAX_FAILURES = 3
     MANIFEST = ".gemxray.json"
@@ -33,8 +39,9 @@ module GemXray
     # Rails finds what gems add here by itself, whereas Rack middleware has to be named.
     RAILS_NAMESPACES = (SHARED_NAMESPACES - %w[Rack Rails]).map { |name| "#{name}::" }.freeze
     Profile = Struct.new(:require_paths, :requires, :optional_constants, :executables, :constants, :method_names, :railtie, :extends_others,
+                         :assets,
                          keyword_init: true)
-    RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, keyword_init: true)
+    RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, :engine_files, keyword_init: true)
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
@@ -97,6 +104,11 @@ module GemXray
 
     def railtie?(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.railtie || false
+    end
+
+    # The names of the JavaScript, CSS, and image files of a gem that has nothing else to offer, or an empty list.
+    def assets_of(gem_name, version_requirement: nil)
+      profile_for(gem_name, version_requirement)&.assets || []
     end
 
     # Explains why a missing reference does not prove that the gem is unused, or nil when it does.
@@ -177,6 +189,8 @@ module GemXray
       # "Net" merely holds Net::IMAP, whereas a reopened Enumerable without members of its own is an extension.
       shared, constants = contents.flat_map { |content| extract_constants(content) }.uniq.partition { |name| shared?(name) }
 
+      railtie = contents.any? { |content| content.match?(RAILTIE_PATTERN) }
+      extends_others = extends_others?(contents, shared, constants)
       Profile.new(
         require_paths: files.map { |_root, path| path.delete_suffix(".rb") },
         requires: contents.flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
@@ -184,12 +198,32 @@ module GemXray
         executables: Array(source.executables),
         constants: constants,
         method_names: contents.flat_map { |content| content.scan(METHOD_DEFINITION_PATTERN).flatten }.uniq,
-        railtie: contents.any? { |content| content.match?(RAILTIE_PATTERN) },
-        extends_others: constants.any? { |name| name.start_with?(*RAILS_NAMESPACES) } ||
-                         shared.any? { |name| constants.none? { |constant| constant.start_with?("#{name}::") } } ||
-                         contents.any? { |content| content.match?(EXTENSION_PATTERN) } ||
-                         registers_elsewhere?(contents, constants)
+        railtie: railtie,
+        extends_others: extends_others,
+        assets: railtie && !extends_others ? assets_in(source, contents) : []
       )
+    end
+
+    def extends_others?(contents, shared, constants)
+      constants.any? { |name| name.start_with?(*RAILS_NAMESPACES) } ||
+        shared.any? { |name| constants.none? { |constant| constant.start_with?("#{name}::") } } ||
+        contents.any? { |content| content.match?(EXTENSION_PATTERN) } ||
+        registers_elsewhere?(contents, constants)
+    end
+
+    # Generators and commands that update the assets do not matter to an application.
+    def assets_in(source, contents)
+      code = contents.reject { |content| content.match?(/<\s*(?:::)?(?:Rails::Generators|Thor)\b/) }
+      return [] unless code.flat_map { |content| content.scan(ANY_METHOD_PATTERN).flatten }.all? { |name| name.match?(ASSET_METHOD_PATTERN) }
+
+      files = source.is_a?(RemotePackage) ? source.engine_files : engine_files_in(source.full_gem_path)
+      assets = files.map { |path| path[ASSET_PATTERN, 1] }
+      # Views, helpers, and translations of an engine work without being mentioned.
+      assets.all? ? assets.map { |path| AssetReferences.name_of(path) }.uniq : []
+    end
+
+    def engine_files_in(directory)
+      Dir.glob(ENGINE_FILES, base: directory).select { |path| File.file?(File.join(directory, path)) }
     end
 
     # A gem that adds itself to the registry of another library is used under the name it registers.
@@ -293,7 +327,8 @@ module GemXray
       RemotePackage.new(
         full_gem_path: directory,
         require_paths: manifest.fetch("require_paths"),
-        executables: manifest.fetch("executables")
+        executables: manifest.fetch("executables"),
+        engine_files: manifest.fetch("engine_files")
       )
     rescue SystemCallError, JSON::ParserError, KeyError
       nil
@@ -310,9 +345,11 @@ module GemXray
       gem_package = Gem::Package.new(gem_path)
       spec = gem_package.spec
       # Only the Ruby code is inspected. In this pattern "*" also matches slashes.
+      engine_files = spec.files.select { |path| File.fnmatch?(ENGINE_FILES, path, File::FNM_EXTGLOB | File::FNM_PATHNAME) }
       spec.require_paths.each { |path| gem_package.extract_files(directory, path == "." ? "*.rb" : "#{path.chomp('/')}/*.rb") }
       File.write(File.join(directory, MANIFEST),
-                 JSON.generate(require_paths: Array(spec.require_paths), executables: Array(spec.executables)))
+                 JSON.generate(require_paths: Array(spec.require_paths), executables: Array(spec.executables),
+                               engine_files: engine_files))
       read_package(directory)
     end
 

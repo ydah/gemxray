@@ -5,11 +5,13 @@
 ### Before you upgrade
 
 - If you created `.gemxray.yml` with `gemxray init`, look for entries about `puma`, `bootsnap`, and `tzinfo-data` that you did not add yourself, and remove them. They hide all findings about these gems, even vulnerabilities. `init` now writes its examples as comments.
+- `scan --ci` may fail because of new `warning` findings about gems that only have JavaScript, CSS, or image files. Remove such a gem if you do not need it, or [silence the finding](https://ydah.github.io/gemxray/reference/configuration/#silence-a-finding).
 - gemxray stops at settings of the wrong kind, such as `threshold_days: two`, `security: false`, or `enabled: "no"`, and says what it expects. Write `true` or `false` without quotes.
 - Some findings are `info` instead of `warning` now and no longer fail `scan --ci` by default. These are redundant gems that your project uses directly, and entries that only limit the version of another gem's dependency or point it to a fork, such as `gem "rexml", ">= 3.4.2"`.
 
 ### Added
 
+- `unused` finds gems that only have JavaScript, CSS, or image files, such as `select2-rails` or `momentjs-rails`, when your project does not load any of them. These findings are a `warning`, so `clean --auto-fix` does not remove the gems. The first scan after the upgrade downloads gems that are not installed once more, because gemxray now needs their lists of files.
 - Reports in the terminal and on the summary page of GitHub Actions end with a single `bundle update` command for all vulnerable gems that can be updated right away.
 - `security` warns about gem sources and Git repositories with an `http://` or `git://` address, because gems can be replaced on the way.
 - When a gem cannot be updated to a version without known vulnerabilities yet, `security` tells how many of them an update within the current limits fixes.
