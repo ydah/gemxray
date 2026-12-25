@@ -80,6 +80,7 @@ Other analyzers:
 
 ### Fixed
 
+- Without a working network, scans finish within about half a minute. Before, they could take hours behind a firewall that does not answer, and Ctrl-C did not always stop them on Ruby 4.0. gemxray now gives up on a server after a few failures in a row.
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
 - Ctrl-C stops gemxray without printing a Ruby backtrace.

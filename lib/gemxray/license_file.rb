@@ -16,11 +16,13 @@ module GemXray
       "BSD-3-Clause" => /redistribution and use in source and binary forms.*\bneither the names?\b/i,
       "BSD-2-Clause" => /redistribution and use in source and binary forms(?!.*\bneither the names?\b)/i
     }.freeze
+    RUBYGEMS_URL = "https://rubygems.org/"
     # Someone has to read these, because the text also depends on a version, an exception, or a choice.
     OTHER_TEXTS = /general public license|mozilla public license|advertising materials|same terms as ruby|dual[- ]licensed/i.freeze
 
-    def initialize(cache_dir: Cache.directory("licenses"))
+    def initialize(cache_dir: Cache.directory("licenses"), http: HttpClient.new)
       @cache_dir = cache_dir
+      @http = http
     end
 
     # Empty unless every license file consists of one well-known text.
@@ -36,7 +38,11 @@ module GemXray
       return [] unless Gem::Version.correct?(version.to_s)
 
       directory = File.join(cache_dir, "#{gem_name}-#{version}")
-      download(gem_name, version, directory) unless File.directory?(directory)
+      unless File.directory?(directory)
+        return [] unless http.reachable?(URI(RUBYGEMS_URL))
+
+        download(gem_name, version, directory)
+      end
       Cache.used(directory)
       licenses_in(directory)
     rescue Gem::Exception, SystemCallError, Zlib::Error
@@ -45,7 +51,7 @@ module GemXray
 
     private
 
-    attr_reader :cache_dir
+    attr_reader :cache_dir, :http
 
     def license_files(directory)
       Dir.children(directory).grep(FILE_PATTERN).map { |name| File.join(directory, name) }.select { |path| File.file?(path) }
@@ -61,7 +67,7 @@ module GemXray
     def download(gem_name, version, directory)
       FileUtils.mkdir_p(cache_dir)
       Dir.mktmpdir("download", cache_dir) do |temporary|
-        package = Gem::RemoteFetcher.fetcher.download(Gem::Specification.new(gem_name, version), "https://rubygems.org/", temporary)
+        package = Gem::RemoteFetcher.fetcher.download(Gem::Specification.new(gem_name, version), RUBYGEMS_URL, temporary)
         content, kept = %w[content kept].map { |name| File.join(temporary, name).tap { |path| FileUtils.mkdir_p(path) } }
         Gem::Package.new(package).extract_files(content)
         FileUtils.cp(license_files(content), kept)

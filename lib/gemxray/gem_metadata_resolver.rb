@@ -272,6 +272,8 @@ module GemXray
       return extracted if extracted || @unpublished.include?(gem_name)
 
       reach(gem_name) do
+        raise SocketError unless http.reachable?(URI(Gem.sources.first.uri.to_s))
+
         package_by_version(gem_name, version_requirement) ||
           newest_package(gem_name, version_requirement) ||
           package_from_index(gem_name, version_requirement)

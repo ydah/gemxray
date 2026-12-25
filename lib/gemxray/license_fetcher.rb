@@ -9,7 +9,7 @@ module GemXray
     GEMSPEC_URL = "https://raw.githubusercontent.com/%<owner_repo>s/%<revision>s/%<name>s.gemspec"
     GEMSPEC_LICENSE_PATTERN = /^[^#\n]*\.licenses?\s*=\s*(.+)$/.freeze
 
-    def initialize(http: HttpClient.new, license_file: LicenseFile.new, github_source: GithubSource.new)
+    def initialize(http: HttpClient.new, license_file: LicenseFile.new(http: http), github_source: GithubSource.new)
       @http = http
       @license_file = license_file
       @github_source = github_source

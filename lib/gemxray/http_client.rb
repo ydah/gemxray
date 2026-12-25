@@ -13,6 +13,8 @@ module GemXray
     MAX_ATTEMPTS = 2
     # An overloaded server needs a moment, but nobody should wait long for one that is down.
     RETRY_DELAY = 0.5
+    # So many failures in a row mean that a server cannot be reached at all.
+    MAX_UNANSWERED = 5
     TIMEOUT = 10
     GITHUB_API_HOST = "api.github.com"
     RATE_LIMITED = "rate limit exceeded"
@@ -47,6 +49,15 @@ module GemXray
                       use_ssl: uri.scheme == "https", **options, &block)
     end
 
+    # Whether a server accepts connections. What it thinks of a certificate or a proxy does not matter.
+    def self.answers?(uri)
+      start(uri, open_timeout: TIMEOUT) { true }
+    rescue OpenSSL::SSL::SSLError, Net::ProtocolError
+      true
+    rescue SystemCallError, SocketError, IOError, Timeout::Error
+      false
+    end
+
     def initialize(cache_dir: Cache.directory("http"), cache_ttl: 0)
       @cache_dir = cache_dir
       @cache_ttl = cache_ttl
@@ -56,6 +67,17 @@ module GemXray
       @next_slots = {}
       @failures = Hash.new(0)
       @blocked_hosts = {}
+      @unanswered = Hash.new(0)
+      @reachable = {}
+      @reachable_lock = Mutex.new
+    end
+
+    # To be asked before RubyGems downloads something. It waits for a minute when a server does not answer, several times
+    # for every gem, and cannot be interrupted on Ruby 4.0. Its proxy can also be in ~/.gemrc.
+    def reachable?(uri)
+      return true if !uri.scheme.start_with?("http") || Gem.configuration[:http_proxy]
+
+      @reachable_lock.synchronize { @reachable.fetch(uri.host) { |host| @reachable[host] = self.class.answers?(uri) } }
     end
 
     def get(url, token: nil)
@@ -107,11 +129,13 @@ module GemXray
       return failure(uri.host, blocked) if blocked
 
       raw = perform(uri, token)
+      @mutex.synchronize { @unanswered.delete(uri.host) }
       location = raw["location"]
       return location if raw.code.start_with?("3") && location
 
       interpret(uri.host, raw)
     rescue SystemCallError, SocketError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, Net::ProtocolError => e
+      @mutex.synchronize { @blocked_hosts[uri.host] ||= e.message if (@unanswered[uri.host] += 1) >= MAX_UNANSWERED }
       failure(uri.host, e.message)
     end
 
@@ -144,8 +168,12 @@ module GemXray
         return response unless response.is_a?(Net::HTTPServerError) && attempts < MAX_ATTEMPTS
 
         sleep(RETRY_DELAY)
+      rescue Net::OpenTimeout
+        raise
       rescue SystemCallError, IOError, Timeout::Error
         raise if attempts >= MAX_ATTEMPTS
+
+        sleep(RETRY_DELAY)
       end
     end
 

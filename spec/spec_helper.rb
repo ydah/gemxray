@@ -15,6 +15,8 @@ class FakeHttp
     @requests = []
   end
 
+  def reachable?(_uri) = true
+
   def get(url, token: nil)
     @requests << url
     code, body = @routes.fetch(url, 404)
@@ -236,6 +238,8 @@ RSpec.configure do |config|
     offline = SocketError.new("network access is disabled in specs")
     allow(Net::HTTP).to receive(:start).and_raise(offline)
     allow(Net::HTTP).to receive(:get_response).and_raise(offline)
+    # Specs provide the packages of gems without a server.
+    allow(GemXray::HttpClient).to receive(:answers?).and_return(true)
     allow(Gem::RemoteFetcher).to receive(:fetcher).and_return(
       instance_double(Gem::RemoteFetcher).tap do |fetcher|
         failure = Gem::RemoteFetcher::FetchError.new(offline.message, "https://rubygems.org/")

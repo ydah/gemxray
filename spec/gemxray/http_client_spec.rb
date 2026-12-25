@@ -144,6 +144,39 @@ RSpec.describe GemXray::HttpClient do
     expect(client.failures.values).to eq([1])
   end
 
+  it "gives up on a host that keeps refusing connections" do
+    port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
+    stub_const("GemXray::HttpClient::RETRY_DELAY", 0)
+    attempts = 0
+    allow(Net::HTTP).to receive(:start).and_wrap_original { |original, *arguments, **options| (attempts += 1) && original.call(*arguments, **options) }
+
+    errors = Array.new(20) { |index| client.get("http://127.0.0.1:#{port}/#{index}").error }
+    expect(errors).to all(match(/refused/i))
+    expect(attempts).to eq(10)
+    expect(client.failures.values.sum).to eq(20)
+  end
+
+  it "does not wait twice for a host that does not accept connections" do
+    attempts = 0
+    allow(Net::HTTP).to receive(:start) { (attempts += 1) && raise(Net::OpenTimeout, "execution expired") }
+
+    expect(client.get("http://127.0.0.1/").error).to eq("execution expired")
+    expect(attempts).to eq(1)
+  end
+
+  it "asks a host once whether it accepts connections" do
+    allow(described_class).to receive(:answers?).and_call_original
+    port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
+    expect(client.reachable?(URI("http://127.0.0.1:#{port}/"))).to be(false)
+    expect(client.reachable?(URI("file:///gems"))).to be(true)
+
+    with_server("/" => [200, ""]) do |base|
+      client = described_class.new
+      expect(Array.new(2) { client.reachable?(URI(base)) }).to all(be(true))
+      expect(described_class).to have_received(:answers?).twice
+    end
+  end
+
   it "takes 403 from the index of RubyGems.org for a missing file" do
     stub_const("GemXray::HttpClient::INDEX_HOST", "127.0.0.1")
     with_server("/missing" => [403, ""]) do |base|
