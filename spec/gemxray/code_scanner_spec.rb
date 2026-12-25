@@ -309,6 +309,14 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "recognizes YARD plugins by their short names" do
+      with_project("Gemfile" => "", ".yardopts" => "--markup markdown\n--plugin junk\n", "Rakefile" => "options << '--plugin tomdoc'\n") do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(%w[yard-junk yard-tomdoc yard-sorbet].select { |name| snapshot.mentioned?(name) }).to eq(%w[yard-junk yard-tomdoc])
+      end
+    end
+
     it "recognizes launchy by the Capybara helper that opens it" do
       with_project("Gemfile" => "", "spec/a_spec.rb" => "save_and_open_page\n") do |dir|
         expect(described_class.new(build_config(dir)).scan.mentioned?("launchy")).to be(true)

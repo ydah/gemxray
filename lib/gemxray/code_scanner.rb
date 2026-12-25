@@ -97,6 +97,8 @@ module GemXray
     # establish_connection(adapter: "sqlite3")
     ADAPTER_PATTERN = /\badapter["']?(?::|\s*=>)\s*["'](\w+)["']/.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
+    # YARD loads yard-junk for "--plugin junk".
+    YARD_PLUGIN_PATTERN = /--plugin[ =]([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
     REQUIRE_PATTERN = /
@@ -343,7 +345,7 @@ module GemXray
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
-        mentions: (path == config.gemfile_path ? [] : aliases_in(content)) + extensions_in(content) + adapters_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
+        mentions: (path == config.gemfile_path ? [] : aliases_in(content)) + extensions_in(content) + adapters_in(content) + yard_plugins_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
       }
     end
 
@@ -361,6 +363,10 @@ module GemXray
       content.scan(EXTENSION_PATTERN).map { |call, name| "#{EXTENSION_PREFIXES.fetch(call)}#{name}" }
     end
 
+    def yard_plugins_in(content)
+      content.scan(YARD_PLUGIN_PATTERN).map { |(name)| "yard-#{name}" }
+    end
+
     # The first check is much faster, and few files contain the word.
     def adapters_in(content)
       content.include?("adapter") ? content.scan(ADAPTER_PATTERN).flatten : []
@@ -375,7 +381,7 @@ module GemXray
       return [] unless content
 
       name = File.basename(path).delete_prefix(".")
-      strip_comment_lines(content).scan(MENTION_PATTERN).uniq << File.basename(name, ".*")
+      strip_comment_lines(content).scan(MENTION_PATTERN).uniq + yard_plugins_in(content) << File.basename(name, ".*")
     end
 
     def strip_comment_lines(content)
