@@ -240,7 +240,7 @@ module GemXray
         end_line: declaration.end_line,
         source_line: declaration.source_line,
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
-        options: declaration.options,
+        options: declaration.options.merge(platforms: dependency.platforms),
         gemfile_path: path,
         untaken_lines: untaken.map { |other| [other.line_number, other.end_line] }
       )

@@ -63,6 +63,31 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "does not report gems for other implementations of Ruby" do
+      gemfile = <<~RUBY
+        platforms(:jruby, :rbx) { gem "psych" }
+        gem "json", platform: :jruby
+        gem "timeout", platforms: [:mri, :jruby]
+        gem "stringio", platforms: :windows
+      RUBY
+      with_project("Gemfile" => gemfile) do |dir|
+        results = GemXray::Scanner.new(build_config(dir, only: ["version"], ruby_version: "3.4")).run.results
+
+        expect(results.map(&:gem_name)).to eq(%w[stringio timeout])
+      end
+    end
+
+    it "accepts a pinned version of a gem that Rails depends on" do
+      names = lambda do |gemfile|
+        with_project("Gemfile" => %(gem "rails", "8.0.0"\n#{gemfile})) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["version"], ruby_version: "3.4")).run.results.map(&:gem_name)
+        end
+      end
+
+      expect(names.call(%(gem "zeitwerk", "2.6.18"\ngem "marginalia", "1.11.1"\n))).to eq(["marginalia"])
+      expect(names.call(%(gem "zeitwerk"\n))).to eq(["zeitwerk"])
+    end
+
     it "does not report pinned default gems" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir)

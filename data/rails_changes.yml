@@ -18,6 +18,8 @@ versions:
   "6.0":
     removals:
       - gem: zeitwerk
+        # Rails still installs it, so a version requirement has an effect.
+        dependency_of_rails: true
         reason: "Rails 6 enables Zeitwerk mode by default, so an explicit gem entry is usually unnecessary"
         source: "https://guides.rubyonrails.org/upgrading_ruby_on_rails.html"
   "7.0":

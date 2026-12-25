@@ -29,6 +29,9 @@ module GemXray
     MENTION_ALIASES = {
       "active_median" => %w[median],
       "active_model_otp" => %w[has_one_time_password],
+      "activerecord-jdbcmysql-adapter" => %w[mysql2],
+      "activerecord-jdbcpostgresql-adapter" => %w[postgresql],
+      "activerecord-jdbcsqlite3-adapter" => %w[sqlite3],
       "aws-sdk-s3" => %w[S3],
       "azure-blob" => %w[AzureBlob],
       "babosa" => %w[to_slug],
@@ -46,6 +49,7 @@ module GemXray
       "groupdate" => %w[group_by_day group_by_week group_by_month group_by_period group_by_hour_of_day],
       "hiredis-client" => %w[hiredis],
       "image_processing" => %w[has_one_attached has_many_attached],
+      "jdbc-sqlite3" => %w[sqlite3],
       "json_translate" => %w[translates],
       "kaminari" => %w[page_entries_info paginates_per],
       "magiclabs-userstamp" => %w[model_stamper stampable],
@@ -70,7 +74,9 @@ module GemXray
       "wkhtmltopdf-binary" => %w[PDFKit WickedPdf]
     }.freeze
     # Checking for each text first is faster than one pattern with all of them, because few files contain any.
-    ALIAS_PATTERNS = MENTION_ALIASES.values.flatten.uniq.to_h { |name| [name, /\b#{Regexp.escape(name)}\b/] }.freeze
+    # Only the name of an adapter tells that these are used, because the words also occur in names such as "db/app.sqlite3".
+    ADAPTER_ALIASES = %w[mysql2 sqlite3].freeze
+    ALIAS_PATTERNS = (MENTION_ALIASES.values.flatten.uniq - ADAPTER_ALIASES).to_h { |name| [name, /\b#{Regexp.escape(name)}\b/] }.freeze
     # Gems that compile the files with these extensions.
     ASSET_GEMS = {
       ".coffee" => %w[coffee-rails coffee-script],

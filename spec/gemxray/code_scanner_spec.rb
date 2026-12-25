@@ -297,6 +297,19 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "recognizes JDBC adapters by the adapter, but not by a file name" do
+      names = %w[activerecord-jdbcsqlite3-adapter jdbc-sqlite3 sqlite3]
+      mentioned = lambda do |code|
+        with_project("Gemfile" => "", "spec/helper.rb" => code) do |dir|
+          snapshot = described_class.new(build_config(dir), gem_names: names).scan
+          names.select { |name| snapshot.mentioned?(name) }
+        end
+      end
+
+      expect(mentioned.call(%(establish_connection(adapter: "sqlite3")\n))).to eq(names)
+      expect(mentioned.call(%(url = "sqlite://db/app.sqlite3"\n))).to eq([])
+    end
+
     it "recognizes calls that carry the name of the gem" do
       with_project("Gemfile" => "", "app/models/user.rb" => "class User\n  attr_encrypted :token\n  # acts_as_list\n  nested_form_for self\nend\n") do |dir|
         snapshot = described_class.new(build_config(dir)).scan

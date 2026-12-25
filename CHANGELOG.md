@@ -20,7 +20,7 @@
 - in `Rakefile`, `Dangerfile`, and similar files in every directory instead of only the top one
 - in Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`
 - by a plugin name: `plugin :statsd` for Puma, `provider :github` for OmniAuth, and `session_store :redis_session_store`
-- by a database adapter, such as `establish_connection(adapter: "sqlite3")` or `config/docker/database.yml`
+- by a database adapter, such as `establish_connection(adapter: "sqlite3")` or `config/docker/database.yml`, also for JDBC gems such as `activerecord-jdbcsqlite3-adapter`
 - by a method: `has_one_time_password` for `active_model_otp`, `median` for `active_median`, `nested_form_for` for `nested_form`, `page_entries_info` and `paginates_per` for `kaminari`, `respond_with` for `responders`, `safely` for `safely_block`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `json_translate`
 - by the type of a spec, such as `type: :feature` for `capybara`, or by an authentication method, `XOAUTH2` for `gmail_xoauth`
 
@@ -36,6 +36,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 Other analyzers:
 
 - `redundant` reports gems that your project uses directly as `info` instead of `warning`, so they no longer fail `scan --ci` by default.
+- `version` no longer reports default gems that are only for other implementations of Ruby, such as `gem "psych", platforms: :jruby`, or a `zeitwerk` entry with a version requirement.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
 
 ### Fixed

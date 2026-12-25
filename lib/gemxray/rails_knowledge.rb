@@ -4,7 +4,7 @@ require "yaml"
 
 module GemXray
   class RailsKnowledge
-    Change = Struct.new(:gem_name, :since, :reason, :source, keyword_init: true)
+    Change = Struct.new(:gem_name, :since, :reason, :source, :dependency_of_rails, keyword_init: true)
 
     def initialize(data_path: File.join(GemXray.root, "data", "rails_changes.yml"))
       @data_path = data_path
@@ -21,7 +21,8 @@ module GemXray
             gem_name: item.fetch("gem"),
             since: since,
             reason: item.fetch("reason"),
-            source: item["source"]
+            source: item["source"],
+            dependency_of_rails: item["dependency_of_rails"]
           )
         end
       end
