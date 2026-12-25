@@ -8,17 +8,33 @@ module GemXray
     RUBYGEMS_VERSION_API = "https://rubygems.org/api/v2/rubygems/%<name>s/versions/%<version>s.json"
     GEMSPEC_LICENSE_PATTERN = /^[^#\n]*\.licenses?\s*=\s*(.+)$/.freeze
 
-    def initialize(http: HttpClient.new)
+    def initialize(http: HttpClient.new, license_file: LicenseFile.new)
       @http = http
+      @license_file = license_file
     end
 
     def fetch(gem_name, version: nil, published: true, gemspec_url: nil)
+      declared = declared_license(gem_name, version, published, gemspec_url)
+      return declared if declared.licenses.any?
+
+      licenses = licenses_from_text(gem_name, declared, published)
+      licenses.empty? ? declared : GemLicenseInfo.new(**declared.to_h, licenses: licenses, source: :license_file)
+    end
+
+    private
+
+    def declared_license(gem_name, version, published, gemspec_url)
       from_local_spec(gem_name, version) || (from_rubygems_api(gem_name, version) if published) ||
         (from_gemspec(gem_name, version, gemspec_url) if gemspec_url) ||
         GemLicenseInfo.new(name: gem_name, version: version&.to_s, licenses: [], source: :unknown, homepage: nil)
     end
 
-    private
+    def licenses_from_text(gem_name, declared, published)
+      spec = find_local_spec(gem_name, declared.version)
+      return @license_file.licenses_in(spec.full_gem_path) if spec
+
+      published ? @license_file.licenses_of(gem_name, declared.version) : []
+    end
 
     def from_local_spec(gem_name, version)
       spec = find_local_spec(gem_name, version)

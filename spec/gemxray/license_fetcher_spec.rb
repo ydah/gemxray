@@ -36,6 +36,16 @@ RSpec.describe GemXray::LicenseFetcher do
     expect(result).to have_attributes(licenses: ["GPL-3.0"], version: "1.0")
   end
 
+  it "reads the license file when nothing is declared" do
+    license_file = instance_double(GemXray::LicenseFile, licenses_of: ["MIT"])
+    http = FakeHttp.new(api_url => { "version" => "2.0", "licenses" => nil })
+    fetch = ->(**options) { described_class.new(http: http, license_file: license_file).fetch("some_gem", version: "2.0", **options) }
+
+    expect(fetch.call).to have_attributes(licenses: ["MIT"], source: :license_file, version: "2.0")
+    expect(fetch.call(published: false)).to have_attributes(licenses: [], source: :unknown)
+    expect(license_file).to have_received(:licenses_of).once.with("some_gem", "2.0")
+  end
+
   it "does not look up gems from other sources on RubyGems.org" do
     http = FakeHttp.new(api_url => { "version" => "2.0", "licenses" => ["MIT"] })
 

@@ -110,7 +110,7 @@ license:
     - Ruby
 ```
 
-Names are compared loosely, so "The MIT License" matches `MIT`. A gem with several licenses must have all of them on the list. Gems from a `path:` in the project are skipped. For a gem from GitHub, gemxray reads the gemspec at the locked commit.
+Names are compared loosely, so "The MIT License" matches `MIT`. A gem with several licenses must have all of them on the list. If the gemspec of a gem declares no license, gemxray reads the license file in the gem and recognizes the texts of MIT, Apache-2.0, BSD, and ISC. Gems from a `path:` in the project are skipped. For a gem from GitHub, gemxray reads the gemspec at the locked commit.
 
 **Severity.** `danger` for a license that is not on the list. `warning` for an unknown license, or `danger` when `license.deny_unknown` is `true`.
 
