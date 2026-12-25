@@ -39,6 +39,11 @@ RSpec.describe GemXray::GemMetadataResolver do
     File.write(path, "module Fancy\n  class Engine < Rails::Engine; end\nend\n")
     expect(inspect_gem.call.last).to be(true)
 
+    spec = Gem::Specification.find_all_by_name("fancy").first
+    spec.executables = ["fancy-cli"]
+    allow(Gem::Specification).to receive(:find_all_by_name).and_return([spec])
+    expect(described_class.new.executables_for("fancy")).to eq(["fancy-cli"])
+
     Dir[File.join(Dir.home, ".gemxray", "cache", "gem_metadata", "profiles", "*")].each { |file| File.write(file, "{") }
     expect(inspect_gem.call.last).to be(true)
   end

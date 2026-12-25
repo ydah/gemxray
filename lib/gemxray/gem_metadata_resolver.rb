@@ -114,13 +114,13 @@ module GemXray
     def build_profile(source)
       roots = source.require_paths.map { |path| File.join(source.full_gem_path, path) }
       files = roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }.first(MAX_FILES)
-      cached_profile(source.full_gem_path, files) { inspect_files(source, files) }
+      cached_profile(source, files) { inspect_files(source, files) }
     end
 
     # Reading the code of all gems takes most of the time of a scan, whereas it hardly ever changes.
-    def cached_profile(directory, files)
-      path = File.join(cache_dir, "profiles", "#{File.basename(directory)}.json")
-      fingerprint = fingerprint_of(files)
+    def cached_profile(source, files)
+      path = File.join(cache_dir, "profiles", "#{File.basename(source.full_gem_path)}.json")
+      fingerprint = fingerprint_of(source, files)
       cached = read_profile(path)
       return Profile.new(**cached[:profile]) if cached && cached[:fingerprint] == fingerprint
 
@@ -128,14 +128,14 @@ module GemXray
     end
 
     # The result also depends on the constants of the running Ruby.
-    def fingerprint_of(files)
+    def fingerprint_of(source, files)
       stats = files.map do |root, path|
         stat = File.stat(File.join(root, path))
         [path, stat.size, stat.mtime.to_r.to_s]
       rescue SystemCallError
         [path]
       end
-      Digest::SHA256.hexdigest([VERSION, RUBY_VERSION, stats].inspect)
+      Digest::SHA256.hexdigest([VERSION, RUBY_VERSION, Array(source.executables), stats].inspect)
     end
 
     def read_profile(path)
