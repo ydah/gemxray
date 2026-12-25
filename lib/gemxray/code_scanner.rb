@@ -76,9 +76,10 @@ module GemXray
     }.freeze
     # "activate :blog" is for middleman-blog, and "provider :github" is for omniauth-github.
     EXTENSION_PREFIXES = {
-      "activate" => "middleman-", "omniauth" => "omniauth-", "plugin" => "puma-plugin-", "provider" => "omniauth-"
+      "activate" => "middleman-", "omniauth" => "omniauth-", "plugin" => "puma-plugin-", "provider" => "omniauth-",
+      "session_store" => ""
     }.freeze
-    EXTENSION_PATTERN = /\b(#{EXTENSION_PREFIXES.keys.join('|')})[ (]+:(\w+)/.freeze
+    EXTENSION_PATTERN = /\b(#{EXTENSION_PREFIXES.keys.join('|')})[\s(]+:(\w+)/.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
@@ -119,6 +120,7 @@ module GemXray
         @require_index = expand_prefixes(requires, "/").to_set
         @constant_index = expand_prefixes(constants, "::").to_set { |name| constant_key(name) }
         @mention_index = mentions.to_set { |name| mention_key(name) }
+        @sorted_method_names = method_names.sort
       end
 
       def require_used?(candidates)
@@ -141,9 +143,14 @@ module GemXray
         [gem_name, *MENTION_ALIASES[gem_name]].any? { |name| @mention_index.include?(mention_key(name)) }
       end
 
-      # Declarations such as "attr_encrypted :token" carry the name of their gem.
+      # Calls such as "attr_encrypted :token" and "nested_form_for" carry the name of their gem.
       def called?(gem_name)
-        method_names.include?(gem_name.tr("-", "_"))
+        name = gem_name.tr("-", "_")
+        return true if method_names.include?(name)
+
+        # Names of a single word, such as "form", are part of many methods.
+        prefix = "#{name}_"
+        name.include?("_") && @sorted_method_names.bsearch { |method_name| method_name >= prefix }.to_s.start_with?(prefix)
       end
 
       def dependency_used?(gem_name)

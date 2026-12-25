@@ -247,6 +247,7 @@ RSpec.describe GemXray::CodeScanner do
         "config/storage.yml" => "microsoft:\n  service: AzureBlob\n",
         "config/docker/database.yml" => "production:\n  adapter: mysql2\n",
         "config/initializers/devise.rb" => "config.omniauth :facebook, ENV['ID']\nprovider(:google_oauth2)\n# provider :github\n",
+        "config/initializers/session_store.rb" => "config.session_store(\n  :redis_session_store,\n  key: 1\n)\n",
         "test/user_test.rb" => "Socket.stubs(:gethostname)\n'é'.to_ascii\n",
         "config/puma.rb" => "plugin :statsd\n# plugin :heroku\n",
         "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\n",
@@ -266,6 +267,7 @@ RSpec.describe GemXray::CodeScanner do
           paranoia pretender decent_exposure ptools babosa sass-rails eco babel-transpiler erb-format turbo_tests dynamic_form
           wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
           redcarpet puma-plugin-statsd gmail_xoauth capybara mysql2 mocha unidecoder omniauth-facebook omniauth-google-oauth2
+          redis-session-store
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 
@@ -275,10 +277,11 @@ RSpec.describe GemXray::CodeScanner do
     end
 
     it "recognizes calls that carry the name of the gem" do
-      with_project("Gemfile" => "", "app/models/user.rb" => "class User\n  attr_encrypted :token\n  # acts_as_list\nend\n") do |dir|
+      with_project("Gemfile" => "", "app/models/user.rb" => "class User\n  attr_encrypted :token\n  # acts_as_list\n  nested_form_for self\nend\n") do |dir|
         snapshot = described_class.new(build_config(dir)).scan
 
-        expect(%w[attr_encrypted attr-encrypted acts_as_list user].map { |name| snapshot.called?(name) }).to eq([true, true, false, false])
+        expect(%w[attr_encrypted attr-encrypted nested_form].map { |name| snapshot.called?(name) }).to all(be(true))
+        expect(%w[acts_as_list user nested nested_for].map { |name| snapshot.called?(name) }).to all(be(false))
       end
     end
 

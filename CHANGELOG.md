@@ -5,7 +5,7 @@
 - Scans after the first one take about a third less time. gemxray remembers what it found in the code of your gems and reads a gem again only after its files changed. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
 - `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, and ISC. Before, gems such as `standard` counted as unknown.
 - `redundant` reports gems that your code uses directly as `info` instead of `warning`, so they no longer fail `scan --ci` by default.
-- `unused` recognizes Puma plugins such as `plugin :statsd` for `puma-plugin-statsd`, `capybara` by feature and system specs, and `gmail_xoauth` by the name of its authentication method, OmniAuth strategies such as `provider :github`, `mocha` by `stubs`, and `unidecoder` by `to_ascii`.
+- `unused` recognizes Puma plugins such as `plugin :statsd` for `puma-plugin-statsd`, `capybara` by feature and system specs, and `gmail_xoauth` by the name of its authentication method, OmniAuth strategies such as `provider :github`, session stores such as `session_store :redis_session_store`, `nested_form` by `nested_form_for`, `mocha` by `stubs`, and `unidecoder` by `to_ascii`.
 - `unused` reads Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`. `clean --auto-fix` no longer removes gems that only such a script requires.
 - `unused` explains that `ssh_data` uses `ed25519` when it is installed. `clean --auto-fix` no longer removes it.
 - `clean --auto-fix` no longer removes database adapters such as `mysql2` when Active Record or Sequel is installed. `unused` also looks for them in files such as `config/docker/database.yml`.
