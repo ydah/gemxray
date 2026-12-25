@@ -45,7 +45,7 @@ module GemXray
       # Returns nil when none of the entries could be removed.
       def create_cleanup(results, branch_name, bundle_install:, comment:)
         earlier = earlier_branch(branch_name)
-        raise Error, "#{earlier} is already on origin. Merge its pull request, or delete the branch" if earlier
+        raise Error, "#{earlier} is already on origin. Merge its pull request if there is one, or delete the branch" if earlier
 
         run!("git", "switch", base_branch)
         run!("git", "switch", "-c", branch_name)
@@ -134,6 +134,9 @@ module GemXray
           body: body,
           branch_name: branch_name
         )
+      rescue Error => e
+        raise Error, "#{e.message}\nThe branch #{branch_name} is on origin. Open its pull request yourself, " \
+                     "or run \"git push origin --delete #{branch_name} && git branch -D #{branch_name}\" and try again"
       end
 
       def build_pr_body(results, branch_name)

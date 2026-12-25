@@ -130,6 +130,21 @@ RSpec.describe GemXray::Editors::GithubPr do
     end
   end
 
+  it "tells how to go on when only the pull request could not be created" do
+    with_repository do |pull_request, dir|
+      stub_const("ENV", ENV.to_h.except("GH_TOKEN", "GITHUB_TOKEN"))
+      stub_gh(pull_request, GemXray::Error.new("gh pr create failed: HTTP 502"))
+      message = nil
+      expect { pull_request.create([result("one", 2)], bundle_install: false) }.to raise_error(GemXray::Error) { |error| message = error.message }
+      expect(message).to include("HTTP 502", "gemxray/cleanup-#{today} is on origin")
+
+      message[/run "(.+)"/, 1].split(" && ").each { |command| git(dir, *command.split.drop(1)) }
+      second_run = described_class.new(pull_request.config)
+      stub_gh(second_run, "https://example.test/pr/1\n")
+      expect(second_run.create([result("one", 2)], bundle_install: false)[:pr_url]).to eq("https://example.test/pr/1")
+    end
+  end
+
   it "falls back to the GitHub API when gh fails and a token is available" do
     with_repository do |pull_request, _dir|
       stub_gh(pull_request, GemXray::Error.new("gh is not installed"))

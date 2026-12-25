@@ -15,6 +15,7 @@
 - When `unused` could not inspect a gem, it now says that the gem may not be installed.
 - `clean --auto-fix` no longer removes a gem when a Git submodule of the project is not checked out, because the code in it may use the gem.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
+- When `pr` pushed the branch but could not open the pull request, the error says how to go on.
 - Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors. Before, `license` reported every gem that is not installed, and `unused` could not inspect them.
 - `--gemfile` accepts a Gemfile in another directory that reads files next to it, such as `ruby File.read(".ruby-version")`.
 
