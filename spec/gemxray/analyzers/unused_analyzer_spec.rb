@@ -277,7 +277,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     it "reports gems that only have assets when the project mentions none of them" do
       engine = "module Picker\n  class Engine < ::Rails::Engine\n  end\nend\n"
       stub_installed_gems(
-        "picker-rails" => { "picker-rails.rb" => engine, "../vendor/assets/javascripts/picker/_core.min.js" => "", "../vendor/assets/images/dots.png" => "" },
+        "picker-rails" => { "picker-rails.rb" => "#{engine}Hanami::Assets.sources << 'assets'\n", "../vendor/assets/javascripts/picker/_core.min.js" => "", "../vendor/assets/images/dots.png" => "" },
         "helper-rails" => { "helper-rails.rb" => engine, "../app/assets/javascripts/helper.js" => "", "../app/helpers/a_helper.rb" => "" },
         "coded-rails" => { "coded-rails.rb" => "#{engine}def self.run; end\n", "../app/assets/javascripts/coded.js" => "" }
       )
@@ -298,7 +298,8 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         ["app/assets/stylesheets/a.scss", "@import 'picker/*';\n"], ["app/assets/stylesheets/a.sass", "@import picker/core\n"],
         ["app/views/a.html.erb", "<%= image_tag 'dots.png' %>"], ["config/importmap.rb", %(pin "picker/core.min.js"\n)],
         ["config/initializers/assets.rb", "Rails.application.config.assets.precompile += %w[ a.js picker/core.js ]\n"],
-        ["vendor/assets/javascripts/all.js", "//= require picker/core\n"]
+        ["vendor/assets/javascripts/all.js", "//= require picker/core\n"], ["app/assets/stylesheets/b.css", "a { background: url(dots.png) }\n"],
+        ["app/views/a.html.erb", "<%= image_tag 'a.png', alt: :b %><%= image_tag :dots %>"], ["app/helpers/a_helper.rb", 'image_tag "picker/#{name}.png"']
       ].each { |path, content| expect(unused.call(path => content)).to be_empty, path }
     end
 

@@ -248,10 +248,10 @@ module GemXray
     end
 
     # A gem that adds itself to the registry of another library is used under the name it registers.
-    # Translations for I18n are only for the gem itself.
+    # Telling I18n or Hanami where the files of the gem are does not mean that they are used.
     def registers_elsewhere?(contents, constants)
       own = constants.flat_map { |name| [name, name.split("::").last] } + contents.flat_map { |content| content.scan(ASSIGNED_CONSTANT_PATTERN).flatten }
-      contents.any? { |content| (content.scan(REGISTRATION_PATTERN).flatten.compact - own - %w[I18n]).any? }
+      contents.any? { |content| (content.scan(REGISTRATION_PATTERN).flatten.compact - own - %w[I18n Hanami::Assets]).any? }
     end
 
     def installed_spec_for(gem_name, version_requirement)

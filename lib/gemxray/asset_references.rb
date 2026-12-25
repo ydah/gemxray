@@ -7,9 +7,12 @@ module GemXray
   class AssetReferences
     FILE_PATTERN = /\.(?:rb|erb|haml|slim|arb|js|cjs|mjs|jsx|ts|tsx|vue|coffee|es6|css|scss|sass|less|styl)\z/.freeze
     DIRECTIVE_PATTERN = /=[ \t]*(?:require|link|depend_on|stub)\w*[ \t]+["']?([^\s"']+)/.freeze
-    # Import statements of Sass without quotes, strings, and lists such as %w[select2.js].
-    IMPORT_PATTERN = /@import[ \t]+([\w@.\/-]+)/.freeze
-    STRING_PATTERN = %r{["']([\w@.*/~-]+)["']}.freeze
+    # Sass and CSS do not need quotes.
+    IMPORT_PATTERN = %r{(?:@import[ \t]+|\burl\([ \t]*)([\w@./-]+)}.freeze
+    # Strings, also up to the first variable in them: "flags/#{country}.png".
+    STRING_PATTERN = %r{["']([\w@.*/~-]+)(?:["']|\#\{)}.freeze
+    # javascript_include_tag :select2
+    TAG_PATTERN = /_tag\b([^\n]*)/.freeze
     LIST_PATTERN = /%w[\[({]([^\])}]*)/.freeze
     EXTENSIONS = /(?:\.(?:min|js|css|scss|sass|less|styl|coffee|es6|erb|map|png|gif|jpe?g|svg|ico|cur|woff2?|ttf|otf|eot))+\z/.freeze
 
@@ -63,7 +66,8 @@ module GemXray
     def names_in(path)
       content = File.read(path, encoding: "utf-8").scrub
       names = [DIRECTIVE_PATTERN, IMPORT_PATTERN, STRING_PATTERN].flat_map { |pattern| content.scan(pattern).flatten }
-      (names + content.scan(LIST_PATTERN).flatten.flat_map(&:split)).uniq.map { |name| self.class.name_of(name.sub(%r{\A~?/?}, "").sub(%r{(?:/\*+)+\z}, "")) }
+      listed = content.scan(LIST_PATTERN).flatten.flat_map(&:split) + content.scan(TAG_PATTERN).flatten.flat_map { |arguments| arguments.scan(/:(\w+)/).flatten }
+      (names + listed).uniq.map { |name| self.class.name_of(name.sub(%r{\A~?/?}, "").sub(%r{(?:/\**)+\z}, "")) }
     rescue SystemCallError
       []
     end
