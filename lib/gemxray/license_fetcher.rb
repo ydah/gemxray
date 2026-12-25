@@ -1,18 +1,11 @@
 # frozen_string_literal: true
 
-begin
-  require "rubygems/safe_marshal"
-rescue LoadError
-  # RubyGems before 3.5 cannot read published gemspecs safely, so the API has to do.
-end
-
 module GemXray
   class LicenseFetcher
     GemLicenseInfo = Struct.new(:name, :version, :licenses, :source, :homepage, keyword_init: true)
 
     RUBYGEMS_API = "https://rubygems.org/api/v1/gems/"
     RUBYGEMS_VERSION_API = "https://rubygems.org/api/v2/rubygems/%<name>s/versions/%<version>s.json"
-    PUBLISHED_GEMSPEC_URL = "https://index.rubygems.org/quick/Marshal.4.8/%<name>s-%<version>s.gemspec.rz"
     GEMSPEC_URL = "https://raw.githubusercontent.com/%<owner_repo>s/%<revision>s/%<name>s.gemspec"
     GEMSPEC_LICENSE_PATTERN = /^[^#\n]*\.licenses?\s*=\s*(.+)$/.freeze
 
@@ -78,14 +71,10 @@ module GemXray
       nil
     end
 
-    # RubyGems.org limits the requests to its API, but not to these files.
     def from_published_gemspec(gem_name, version)
-      return unless defined?(Gem::SafeMarshal) && version && Gem::Version.correct?(version.to_s)
+      spec = PublishedGems.new(@http).spec(gem_name, version)
+      return unless spec
 
-      response = @http.get(format(PUBLISHED_GEMSPEC_URL, name: gem_name, version: version))
-      return unless response.success?
-
-      spec = Gem::SafeMarshal.safe_load(Zlib::Inflate.inflate(response.body))
       homepage = [spec.metadata["homepage_uri"], spec.homepage].find { |url| !url.to_s.empty? }
       GemLicenseInfo.new(
         name: gem_name,
@@ -94,8 +83,6 @@ module GemXray
         source: :rubygems,
         homepage: homepage || "https://rubygems.org/gems/#{gem_name}"
       )
-    rescue StandardError
-      nil
     end
 
     # The latest release may have another license, so it only stands in when the exact version is unknown.

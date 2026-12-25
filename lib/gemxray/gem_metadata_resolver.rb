@@ -228,19 +228,10 @@ module GemXray
       return if exact_version?(version_requirement) || Gem.sources.first.uri.host != "rubygems.org"
 
       requirement = build_requirement(version_requirement)
-      version = published_versions(gem_name).reject(&:prerelease?).select { |item| requirement.satisfied_by?(item) }.max&.to_s
+      version = PublishedGems.new(http).versions(gem_name).reject(&:prerelease?).select { |item| requirement.satisfied_by?(item) }.max&.to_s
       extracted_package(gem_name, version) || package_by_version(gem_name, version)
     rescue Gem::RemoteFetcher::FetchError
       nil
-    end
-
-    # Each line starts with a version, followed by "-" and the platform unless the package suits all platforms.
-    def published_versions(gem_name)
-      response = http.get("#{DeprecatedGemFetcher::COMPACT_INDEX}#{gem_name}")
-      return [] unless response.success?
-
-      lines = response.body.lines
-      lines.map { |line| line.split.first.to_s }.select { |version| version.match?(/\A\d[\w.]*\z/) }.map { |version| Gem::Version.new(version) }
     end
 
     def package_from_index(gem_name, version_requirement)

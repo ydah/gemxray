@@ -17,7 +17,8 @@ module GemXray
     # A gem from another source must not be looked up on RubyGems.org, where the same name may be someone else's gem.
     # The gemspec of a gem in a local directory may still name the repository that the code came from.
     def find(gem_name, published: true, local: false)
-      from_overrides(gem_name) || (from_local_spec(gem_name) unless local) || (from_rubygems_api(gem_name) if published)
+      from_overrides(gem_name) || (from_local_spec(gem_name) unless local) ||
+        (from_published_spec(gem_name) || from_rubygems_api(gem_name) if published)
     end
 
     def last_release_at(gem_name, published: true)
@@ -37,7 +38,14 @@ module GemXray
 
     # Bundled projects have their gems installed, which saves one API request per gem.
     def from_local_spec(gem_name)
-      spec = Gem::Specification.find_all_by_name(gem_name).first
+      in_spec(Gem::Specification.find_all_by_name(gem_name).first)
+    end
+
+    def from_published_spec(gem_name)
+      in_spec(PublishedGems.new(@http).latest_spec(gem_name))
+    end
+
+    def in_spec(spec)
       extract_owner_repo([*spec.metadata.values_at(*URL_FIELDS), spec.homepage]) if spec
     end
 
