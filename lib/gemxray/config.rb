@@ -60,60 +60,45 @@ module GemXray
       }
     }.freeze
     SEVERITY_ORDER = { danger: 0, warning: 1, info: 2 }.freeze
+    # Changes nothing until someone removes a "#". Active examples would hide findings, even vulnerabilities.
     TEMPLATE = <<~YAML.freeze
+      # Settings of gemxray. Remove the "#" in front of the lines that you want to change.
+      # All settings: https://ydah.github.io/gemxray/reference/configuration/
       version: 1
 
-      ci: false
-      ci_fail_on: warning
+      # The lowest level that makes "scan --ci" fail: danger, warning, or info.
+      #ci_fail_on: warning
 
-      whitelist:
-        - bootsnap
-        - tzinfo-data
+      # Keep a gem that looks unused. "gemxray scan --format overrides" prints this for all current findings.
+      #overrides:
+      #  rqrcode:
+      #    ignore: [unused]
 
-      scan_dirs:
-        - vendor/engines
+      # More directories with code that uses your gems.
+      #scan_dirs:
+      #  - ../shared
 
-      overrides:
-        puma:
-          severity: ignore
+      # Every gem with another license becomes a danger finding.
+      #license:
+      #  allowed: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Ruby]
+      #  deny_unknown: false
+      #  dependencies: false
 
-      github:
-        labels:
-          - dependencies
-          - cleanup
-        reviewers: []
-        per_gem: false
-        bundle_install: true
+      # Vulnerabilities that do not affect you.
+      #security:
+      #  ignore:
+      #    - CVE-2020-8161
 
-      license:
-        enabled: true
-        allowed:
-          - MIT
-          - Apache-2.0
-          - BSD-2-Clause
-          - BSD-3-Clause
-          - ISC
-          - Ruby
-        deny_unknown: false
-        dependencies: false
+      # Report gems without activity on GitHub for this long.
+      #unmaintained:
+      #  threshold_days: 730
 
-      archive:
-        enabled: true
-        github_token_env: GITHUB_TOKEN
-
-      security:
-        enabled: true
-        advisory_db_path:
-
-      deprecated:
-        enabled: true
-        check_readme: true
-
-      unmaintained:
-        enabled: true
-        threshold_days: 730
-        github_token_env: GITHUB_TOKEN
-        overrides: {}
+      # Pull requests of "gemxray pr".
+      #github:
+      #  labels: [dependencies, cleanup]
+      #  reviewers: []
+      #  per_gem: false
+      #  bundle_install: true
     YAML
 
     attr_reader :warnings, :config_path, :cache_ttl, :gemfile_path, :format, :only, :except, :ruby_version, :severity_threshold, :whitelist,

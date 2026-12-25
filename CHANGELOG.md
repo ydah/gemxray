@@ -49,6 +49,7 @@ Other analyzers:
 
 ### Fixed
 
+- `init` writes its examples as comments. Before, they were active and hid all findings about `puma`, `bootsnap`, and `tzinfo-data`, even vulnerabilities. If you created `.gemxray.yml` with an earlier version, remove these entries unless you want them.
 - `unused` reports `uglifier`, `hiredis`, and `ruby-vips` when nothing uses them. Before, their own entries in the Gemfile counted as use.
 - gemxray finds the Gemfile and `.gemxray.yml` when you run it in a subdirectory of a Git repository.
 - `--gemfile api/Gemfile` uses the settings in `api/.gemxray.yml` when the current directory has none. Before, gemxray ignored them, so `clean` could remove a gem that they protect.

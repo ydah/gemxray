@@ -425,7 +425,7 @@ RSpec.describe GemXray::CLI do
         code = described_class.start(["init"], out: out, err: err, stdin: StringIO.new)
 
         expect(code).to eq(0)
-        expect(File.read(File.join(project_dir, ".gemxray.yml"))).to include("bundle_install: true")
+        expect(File.read(File.join(project_dir, ".gemxray.yml"))).to eq(GemXray::Config::TEMPLATE)
       end
 
       expect(out.string).to include("created .gemxray.yml")

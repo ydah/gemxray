@@ -265,7 +265,7 @@ module GemXray
       OptionParser.new do |parser|
         parser.banner = "Usage: gemxray licenses [options]"
         parser.on("-a", "--all", "include the gems that others depend on") { options[:all] = true }
-        parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format") { |value| options[:format] = value }
+        parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format (terminal, json, yaml)") { |value| options[:format] = value }
         parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
         parser.on("--config PATH", "path to .gemxray.yml") { |value| options[:config_path] = value }
         parser.on("--no-cache", "ignore cached responses") { options[:cache_ttl] = 0 }
@@ -279,7 +279,8 @@ module GemXray
     end
 
     def common_options(parser, options)
-      parser.on("-f", "--format FORMAT", %w[terminal json yaml github sarif overrides], "output format") { |value| options[:format] = value }
+      parser.on("-f", "--format FORMAT", %w[terminal json yaml github sarif overrides],
+                "output format (terminal, json, yaml, github, sarif, overrides)") { |value| options[:format] = value }
       parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
       parser.on("--only LIST", "comma separated analyzers (unused,redundant,version,missing,license,archive,security,deprecated,unmaintained)") do |value|
         options[:only] = value.split(",")

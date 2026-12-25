@@ -247,7 +247,7 @@ bundle exec gemxray licenses --gemfile path/to/Gemfile
 
 ### `init`
 
-`init` writes a starter `.gemxray.yml` into the current working directory.
+`init` writes a starter `.gemxray.yml` into the current working directory. Its settings are comments, so nothing changes until you remove a `#`.
 
 - It does not read `--config`; it always writes `.gemxray.yml` in the directory where you run the command.
 - If the file already exists, the command fails unless you pass `--force`.
@@ -301,10 +301,6 @@ version: 1
 ci: false
 ci_fail_on: warning
 
-whitelist:
-  - bootsnap
-  - tzinfo-data
-
 scan_dirs:
   - vendor/engines
 
@@ -313,8 +309,8 @@ redundant_depth: 2
 cache_ttl: 86400
 
 overrides:
-  puma:
-    severity: ignore
+  rqrcode:
+    ignore: [unused]
 
 github:
   base_branch: main
@@ -326,7 +322,7 @@ github:
   bundle_install: true
 
 license:
-  enabled: false
+  enabled: true
   allowed:
     - MIT
     - Apache-2.0
@@ -337,19 +333,19 @@ license:
   deny_unknown: false
 
 archive:
-  enabled: false
+  enabled: true
   github_token_env: GITHUB_TOKEN
 
 security:
-  enabled: false
+  enabled: true
   advisory_db_path:
 
 deprecated:
-  enabled: false
+  enabled: true
   check_readme: true
 
 unmaintained:
-  enabled: false
+  enabled: true
   threshold_days: 730
   github_token_env: GITHUB_TOKEN
   overrides: {}

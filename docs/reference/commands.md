@@ -122,7 +122,7 @@ Writes a starter `.gemxray.yml` to the current directory. It stops if the file e
 | --- | --- |
 | `--force` | Overwrite an existing file. |
 
-Review the file before you commit it. Its values are examples, and [Configuration](../configuration/#starter-file) points out the ones to check.
+The settings in it are comments, so nothing changes until you [remove a `#`](../configuration/#starter-file).
 
 ## version
 

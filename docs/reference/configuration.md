@@ -19,10 +19,7 @@ gemxray warns about a setting that it does not know, so watch for typing errors 
 
 ## Starter file
 
-`gemxray init` writes a file with common settings. Check these values before you use it:
-
-- `license.allowed` turns on the license check. Every gem with a license outside the list becomes a `danger` finding.
-- `whitelist` and the `puma` override are examples. They hide all findings for those gems, vulnerabilities included. Remove what you don't need.
+`gemxray init` writes a file with common settings as comments. Remove the `#` in front of the ones that you want to change. Until then, gemxray behaves as without the file.
 
 ## Silence a finding
 

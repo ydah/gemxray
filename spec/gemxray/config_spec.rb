@@ -107,8 +107,14 @@ RSpec.describe GemXray::Config do
       expect(warnings).to contain_exactly(/: licence\z/, /: license\.allow\z/)
     end
 
-    it "ships a template without unknown settings" do
-      expect(load_yaml(described_class::TEMPLATE).warnings).to be_empty
+    it "ships a template that changes nothing until its valid examples are uncommented" do
+      settings = ->(config) { config.instance_variables.to_h { |name| [name, config.instance_variable_get(name)] }.except(:@config_path, :@gemfile_path) }
+      examples = load_yaml(described_class::TEMPLATE.gsub(/^#(?! )/, "").gsub(/^#  /, "  "))
+
+      expect(settings.call(load_yaml(described_class::TEMPLATE))).to eq(settings.call(load_yaml("")))
+      expect(examples.warnings).to be_empty
+      expect(examples.ignored_analyzers("rqrcode")).to eq([:unused])
+      expect(examples.license_allowed).to include("MIT")
     end
 
     it "raises on unknown severity" do
