@@ -41,6 +41,7 @@ Other analyzers:
 
 ### Fixed
 
+- `unused` reports `uglifier`, `hiredis`, and `ruby-vips` when nothing uses them. Before, their own entries in the Gemfile counted as use.
 - gemxray finds the Gemfile and `.gemxray.yml` when you run it in a subdirectory of a Git repository.
 - `--gemfile api/Gemfile` uses the settings in `api/.gemxray.yml` when the current directory has none. Before, gemxray ignored them, so `clean` could remove a gem that they protect.
 - `--gemfile` accepts a Gemfile in another directory that reads files next to it, such as `ruby File.read(".ruby-version")`.

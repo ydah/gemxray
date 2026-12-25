@@ -297,6 +297,18 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "does not take the name of a gem in the Gemfile for its alias" do
+      with_project("Gemfile" => %(gem "ruby-vips"\ngem "uglifier"\n), "a.rb" => "") do |dir|
+        scan = -> { described_class.new(build_config(dir), gem_names: %w[ruby-vips uglifier]).scan }
+
+        expect(scan.call.mentioned?("ruby-vips")).to be(false)
+        expect(scan.call.mentioned?("uglifier")).to be(false)
+        File.write(File.join(dir, "a.rb"), "config.variant_processor = :vips\nconfig.assets.js_compressor = :uglifier\n")
+        expect(scan.call.mentioned?("ruby-vips")).to be(true)
+        expect(scan.call.mentioned?("uglifier")).to be(true)
+      end
+    end
+
     it "recognizes JDBC adapters by the adapter, but not by a file name" do
       names = %w[activerecord-jdbcsqlite3-adapter jdbc-sqlite3 sqlite3]
       mentioned = lambda do |code|

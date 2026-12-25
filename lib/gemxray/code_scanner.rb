@@ -66,7 +66,7 @@ module GemXray
       "redis" => %w[redis_cache_store],
       "responders" => %w[respond_with],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
-      "ruby-vips" => %w[vips],
+      "ruby-vips" => %w[vips has_one_attached has_many_attached],
       "safely_block" => %w[safely],
       "selenium-webdriver" => %w[driven_by],
       "uglifier" => %w[uglifier],
@@ -342,7 +342,7 @@ module GemXray
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
-        mentions: aliases_in(content) + extensions_in(content) + adapters_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
+        mentions: (path == config.gemfile_path ? [] : aliases_in(content)) + extensions_in(content) + adapters_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
       }
     end
 
