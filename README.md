@@ -379,7 +379,7 @@ Only `unused`, `redundant`, and `version` findings make a gem a cleanup candidat
 
 ### Override fields
 
-`overrides.<gem>.ignore` accepts a list of analyzers, for example `[unused]`. Their findings are left out for this gem while the other analyzers still apply. Prefer it to `whitelist` and `severity: ignore`, which also hide vulnerabilities.
+`overrides.<gem>.ignore` accepts a list of analyzers, for example `[unused]`. Their findings are left out for this gem while the other analyzers still apply. Prefer it to `whitelist` and `severity: ignore`, which also hide vulnerabilities. gemxray then only prints a warning, unless you add `ignore: [security]`.
 
 `overrides.<gem>.severity` accepts `ignore`, `info`, `warning`, or `danger`.
 

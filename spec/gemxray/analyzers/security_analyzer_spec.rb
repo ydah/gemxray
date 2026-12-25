@@ -179,7 +179,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
-  it "skips whitelisted gems" do
+  it "skips whitelisted gems, but tells when this hides vulnerabilities" do
     with_project(
       {
         "Gemfile" => <<~RUBY,
@@ -204,9 +204,15 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         LOCK
       }.merge(advisory_db_files(gem_name: "rack"))
     ) do |project_dir|
-      analyzer, parser = build_security_analyzer(project_dir, whitelist: ["rack"])
+      warnings_with = lambda do |**options|
+        analyzer, parser = build_security_analyzer(project_dir, **options)
+        expect(analyzer.analyze(parser.parse)).to be_empty
+        analyzer.warnings
+      end
 
-      expect(analyzer.analyze(parser.parse)).to be_empty
+      expect(warnings_with.call(whitelist: ["rack"])).to contain_exactly(/skip gems with known vulnerabilities: rack;/)
+      expect(warnings_with.call(overrides: { rack: { severity: "ignore" } }).size).to eq(1)
+      expect(warnings_with.call(overrides: { rack: { severity: "ignore", ignore: ["security"] } })).to be_empty
     end
   end
 

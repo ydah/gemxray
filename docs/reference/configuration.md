@@ -31,7 +31,7 @@ gemxray warns about a setting that it does not know, so watch for typing errors 
 | Skip one gem in every analyzer | `whitelist: [<gem>]` |
 | Turn off an analyzer | `except: [<analyzer>]` |
 
-Prefer the first two. A gem on the `whitelist` is skipped completely, so you won't hear about its vulnerabilities.
+Prefer the first two. A gem on the `whitelist` is skipped completely, and gemxray only prints a warning if it has known vulnerabilities. To accept those as well, add `overrides.<gem>.ignore: [security]`.
 
 ```yaml
 overrides:

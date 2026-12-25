@@ -49,6 +49,7 @@ Other analyzers:
 
 ### Fixed
 
+- When `whitelist` or `severity: ignore` hides a gem with known vulnerabilities, a warning says so. Add `ignore: [security]` for the gem to accept them.
 - `init` writes its examples as comments. Before, they were active and hid all findings about `puma`, `bootsnap`, and `tzinfo-data`, even vulnerabilities. If you created `.gemxray.yml` with an earlier version, remove these entries unless you want them.
 - `unused` reports `uglifier`, `hiredis`, and `ruby-vips` when nothing uses them. Before, their own entries in the Gemfile counted as use.
 - gemxray finds the Gemfile and `.gemxray.yml` when you run it in a subdirectory of a Git repository.

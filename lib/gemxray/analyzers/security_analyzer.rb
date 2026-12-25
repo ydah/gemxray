@@ -17,9 +17,8 @@ module GemXray
           warnings << "there is no lockfile, so only gems with an exact version in the Gemfile were checked for vulnerabilities"
         end
 
-        security_entries(gems, locked_versions).filter_map do |gem_entry|
-          next if skipped?(gem_entry)
-
+        hidden = []
+        results = security_entries(gems, locked_versions).filter_map do |gem_entry|
           version = exact_version(gem_entry.version)
           next unless version
 
@@ -27,15 +26,31 @@ module GemXray
           advisories = known.select { |advisory| advisory.vulnerable?(version) }
           next if advisories.empty?
 
+          if skipped?(gem_entry)
+            hidden << gem_entry.name
+            next
+          end
+
           fix = final_release(gem_entry, lowest_fix(version, known), known)
           build_security_result(gem_entry, version, advisories, fix, gems)
         end
+        warn_about(hidden)
+        results
       rescue SecurityAdvisoryFetcher::UnavailableError => e
         warnings << e.message
         []
       end
 
       private
+
+      # Whoever skips a gem because it looks unused may not expect that this hides its vulnerabilities, too.
+      def warn_about(hidden)
+        names = hidden.uniq.reject { |name| config.ignored_analyzers(name).include?(:security) }
+        return if names.empty?
+
+        warnings << "the settings skip gems with known vulnerabilities: #{names.join(', ')}; " \
+                    "use overrides.<gem>.ignore: [unused] to skip only that check, or [security] to accept the vulnerabilities"
+      end
 
       def security_entries(gems, locked_versions)
         return gems if locked_versions.empty?
