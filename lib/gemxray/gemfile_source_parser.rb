@@ -4,6 +4,7 @@ require "ripper"
 
 module GemXray
   class GemfileSourceParser
+    # +evaluated+ is false when only the name and the lines are known, as for a version in a variable or a false condition.
     Metadata = Struct.new(
       :name,
       :version,
@@ -13,8 +14,10 @@ module GemXray
       :end_line,
       :source_line,
       :statement,
+      :evaluated,
       keyword_init: true
     )
+    NAME_PATTERN = /\A\s*gem[\s(]\s*["']([\w.-]+)["']/.freeze
 
     def initialize(gemfile_path)
       @gemfile_path = gemfile_path
@@ -69,21 +72,27 @@ module GemXray
     end
 
     def parse_statement(statement, start_line, groups)
-      recorder = GemInvocationRecorder.new
-      recorder.instance_eval(statement, gemfile_path, start_line)
-      invocation = recorder.invocation
-      return nil unless invocation
+      invocation = evaluate(statement, start_line)
+      name = invocation ? invocation.fetch(:name) : statement[NAME_PATTERN, 1]
+      return unless name
 
       Metadata.new(
-        name: invocation.fetch(:name),
-        version: invocation[:version],
+        name: name,
+        version: invocation&.fetch(:version),
         groups: groups,
-        options: invocation[:options],
+        options: invocation ? invocation.fetch(:options) : {},
         line_number: start_line,
         end_line: start_line + statement.lines.size - 1,
         source_line: statement.lines.first&.chomp,
-        statement: statement
+        statement: statement,
+        evaluated: !invocation.nil?
       )
+    end
+
+    def evaluate(statement, start_line)
+      recorder = GemInvocationRecorder.new
+      recorder.instance_eval(statement, gemfile_path, start_line)
+      recorder.invocation
     rescue StandardError, SyntaxError
       nil
     end

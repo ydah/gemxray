@@ -58,6 +58,7 @@ Other analyzers:
 
 ### Fixed
 
+- Findings have a line number, and `clean` and `pr` can remove the gem, when its entry uses a variable from the Gemfile, such as `gem "rack", rack_version`. If a gem was declared more than once, they removed only the other entries before.
 - `security` warns when it cannot read an advisory, for example because of a typo in your own copy of the database (`advisory_db_path`). Before, it skipped the advisory without a word.
 - `pr` no longer tells you to delete the branch when the pull request was created but GitHub refused a label or a reviewer. It prints a warning instead. It also explains connection errors.
 - On Windows, `clean` keeps the line endings of the Gemfile. Before, it changed those of the whole file if they were not CRLF. gemxray is now tested on Windows as well.

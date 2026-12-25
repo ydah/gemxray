@@ -192,6 +192,31 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "finds declarations with a variable or a condition so that all of them can be removed together" do
+    gemfile = <<~RUBY
+      source "https://rubygems.org"
+      version = "~> 3.0"
+      if version == "head"
+        gem "rack", git: "https://github.com/rack/rack.git"
+      else
+        gem "rack", version
+      end
+      gem "wdm" if false
+      gem "rake",
+          *["~> 13.0", { require: version.empty? }]
+    RUBY
+    with_project("Gemfile" => gemfile) do |dir|
+      rack, rake = described_class.new(File.join(dir, "Gemfile")).parse
+
+      expect(rack).to have_attributes(name: "rack", version: "~> 3.0", line_number: 6, untaken_lines: [[4, 4]], options: { platforms: [] })
+      expect(rake).to have_attributes(name: "rake", version: "~> 13.0", line_number: 9, end_line: 10, autorequire: [])
+
+      result = GemXray::Result.new(gem_name: "rack", gemfile_line: rack.line_number, gemfile_end_line: rack.end_line, untaken_lines: rack.untaken_lines)
+      GemXray::Editors::GemfileEditor.new(File.join(dir, "Gemfile")).apply([result], dry_run: false, comment: false, backup: false)
+      expect(File.read(File.join(dir, "Gemfile"))).not_to include('gem "rack"')
+    end
+  end
+
   it "finds unencrypted sources without revealing passwords" do
     gemfile = <<~RUBY
       source "http://rubygems.org"

@@ -34,7 +34,7 @@ module GemXray
         metadata = Hash.new { |files, path| files[path] = source_metadata(path).group_by(&:name) }
 
         if dependencies.empty?
-          source_metadata(gemfile_path).map { |entry| build_entry_from_metadata(entry, []) }
+          source_metadata(gemfile_path).select(&:evaluated).map { |entry| build_entry_from_metadata(entry, []) }
         else
           dependencies.group_by { |dependency| [dependency.name, declaring_file(dependency)] }.flat_map do |(name, path), group|
             declarations = editable?(path) ? metadata[path].fetch(name, []) : []
@@ -219,7 +219,8 @@ module GemXray
       remaining = declarations.dup
       matched = dependencies.map do |dependency|
         requirement = normalized_requirement(dependency.requirement)
-        index = remaining.index { |declaration| declared_requirement(declaration) == requirement } || 0
+        index = remaining.index { |declaration| declaration.evaluated && declared_requirement(declaration) == requirement } ||
+                remaining.index { |declaration| !declaration.evaluated } || 0
         [dependency, remaining.delete_at(index)]
       end
       matched.each_with_index.map do |(dependency, declaration), index|
