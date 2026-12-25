@@ -2,25 +2,46 @@
 
 ## Unreleased
 
-- Add `--format sarif`, which GitHub code scanning and other tools can import.
-- Add `licenses --all`, which includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.
-- Scans after the first one take about a third less time. gemxray remembers what it found in the code of your gems and reads a gem again only after its files changed. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
+### Added
+
+- `--format sarif` prints a report that GitHub code scanning and other tools can import.
+- `licenses --all` includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.
 - `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, and ISC. Before, gems such as `standard` counted as unknown.
-- `redundant` reports gems that your project uses directly as `info` instead of `warning`, so they no longer fail `scan --ci` by default. Calls such as `respond_with` and files such as `.rubocop.yml` count as use, too.
-- `unused` recognizes Puma plugins such as `plugin :statsd` for `puma-plugin-statsd`, `capybara` by feature and system specs, and `gmail_xoauth` by the name of its authentication method, OmniAuth strategies such as `provider :github`, session stores such as `session_store :redis_session_store`, `nested_form` by `nested_form_for`, `mocha` by `stubs`, `unidecoder` by `to_ascii`, `active_model_otp` by `has_one_time_password`, `active_median` by `median`, `json_translate` by `translates`, and `safely_block` by `safely`.
-- `unused` and the other analyzers read files such as `Rakefile` and `Dangerfile` in every directory instead of only the top one. `clean --auto-fix` no longer removes gems that only such a file uses.
-- `unused` recognizes database adapters in code, such as `establish_connection(adapter: "sqlite3")`, and in the `config/database.yml` of apps below the top directory, and `kaminari` by `page_entries_info` and `paginates_per`.
-- `unused` reads Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`. `clean --auto-fix` no longer removes gems that only such a script requires.
-- `unused` explains that `ssh_data` uses `ed25519` when it is installed. `clean --auto-fix` no longer removes it.
-- `clean --auto-fix` no longer removes Markdown libraries such as `bluecloth` when YARD is installed, which uses the first one it finds.
-- `clean --auto-fix` no longer removes database adapters such as `mysql2` when Active Record or Sequel is installed. `unused` also looks for them in files such as `config/docker/database.yml`.
-- `unused` and `redundant` inspect gems from public GitHub repositories even when they are not installed, at the revision in the lockfile. Before, `unused` reported many of them although they are used.
-- When `unused` could not inspect a gem, it now says that the gem may not be installed.
-- `clean --auto-fix` no longer removes a gem when a Git submodule of the project is not checked out, because the code in it may use the gem.
+- Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors.
+
+### Faster
+
+- Scans after the first one take about a third less time. gemxray remembers what it found in the code of your gems and reads a gem again only after its files changed. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
+
+### Fewer wrong findings
+
+`unused` and `redundant` now find these uses of a gem:
+
+- in `Rakefile`, `Dangerfile`, and similar files in every directory instead of only the top one
+- in Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`
+- by a plugin name: `plugin :statsd` for Puma, `provider :github` for OmniAuth, and `session_store :redis_session_store`
+- by a database adapter, such as `establish_connection(adapter: "sqlite3")` or `config/docker/database.yml`
+- by a method: `has_one_time_password` for `active_model_otp`, `median` for `active_median`, `nested_form_for` for `nested_form`, `page_entries_info` and `paginates_per` for `kaminari`, `respond_with` for `responders`, `safely` for `safely_block`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `json_translate`
+- by the type of a spec, such as `type: :feature` for `capybara`, or by an authentication method, `XOAUTH2` for `gmail_xoauth`
+
+They also inspect gems from public GitHub repositories that are not installed, at the revision in the lockfile.
+
+`clean --auto-fix` no longer removes:
+
+- database adapters when Active Record or Sequel is installed
+- `ed25519` when `ssh_data` is installed, and Markdown libraries such as `bluecloth` when YARD is installed
+- any gem while a Git submodule of the project is not checked out, because the code in it may use the gem
+
+Other analyzers:
+
+- `redundant` reports gems that your project uses directly as `info` instead of `warning`, so they no longer fail `scan --ci` by default.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
-- When `pr` pushed the branch but could not open the pull request, the error says how to go on.
-- Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors. Before, `license` reported every gem that is not installed, and `unused` could not inspect them.
+
+### Fixed
+
 - `--gemfile` accepts a Gemfile in another directory that reads files next to it, such as `ruby File.read(".ruby-version")`.
+- When `pr` pushed the branch but could not open the pull request, the error says how to go on.
+- When `unused` could not inspect a gem, it says that the gem may not be installed.
 
 ## 0.7.0 (2026-12-25)
 
