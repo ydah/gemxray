@@ -153,7 +153,8 @@ module GemXray
     end
 
     def files_of(source)
-      roots = source.require_paths.map { |path| File.join(source.full_gem_path, path) }
+      # An installed gem with a C extension also has an absolute path to its compiled files.
+      roots = source.require_paths.map { |path| File.expand_path(path, source.full_gem_path) }
       roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }.first(MAX_FILES)
     end
 

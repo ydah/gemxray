@@ -66,12 +66,15 @@ module GemXray
         return if namespaces.empty?
 
         # carrierwave-aws adds to classes of carrierwave.
-        shared = constants_of(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name]) | deployed_constants(installed)
+        shared = constants_of(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name])
         namespaces.each do |namespace|
+          # No other gem defines HTTParty. Inspecting all gems takes a while, so it comes last and only for other names.
+          unique = namespace.casecmp?(gem_entry.name.delete("-_"))
           use = uses.fetch(namespace).find do |constant, path|
             # Several gems share a namespace such as Aws, so the longest name decides: Aws::SQS
             match = prefixes_of(constant).find { |prefix| own.include?(prefix) }
-            match && !shared.include?(match) && used_unconditionally?(namespace, path)
+            match && !shared.include?(match) && used_unconditionally?(namespace, path) &&
+              (unique || !deployed_constants(installed).include?(match))
           end
           return use if use && !defined_in_project?(namespace)
         end
@@ -94,7 +97,6 @@ module GemXray
         parts.length.downto(1).map { |length| parts.first(length).join("::") }
       end
 
-      # All gems are inspected once, and only when the application may use one that production does not load.
       def deployed_constants(installed)
         @constants_lock.synchronize { @deployed_constants ||= constants_of(installed) }
       end

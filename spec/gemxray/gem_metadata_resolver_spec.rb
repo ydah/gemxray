@@ -23,6 +23,18 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "reads gems with a C extension, which also have an absolute load path" do
+    stub_installed_gems("native" => { "native.rb" => "module Native\nend\n" })
+    spec = Gem::Specification.find_all_by_name("native").first
+    compiled = File.join(spec.full_gem_path, "compiled")
+    FileUtils.mkdir_p(compiled)
+    File.write(File.join(compiled, "native_config.rb"), "module NativeConfig\nend\n")
+    allow(spec).to receive(:require_paths).and_return([compiled, "lib"])
+    allow(Gem::Specification).to receive(:find_all_by_name).with("native").and_return([spec])
+
+    expect(described_class.new.require_paths_for("native")).to contain_exactly("native", "native_config")
+  end
+
   it "reads the code of a gem again only after it changed" do
     stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
     path = File.join(Gem::Specification.find_all_by_name("fancy").first.full_gem_path, "lib", "fancy.rb")
