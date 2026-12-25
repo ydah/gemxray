@@ -351,6 +351,26 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "recognizes gems by symbols in settings and by the extensions of Faraday" do
+      with_project(
+        "Gemfile" => "",
+        "config/environments/production.rb" => "config.active_job.queue_adapter = :sneakers\nconfig.action_mailer.delivery_method = :mailjet_api\n",
+        "config/database.yml" => "a:\n  adapter: postgis\n",
+        "lib/api.rb" => "f.request :retry, max: 2\nf.response(:follow_redirects)\nf.request :digest, 'a'\nf.adapter :net_http_persistent\n" \
+                        "# f.adapter :patron\nFaraday.default_adapter = :typhoeus\nSavon.client(adapter: :excon)\nMultiJson.engine = :yajl\n",
+        "lib/order.rb" => "order.payment_method = :stripe\norder.engine == :curb\n"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+        used = %w[
+          sneakers mailjet activerecord-postgis-adapter faraday-retry faraday-follow_redirects faraday-digestauth
+          faraday-net_http_persistent faraday-typhoeus excon yajl-ruby
+        ]
+        others = %w[faraday-patron stripe curb activerecord-sqlserver-adapter]
+
+        expect((used + others).select { |name| snapshot.mentioned?(name) }).to eq(used)
+      end
+    end
+
     it "recognizes calls in templates" do
       with_project(
         "Gemfile" => "",

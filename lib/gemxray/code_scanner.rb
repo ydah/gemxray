@@ -34,8 +34,10 @@ module GemXray
       "activerecord-jdbcsqlite3-adapter" => %w[sqlite3],
       "activerecord-import" => %w[.import on_duplicate_key_ignore on_duplicate_key_update],
       "amoeba" => %w[amoeba amoeba_dup],
+      "anycable-rails" => %w[any_cable],
       "aws-sdk-s3" => %w[S3],
       "azure-blob" => %w[AzureBlob],
+      "azure-storage-blob" => %w[AzureStorage],
       "babosa" => %w[to_slug],
       "bcrypt" => %w[has_secure_password BCrypt],
       "capybara" => ["driven_by", "RSpec.feature", "type: :feature", "type: :system"],
@@ -45,6 +47,7 @@ module GemXray
       "decent_exposure" => %w[expose],
       "devise-two-factor" => %w[two_factor_authenticatable two_factor_backupable],
       "dynamic_form" => %w[error_message_on error_messages_for f.error_messages],
+      "faraday-digestauth" => %w[faraday-digest],
       "fog-aws" => %w[fog_credentials fog_provider],
       "formtastic" => %w[semantic_fields_for semantic_form_for],
       "gmail_xoauth" => %w[XOAUTH XOAUTH2],
@@ -59,20 +62,23 @@ module GemXray
       "kaminari" => %w[page_entries_info paginates_per],
       "launchy" => %w[save_and_open_email save_and_open_page save_and_open_screenshot],
       "magiclabs-userstamp" => %w[model_stamper stampable],
+      "mailjet" => %w[mailjet_api],
       "maxminddb" => %w[geoip2],
-      "mini_magick" => %w[has_one_attached has_many_attached],
+      "mini_magick" => %w[CarrierWave::MiniMagick has_one_attached has_many_attached],
       "mocha" => %w[.stubs],
       "newrelic_rpm" => %w[newrelic],
       "omniauth" => %w[omniauthable],
       "paranoia" => %w[acts_as_paranoid],
       "pg" => %w[postgresql postgis],
       "positioning" => %w[positioned],
+      "prawn-rails" => %w[prawn],
       "pretender" => %w[impersonates],
       "protective" => %w[protect_if],
       "ptools" => %w[File.which],
       "ransack" => %w[ransack search_form_for sort_link],
       "record_tag_helper" => %w[content_tag_for div_for],
       "redis" => %w[redis_cache_store],
+      "redis-rails" => %w[redis_store],
       "responders" => %w[respond_with],
       "route_translator" => ["localized do"],
       "rspec-activemodel-mocks" => %w[mock_model stub_model],
@@ -80,13 +86,15 @@ module GemXray
       "rspec-its" => ["its("],
       "rspec-parameterized" => %w[with_them],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
-      "ruby-vips" => %w[vips has_one_attached has_many_attached],
+      "rmagick" => %w[CarrierWave::RMagick],
+      "ruby-vips" => %w[vips CarrierWave::Vips has_one_attached has_many_attached],
       "safely_block" => %w[safely],
       "selenium-webdriver" => %w[driven_by],
       "state_machines-activerecord" => %w[state_machine],
       "uglifier" => %w[uglifier],
       "unidecoder" => %w[to_ascii],
-      "wkhtmltopdf-binary" => %w[PDFKit WickedPdf]
+      "wkhtmltopdf-binary" => %w[PDFKit WickedPdf],
+      "yajl-ruby" => %w[yajl]
     }.freeze
     # Checking for each text first is faster than one pattern with all of them, because few files contain any.
     # Only the name of an adapter tells that these are used, because the words also occur in names such as "db/app.sqlite3".
@@ -99,7 +107,7 @@ module GemXray
       ".coffee" => %w[coffee-rails coffee-script],
       ".eco" => %w[eco],
       ".ejs" => %w[ejs],
-      ".es6" => %w[babel-transpiler],
+      ".es6" => %w[babel-transpiler sprockets-es6],
       ".sass" => %w[sass-rails sassc-rails],
       ".scss" => %w[sass-rails sassc-rails],
       ".shaper" => %w[csv_shaper]
@@ -110,8 +118,12 @@ module GemXray
       "session_store" => ""
     }.freeze
     EXTENSION_PATTERN = /\b(#{EXTENSION_PREFIXES.keys.join('|')})[\s(]+:(\w+)/.freeze
-    # establish_connection(adapter: "sqlite3")
-    ADAPTER_PATTERN = /\badapter["']?(?::|\s*=>)\s*["'](\w+)["']/.freeze
+    # "connection.request :retry" is for faraday-retry.
+    FARADAY_PATTERN = /\.(?:request|response|use|(?:default_)?adapter)(?: *= *| *\( *| +):(\w+)/.freeze
+    # config.active_job.queue_adapter = :sneakers
+    SETTING_PATTERN = /\.\w*(?:adapter|backend|compressor|delivery_method|driver|engine|parser|store) *= *:(\w+)/.freeze
+    # establish_connection(adapter: "sqlite3"), Savon.client(adapter: :excon)
+    ADAPTER_PATTERN = /\badapter["']?(?::|\s*=>)\s*(?:["'](\w+)["']|:(\w+))/.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # YARD loads yard-junk for "--plugin junk".
     YARD_PLUGIN_PATTERN = /--plugin[ =]([\w-]+)/.freeze
@@ -192,7 +204,8 @@ module GemXray
       end
 
       def mentioned?(gem_name)
-        [gem_name, *MENTION_ALIASES[gem_name]].any? { |name| @mention_index.include?(mention_key(name)) }
+        # "adapter: postgis" is for activerecord-postgis-adapter.
+        [gem_name, *gem_name[/\Aactiverecord-(.+)-adapter\z/, 1], *MENTION_ALIASES[gem_name]].any? { |name| @mention_index.include?(mention_key(name)) }
       end
 
       # Calls such as "attr_encrypted :token" and "nested_form_for" carry the name of their gem.
@@ -384,8 +397,16 @@ module GemXray
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
-        mentions: (path == config.gemfile_path ? [] : aliases_in(content)) + extensions_in(content) + adapters_in(content) + yard_plugins_in(content) + content.scan(BUNDLE_EXEC_PATTERN).flatten << extension.delete_prefix(".")
+        mentions: mentions_in(content, path)
       }
+    end
+
+    def mentions_in(content, path)
+      [
+        *(aliases_in(content) unless path == config.gemfile_path),
+        *extensions_in(content), *faraday_extensions_in(content), *adapters_in(content), *settings_in(content),
+        *yard_plugins_in(content), *content.scan(BUNDLE_EXEC_PATTERN).flatten, File.extname(path).delete_prefix(".")
+      ]
     end
 
     # Rails turns "validates :contact, email: true" into EmailValidator.
@@ -406,9 +427,17 @@ module GemXray
       content.scan(YARD_PLUGIN_PATTERN).map { |(name)| "yard-#{name}" }
     end
 
+    def settings_in(content)
+      content.include?("= :") ? content.scan(SETTING_PATTERN).flatten : []
+    end
+
+    def faraday_extensions_in(content)
+      content.scan(FARADAY_PATTERN).map { |(name)| "faraday-#{name}" }
+    end
+
     # The first check is much faster, and few files contain the word.
     def adapters_in(content)
-      content.include?("adapter") ? content.scan(ADAPTER_PATTERN).flatten : []
+      content.include?("adapter") ? content.scan(ADAPTER_PATTERN).flatten.compact : []
     end
 
     def aliases_in(content)

@@ -40,7 +40,9 @@
 - in `Rakefile`, `Dangerfile`, and similar files in every directory instead of only the top one
 - in Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`
 - by a plugin name: `plugin :statsd` for Puma, `--plugin junk` for YARD, `provider :github` for OmniAuth, and `session_store :redis_session_store`
-- by a database adapter, such as `establish_connection(adapter: "sqlite3")` or `config/docker/database.yml`, also for JDBC gems such as `activerecord-jdbcsqlite3-adapter`
+- by a symbol in a setting, such as `config.active_job.queue_adapter = :sneakers` in `config/environments/production.rb`
+- by the name of a Faraday extension: `request :retry` for `faraday-retry`, `adapter :typhoeus` for `faraday-typhoeus`
+- by a database adapter, such as `establish_connection(adapter: "sqlite3")` or `config/docker/database.yml`, also for gems such as `activerecord-postgis-adapter` and JDBC gems such as `activerecord-jdbcsqlite3-adapter`
 - by a call in a template, such as `<%= active_link_to "Home", root_path %>` or `%li= gravatar_image_tag email`
 - by a method: `has_one_time_password` for `active_model_otp`, `import` for `activerecord-import`, `amoeba` for `amoeba`, `two_factor_authenticatable` for `devise-two-factor`, `semantic_form_for` for `formtastic`, `gon` for `gon`, `median` for `active_median`, `nested_form_for` for `nested_form`, `page_entries_info` and `paginates_per` for `kaminari`, `positioned` for `positioning`, `ransack` and `sort_link` for `ransack`, `content_tag_for` and `div_for` for `record_tag_helper`, `localized` for `route_translator`, `save_and_open_page` for `launchy`, `respond_with` for `responders`, `safely` for `safely_block`, `state_machine` for `state_machines-activerecord`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `json_translate`
 - by an RSpec matcher, such as `expect(page).to have_tag("p")` for `rspec-html-matchers`, and by other helpers in specs: `its(:name)` for `rspec-its`, `have(3).items` for `rspec-collection_matchers`, `with_them` for `rspec-parameterized`, and `mock_model` for `rspec-activemodel-mocks`
