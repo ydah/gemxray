@@ -53,6 +53,7 @@ module GemXray
         validators = constants.filter_map { |name| name[/::(\w+Validator)\z/, 1] }
         code_snapshot.constant_used?(constants + validators) ||
           code_snapshot.method_names.intersect?(methods.to_set) ||
+          code_snapshot.matchers.intersect?(gem_metadata_resolver.methods_of(gem_name, version_requirement: version).to_set) ||
           executables.any? { |name| code_snapshot.mentioned?(name) } ||
           code_snapshot.requires.intersect?(
             gem_metadata_resolver.require_paths_for(gem_name, version_requirement: version).to_set

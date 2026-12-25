@@ -19,7 +19,7 @@ module GemXray
                          \ndef[ ](?!self\.)/x.freeze
     # Calls such as Host.register(Plugin), and settings such as Tool.command = "path".
     REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_|register)\w*|\n[ \t]*+([A-Z][\w:]*)\.\w+[ \t]*=(?![=~>])/.freeze
-    METHOD_DEFINITION_PATTERN = /\bdef (?:self\.)?([a-z][a-z0-9]*_\w+)/.freeze
+    METHOD_DEFINITION_PATTERN = /(?:\bdef (?:self\.)?|\balias(?:_method)?[ (]+:?|\bMatchers\.define[ (]+:)([a-z][a-z0-9]*_\w+)/.freeze
     # Asks for a library that may be there: defined?(Elasticsearch::Client).
     OPTIONAL_CONSTANT_PATTERN = /\bdefined\?[\s(]*(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
     MAX_FILES = 500
@@ -87,8 +87,12 @@ module GemXray
     # Methods such as has_closure_tree that share a word with the name of the gem, which rules out chance matches.
     def characteristic_methods_for(gem_name, version_requirement: nil)
       words = gem_name.downcase.split(/[-_]/).select { |word| word.length >= 4 }
-      names = profile_for(gem_name, version_requirement)&.method_names || []
+      names = methods_of(gem_name, version_requirement: version_requirement)
       names.select { |name| words.any? { |word| name.delete("_").include?(word) } }
+    end
+
+    def methods_of(gem_name, version_requirement: nil)
+      profile_for(gem_name, version_requirement)&.method_names || []
     end
 
     def railtie?(gem_name, version_requirement: nil)

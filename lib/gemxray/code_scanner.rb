@@ -75,6 +75,10 @@ module GemXray
       "redis" => %w[redis_cache_store],
       "responders" => %w[respond_with],
       "route_translator" => ["localized do"],
+      "rspec-activemodel-mocks" => %w[mock_model stub_model],
+      "rspec-collection_matchers" => ["to have(", "to have_at_least(", "to have_at_most("],
+      "rspec-its" => ["its("],
+      "rspec-parameterized" => %w[with_them],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
       "ruby-vips" => %w[vips has_one_attached has_many_attached],
       "safely_block" => %w[safely],
@@ -87,7 +91,9 @@ module GemXray
     # Checking for each text first is faster than one pattern with all of them, because few files contain any.
     # Only the name of an adapter tells that these are used, because the words also occur in names such as "db/app.sqlite3".
     ADAPTER_ALIASES = %w[mysql2 sqlite3].freeze
-    ALIAS_PATTERNS = (MENTION_ALIASES.values.flatten.uniq - ADAPTER_ALIASES).to_h { |name| [name, /\b#{Regexp.escape(name)}\b/] }.freeze
+    ALIAS_PATTERNS = (MENTION_ALIASES.values.flatten.uniq - ADAPTER_ALIASES).to_h do |name|
+      [name, /#{'\b' if name.match?(/\A\w/)}#{Regexp.escape(name)}#{'\b' if name.match?(/\w\z/)}/]
+    end.freeze
     # Gems that compile the files with these extensions.
     ASSET_GEMS = {
       ".coffee" => %w[coffee-rails coffee-script],
@@ -122,6 +128,20 @@ module GemXray
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
     # such as "<%= active_link_to" and "%li= active_link_to".
     METHOD_PATTERN = /(?:\n[ \t]*+|\.|(?:=|<%-?)[ \t]*+)([a-z][a-z0-9]*+_\w+)/.freeze
+    # The names of RSpec matchers: "expect(page).to have_tag(:p)".
+    MATCHER_PATTERN = /\b(?:to|not_to|to_not|should|should_not)[ (]+([a-z][a-z0-9]*+_\w+)/.freeze
+    # RSpec, rspec-rails, and Capybara have these. Other gems define methods with the same names, such as "redirect_to".
+    STANDARD_MATCHERS = %w[
+      be_a be_a_kind_of be_a_new be_an be_an_instance_of be_between be_falsey be_falsy be_instance_of be_kind_of be_new_record be_nil
+      be_routable be_truthy be_valid be_within contain_exactly end_with enqueue_email enqueue_job enqueue_mail have_all_of_selectors
+      have_ancestor have_any_of_selectors have_attributes have_been_enqueued have_been_performed have_broadcasted_to have_button
+      have_checked_field have_css have_current_path have_element have_enqueued_email have_enqueued_job have_enqueued_mail have_field
+      have_http_status have_link have_none_of_selectors have_performed_job have_received have_rendered have_select have_selector
+      have_sibling have_style have_table have_text have_content have_title have_unchecked_field have_xpath match_array match_regex
+      match_selector match_style perform_job raise_error raise_exception receive_message_chain receive_messages redirect_to
+      render_template respond_to route_to send_email start_with throw_symbol yield_control yield_successive_args yield_with_args
+      yield_with_no_args
+    ].freeze
     # A call with the lines that follow a trailing comma.
     VALIDATES_PATTERN = /\n[ \t]*+validates!?\b((?:[^\n]*,[ \t]*\n)*[^\n]*)/.freeze
     OPTION_PATTERN = /\b([a-z]\w*)(?::(?!:)|\s*=>)/.freeze
@@ -135,15 +155,16 @@ module GemXray
     end
 
     class Snapshot
-      attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :files, :unreadable
+      attr_reader :requires, :constants, :dependency_names, :mentions, :method_names, :matchers, :files, :unreadable
 
       def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, method_names: Set.new,
-                     require_locations: [], unreadable: [])
+                     matchers: Set.new, require_locations: [], unreadable: [])
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
         @mentions = mentions
         @method_names = method_names
+        @matchers = matchers
         @files = files
         @unreadable = unreadable
         @require_locations = require_locations
@@ -236,6 +257,7 @@ module GemXray
         dependency_names: collect(payloads, :dependency_names),
         mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) }),
         method_names: collect(payloads, :method_names),
+        matchers: collect(payloads, :matchers),
         files: files,
         require_locations: require_locations(payloads),
         # A link to a file that does not exist hides nothing.
@@ -358,6 +380,7 @@ module GemXray
         path: path,
         standalone: standalone,
         method_names: content.scan(METHOD_PATTERN).flatten.uniq,
+        matchers: ruby_file?(path) ? content.scan(MATCHER_PATTERN).flatten.uniq - STANDARD_MATCHERS : [],
         requires: extract_requires(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,

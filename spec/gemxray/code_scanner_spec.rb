@@ -258,6 +258,7 @@ RSpec.describe GemXray::CodeScanner do
         "app/controllers/products_controller.rb" => "gon.items = Product.ransack(params[:q]).result\nProduct.import(rows)\n",
         "app/views/products/edit.html.erb" => "<%= semantic_form_for(@product) { } %>\n<%= div_for(@product) { } %>\n",
         "config/routes.rb" => "localized do\nend\n",
+        "spec/models/product_spec.rb" => "its(:name) { is_expected.to eq 1 }\nexpect(a).to have(3).items\nwith_them { }\nlet(:a) { mock_model(User) }\n",
         "spec/support/database.rb" => %(connect(adapter: "sqlite3")\nconnect("adapter" => 'mysql')\nconnect(adapter: name, host: "trilogy")\n),
         "test/dummy/config/database.yml" => "test:\n  adapter: tiny_tds\n",
         "guides/Rakefile" => %(task(:lint) { sh "bundle exec mdl" }\n),
@@ -283,7 +284,7 @@ RSpec.describe GemXray::CodeScanner do
           redis-session-store active_median active_model_otp json_translate safely_block responders
           kaminari sqlite3 mysql tiny_tds mdl
           amoeba state_machines-activerecord positioning devise-two-factor gon ransack activerecord-import formtastic
-          record_tag_helper route_translator
+          record_tag_helper route_translator rspec-its rspec-collection_matchers rspec-parameterized rspec-activemodel-mocks
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 

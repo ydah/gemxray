@@ -213,6 +213,23 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "recognizes RSpec matchers by their definition in the gem, except for the names that RSpec has as well" do
+      code = "module Tags\n  def have_tag(name); end\n  def respond_to(name); end\nend\n" \
+             "RSpec::Matchers.define :be_clean do\nend\nmodule Tags\n  alias_method :with_tag, :have_tag\nend\n"
+      stub_installed_gems({ "page_check" => { "page_check.rb" => code } })
+      with_project("Gemfile" => %(source "https://rubygems.org"\ngem "page_check"\n)) do |dir|
+        unused = lambda do |spec|
+          File.write(File.join(dir, "page_spec.rb"), spec)
+          GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results.map(&:gem_name)
+        end
+
+        expect(unused.call("it { expect(page).to have_tag(:p) }\n")).to be_empty
+        expect(unused.call("it { is_expected.not_to be_clean }\n")).to be_empty
+        expect(unused.call("it { should with_tag(:p) }\n")).to be_empty
+        expect(unused.call("it { expect(page).to respond_to(:p) }\nhave = { have_tag: 1 }\n")).to eq(["page_check"])
+      end
+    end
+
     it "recognizes declarations that the gem adds to other classes" do
       code = "module ClosureTree\n  def has_closure_tree; end\n  def update_order_value; end\nend\n"
       stub_installed_gems({ "closure_tree" => { "closure_tree.rb" => code } })
