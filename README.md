@@ -162,7 +162,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 
 Behavior:
 
-- It runs the selected analyzers, merges findings per gem, applies severity overrides, filters the report by `--severity`, and sorts results by severity and gem name.
+- It runs the selected analyzers, merges findings per gem, applies severity overrides, filters the report by `--severity`, and sorts results by severity, CVSS score, and gem name.
 - With `--format terminal`, it prints a human-readable tree. With `json` or `yaml`, it prints machine-readable output including summary counts and warnings.
 - When a lookup fails, for example because of a GitHub rate limit, a warning on standard error says which results may be incomplete.
 - Without `--ci`, a successful scan exits with status `0` even if findings exist.
