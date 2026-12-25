@@ -33,6 +33,12 @@ RSpec.describe GemXray::Formatters::Sarif do
     )
   end
 
+  it "uses the severity from the settings" do
+    lowered = result("foo", [:unused, :danger, "not used"], [:redundant, :warning, "comes with bar"], severity: :info)
+
+    expect(render(lowered)["results"].map { |finding| finding["level"] }).to eq(%w[note note])
+  end
+
   it "tells apart gems without a line and treats a new vulnerability as a new finding" do
     vulnerable = ->(name, version, *ids) { result(name, *ids.map { |id| [:security_vulnerability, :danger, "#{name} #{version} is affected by #{id}"] }) }
 

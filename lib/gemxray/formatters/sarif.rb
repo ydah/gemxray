@@ -57,14 +57,19 @@ module GemXray
       end
 
       def finding(result, type, reasons)
-        severity = reasons.map(&:severity).min_by { |value| Result::SEVERITIES.fetch(value) }
         {
           ruleId: rule_id(type),
-          level: LEVELS.fetch(severity),
+          level: LEVELS.fetch(severity_of(result, reasons)),
           message: { text: message(result, reasons.map(&:detail)) },
           locations: [location(result)],
           partialFingerprints: { primaryLocationLineHash: fingerprint(result.gem_name, type, reasons) }
         }
+      end
+
+      # A gem can have findings of several levels, unless the settings give it one.
+      def severity_of(result, reasons)
+        inferred, own = [result.reasons, reasons].map { |list| list.map(&:severity).min_by { |value| Result::SEVERITIES.fetch(value) } }
+        result.severity == inferred ? own : result.severity
       end
 
       # Only the first line is shown where space is limited, so it has to name the gem.
