@@ -26,6 +26,9 @@ module GemXray
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {
+      "active_median" => %w[median],
+      "active_model_otp" => %w[has_one_time_password],
+      "aws-sdk-s3" => %w[S3],
       "azure-blob" => %w[AzureBlob],
       "babosa" => %w[to_slug],
       "bcrypt" => %w[has_secure_password BCrypt],
@@ -39,10 +42,10 @@ module GemXray
       "gmail_xoauth" => %w[XOAUTH XOAUTH2],
       "goldiloader" => %w[goldiload],
       "google-cloud-storage" => %w[GCS],
-      "aws-sdk-s3" => %w[S3],
       "groupdate" => %w[group_by_day group_by_week group_by_month group_by_period group_by_hour_of_day],
       "hiredis-client" => %w[hiredis],
       "image_processing" => %w[has_one_attached has_many_attached],
+      "json_translate" => %w[translates],
       "magiclabs-userstamp" => %w[model_stamper stampable],
       "maxminddb" => %w[geoip2],
       "mini_magick" => %w[has_one_attached has_many_attached],
@@ -57,6 +60,7 @@ module GemXray
       "redis" => %w[redis_cache_store],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
       "ruby-vips" => %w[vips],
+      "safely_block" => %w[safely],
       "selenium-webdriver" => %w[driven_by],
       "uglifier" => %w[uglifier],
       "unidecoder" => %w[to_ascii],
@@ -96,7 +100,7 @@ module GemXray
     # A call with the lines that follow a trailing comma.
     VALIDATES_PATTERN = /\n[ \t]*+validates!?\b((?:[^\n]*,[ \t]*\n)*[^\n]*)/.freeze
     OPTION_PATTERN = /\b([a-z]\w*)(?::(?!:)|\s*=>)/.freeze
-    GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([^"']+)["']/.freeze
+    GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
 
     # Ruby cannot run a file with an unknown encoding in its magic comment, so there is nothing to find in it.
     def self.tokens(path)

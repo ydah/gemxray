@@ -28,7 +28,8 @@ module GemXray
           RedCloth asciidoctor babel-transpiler builder coffee-script commonmarker csv erubi haml herb kramdown liquid
           livescript markaby nokogiri org-ruby pandoc-ruby prawn radius rdiscount rdoc redcarpet sass sass-embedded sassc slim
           typescript-node yajl-ruby
-        ]
+        ],
+        "yard" => %w[RedCloth asciidoctor bluecloth commonmarker kramdown maruku org-ruby rdiscount redcarpet rpeg-markdown]
       }.freeze
 
       UNREAD_DIRECTORIES = (CodeScanner::PRUNED_DIRECTORIES + CodeScanner::PRUNED_ROOT_DIRECTORIES).freeze

@@ -102,6 +102,10 @@ RSpec.describe GemXray::CodeScanner do
           Gem::Specification.new do |spec|
             spec.add_runtime_dependency "bar"
             spec.add_dependency "baz"
+            describe "#add_dependency" do
+              it "works" do
+              end
+            end
           end
         RUBY
       ) do |dir|
@@ -249,6 +253,7 @@ RSpec.describe GemXray::CodeScanner do
         "config/initializers/devise.rb" => "config.omniauth :facebook, ENV['ID']\nprovider(:google_oauth2)\n# provider :github\n",
         "config/initializers/session_store.rb" => "config.session_store(\n  :redis_session_store,\n  key: 1\n)\n",
         "test/user_test.rb" => "Socket.stubs(:gethostname)\n'é'.to_ascii\n",
+        "app/models/crop.rb" => "has_one_time_password\ntranslates :name\nPlanting.median(:lifespan)\nsafely { sync }\n",
         "config/puma.rb" => "plugin :statsd\n# plugin :heroku\n",
         "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\n",
         "spec/features/login_spec.rb" => "describe 'Login', type: :feature do\nend\n",
@@ -267,7 +272,7 @@ RSpec.describe GemXray::CodeScanner do
           paranoia pretender decent_exposure ptools babosa sass-rails eco babel-transpiler erb-format turbo_tests dynamic_form
           wkhtmltopdf-binary daemons rspec_junit_formatter rspecq csv_shaper charlock_holmes azure-blob newrelic_rpm
           redcarpet puma-plugin-statsd gmail_xoauth capybara mysql2 mocha unidecoder omniauth-facebook omniauth-google-oauth2
-          redis-session-store
+          redis-session-store active_median active_model_otp json_translate safely_block
           minima jekyll-feed middleman-blog middleman-favicon-maker
         ]
 

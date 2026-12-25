@@ -246,6 +246,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(result.call(%w[mini_racer]).severity).to eq(:danger)
         expect(result.call(%w[mini_racer execjs])).to have_attributes(severity: :warning)
         expect(result.call(%w[mini_racer execjs]).reasons.first.detail).to include("execjs uses it when it is installed")
+        expect(result.call(%w[bluecloth yard], "bluecloth").severity).to eq(:warning)
         expect(result.call(%w[ejs], "ejs").severity).to eq(:danger)
         expect(result.call(%w[ejs sprockets], "ejs").severity).to eq(:warning)
       end
