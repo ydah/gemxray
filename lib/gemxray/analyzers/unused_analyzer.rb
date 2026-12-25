@@ -157,7 +157,19 @@ module GemXray
         return "#{requirer} requires it without declaring the dependency" if requirer
 
         user = other_gems_with(:optional_constants_of, main_constants_of(gem_entry), gem_entry, gems).grep_v(MONITORING_GEMS).first
-        "#{user} uses it when it is installed" if user
+        return "#{user} uses it when it is installed" if user
+
+        unknown = (uninspected_gems(gems) - [gem_entry.name]).first
+        "#{unknown} may need it, but could not be inspected" if unknown
+      end
+
+      # Without a network, for example. The code of local gems is scanned together with that of the project.
+      def uninspected_gems(gems)
+        @needs_lock.synchronize do
+          @uninspected_gems ||= gems.reject { |other| gemfile_parser.local?(other) }.select do |other|
+            gem_metadata_resolver.requires_of(other.name, version_requirement: metadata_version(other)).nil?
+          end.map(&:name)
+        end
       end
 
       def other_gems_with(need, names, gem_entry, gems)

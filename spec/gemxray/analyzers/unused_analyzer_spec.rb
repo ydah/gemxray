@@ -22,7 +22,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, **collaborators)
-    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions, ruby_version: "3.4.0")
+    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions, ruby_version: "3.4.0", local?: false)
     allow(parser).to receive(:sets_source?) { |entry| entry.options.key?(:github) }
     described_class.new(
       config: config,
@@ -354,6 +354,20 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       expect(findings.call("search", "Zones").map(&:severity)).to eq([:danger])
     end
 
+    it "only warns about gems while others cannot be inspected, because those may require them" do
+      stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+      findings = lambda do |options|
+        with_project("Gemfile" => %(gem "fancy"\ngem "private_app"#{options}\n), "app.rb" => %(require "private_app"\n)) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["unused"], ruby_version: "3.4.0")).run.results
+        end
+      end
+
+      result = findings.call("").first
+      expect(result).to have_attributes(gem_name: "fancy", severity: :warning)
+      expect(result.reasons.first.detail).to include("private_app may need it, but could not be inspected")
+      expect(findings.call(', path: "private_app"').map(&:severity)).to eq([:danger])
+    end
+
     it "only warns about gems that another gem requires without declaring them" do
       stub_installed_gems(
         { "settings" => { "settings.rb" => %(def toml\n  require "toml-parser"\nend\n) },
@@ -377,7 +391,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       stub_installed_gems(%w[mini_racer ejs].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
       with_project("Gemfile" => "") do |dir|
         result = lambda do |locked, name = "mini_racer"|
-          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false)
+          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false, local?: false)
           allow(parser).to receive(:resolved_version) { |name| Gem::Version.new("1.0.0") if locked.include?(name) }
           described_class.new(config: build_config(dir), gemfile_parser: parser, code_snapshot: build_snapshot,
                               gem_metadata_resolver: GemXray::GemMetadataResolver.new)
@@ -459,7 +473,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     end
 
     it "only warns about entries that adjust the dependency of another gem" do
-      stub_installed_gems({ "parser-core" => { "parser-core.rb" => "class Unrelated\nend\n" } })
+      stub_installed_gems("host" => { "host.rb" => "" }, "parser-core" => { "parser-core.rb" => "class Unrelated\nend\n" })
       edge = GemXray::GemfileParser::DependencyEdge.new(name: "parser-core")
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         result = lambda do |tree, locked_versions: { "host" => "1.0.0" }, **attributes|

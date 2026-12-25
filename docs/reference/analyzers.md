@@ -38,7 +38,7 @@ Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. R
 
 Well-known development tools, such as rspec, rubocop, and their plugins, are never reported.
 
-**Severity.** A finding is `danger` when gemxray found no sign of use and no reason to doubt that. It is `warning` when the gem is in a development or test group, or when the gem may work without leaving a trace. The report then says "verify manually because", followed by the reason. For example, the gem may be a plugin of another gem, another gem may need it without declaring it, your code may use a gem that only this one installs, a Git submodule may not be checked out, or a part of the code could not be read. It is `info` when the entry limits the version of another gem's dependency or points it to a fork, for example `gem "rexml", ">= 3.4.2"` to rule out a vulnerable version.
+**Severity.** A finding is `danger` when gemxray found no sign of use and no reason to doubt that. It is `warning` when the gem is in a development or test group, or when the gem may work without leaving a trace. The report then says "verify manually because", followed by the reason. For example, the gem may be a plugin of another gem, another gem may need it without declaring it, your code may use a gem that only this one installs, a Git submodule may not be checked out, or a part of the code or another gem could not be read. It is `info` when the entry limits the version of another gem's dependency or points it to a fork, for example `gem "rexml", ">= 3.4.2"` to rule out a vulnerable version.
 
 **What to do.** Remove the entry and run your tests. If you need the gem, [silence the finding](../configuration/#silence-a-finding).
 
