@@ -14,12 +14,13 @@ module GemXray
     CONSTANT_PATTERN = /\n([ \t]*+)(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
     # A method outside of any module, such as "def tp", can be called everywhere.
-    EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|<\s*(?:::)?ActiveModel::(?:Each)?Validator\b|\bclass\s*<<\s*(?:::)?[A-Z]|
-                         \b[A-Z][\w:]*\.(?:singleton_class\.)?(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b(?!\?)|
-                         \b[a-z]\w*\.prepend[ (]+[A-Za-z:]|
-                         \ndef[ ](?!self\.)/x.freeze
+    EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|<\s*(?:::)?ActiveModel::(?:Each)?Validator\b|\b(?!singleton_class)\w*(?:class|klass)\.prepend\b|
+                         \ndef[ ](?!self\.)[a-z]/x.freeze
+    EXTENDED_PATTERN = /(?<![$:\w])(?:::)?([A-Z][\w:]*)\.(?:singleton_class\.)?(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b(?!\?)|
+                        \bclass\s*<<\s*(?:::)?([A-Z][\w:]*)/x.freeze
     # Calls such as Host.register(Plugin), and settings such as Tool.command = "path".
     REGISTRATION_PATTERN = /\b([A-Z][\w:]*)\.(?:add_|register)\w*|\n[ \t]*+([A-Z][\w:]*)\.\w+[ \t]*=(?![=~>])/.freeze
+    ASSIGNED_CONSTANT_PATTERN = /\n[ \t]*+([A-Z]\w*)[ \t]*=/.freeze
     METHOD_DEFINITION_PATTERN = /(?:\bdef (?:self\.)?|\balias(?:_method)?[ (]+:?|\bMatchers\.define[ (]+:)([a-z][a-z0-9]*_\w+)/.freeze
     # Asks for a library that may be there: defined?(Elasticsearch::Client).
     OPTIONAL_CONSTANT_PATTERN = /\bdefined\?[\s(]*(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
@@ -187,7 +188,7 @@ module GemXray
     end
 
     def inspect_files(source, files)
-      contents = files.filter_map { |root, path| read_source(File.join(root, path)) }
+      contents = code_in(files)
 
       # "Net" merely holds Net::IMAP, whereas a reopened Enumerable without members of its own is an extension.
       shared, constants = contents.flat_map { |content| extract_constants(content) }.uniq.partition { |name| shared?(name) }
@@ -211,12 +212,22 @@ module GemXray
       constants.any? { |name| name.start_with?(*RAILS_NAMESPACES) } ||
         shared.any? { |name| constants.none? { |constant| constant.start_with?("#{name}::") } } ||
         contents.any? { |content| content.match?(EXTENSION_PATTERN) } ||
+        # Many gems notice forks through Process, which nobody relies on.
+        (contents.flat_map { |content| content.scan(EXTENDED_PATTERN).flatten.compact } - constants - %w[Process]).any? ||
         registers_elsewhere?(contents, constants)
     end
 
-    # Generators and commands that update the assets do not matter to an application.
+    # Examples in comments and generators do nothing in an application.
+    def code_in(files)
+      files.reject { |_root, path| path.match?(%r{(?:\A|/)generators/}) }.filter_map do |root, path|
+        content = read_source(File.join(root, path))
+        "\n#{content}".gsub(CodeScanner::COMMENT_LINE_PATTERN, "\n") if content
+      end
+    end
+
+    # Commands that update the assets do not matter to an application.
     def assets_in(source, contents)
-      code = contents.reject { |content| content.match?(/<\s*(?:::)?(?:Rails::Generators|Thor)\b/) }
+      code = contents.reject { |content| content.match?(/<\s*(?:::)?Thor\b/) }
       return [] unless code.flat_map { |content| content.scan(ANY_METHOD_PATTERN).flatten }.all? { |name| name.match?(ASSET_METHOD_PATTERN) }
 
       files = source.is_a?(RemotePackage) ? source.engine_files : engine_files_in(source.full_gem_path)
@@ -231,7 +242,7 @@ module GemXray
 
     # A gem that adds itself to the registry of another library is used under the name it registers.
     def registers_elsewhere?(contents, constants)
-      own = constants.flat_map { |name| [name, name.split("::").last] }
+      own = constants.flat_map { |name| [name, name.split("::").last] } + contents.flat_map { |content| content.scan(ASSIGNED_CONSTANT_PATTERN).flatten }
       contents.any? { |content| (content.scan(REGISTRATION_PATTERN).flatten.compact - own).any? }
     end
 

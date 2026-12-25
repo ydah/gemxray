@@ -34,7 +34,7 @@
 
 ### Fewer wrong findings
 
-- Many unused libraries, such as `faraday`, `jwt`, and `rubyzip`, are now a `danger` instead of a `warning`, so `clean --auto-fix` can remove them. gemxray took a check such as `NAMES.include?(name)` in the code of a gem for a sign that the gem extends other code.
+- Many unused libraries, such as `faraday`, `jwt`, and `rqrcode`, are now a `danger` instead of a `warning`, so `clean --auto-fix` can remove them. gemxray took checks such as `NAMES.include?(name)`, changes to the classes of the gem itself, and examples in comments for signs that a gem extends other code.
 - `unused` accepts gems that only load another gem into Rails, such as `dotenv-rails` and `rails_12factor`.
 - `unused` reads the code of gems that ship with Ruby, and of the few gems with an unusual load path, such as `php-serialize`. Before, it could not tell whether these are used.
 - A gem that another gem installs as well is only a `warning` if the project has an `Appraisals` file, because older versions of the other gem may not install it.

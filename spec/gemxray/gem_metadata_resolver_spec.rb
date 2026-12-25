@@ -233,8 +233,8 @@ RSpec.describe GemXray::GemMetadataResolver do
       "deadlock_retry" => { "deadlock_retry.rb" => "module DeadlockRetry\nend\nActiveRecord::Base.singleton_class.prepend(DeadlockRetry)\n" },
       "defaults" => { "defaults.rb" => "module Defaults\nend\nclass << ActiveRecord::Base\n  def defaults; end\nend\n" },
       "printer" => { "printer.rb" => "class Printer\nend\ndef tp(data); end\n" },
-      "comments" => { "comments.rb" => "module Comments\nend\ntarget = 'ActiveRecord::Base'.constantize\ntarget.prepend Comments\n" },
-      "registry" => { "registry.rb" => "NAMES.include?(1)\npath.prepend('/')\nclass Registry\nend\ndef self.registry; end\nRegistry.register(:default)\nRegistry.size = 1\n# Other.size = 1\nRack::Mime == 1\n" }
+      "comments" => { "comments.rb" => "module Comments\nend\nar_class = 'ActiveRecord::Base'.constantize\nar_class.prepend Comments\n" },
+      "registry" => { "registry.rb" => "NAMES = []\nNAMES.include?(1)\nNAMES.register(1)\npath.prepend('/')\n# Host.include(Registry)\nRegistry.include(Enumerable)\nProcess.singleton_class.prepend(Fork)\nclass Registry\nend\ndef self.registry; end\nRegistry.register(:default)\nRegistry.size = 1\n# Other.size = 1\nRack::Mime == 1\n" }
     )
     resolver = described_class.new
 
