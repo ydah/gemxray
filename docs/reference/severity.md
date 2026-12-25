@@ -10,7 +10,7 @@ order: 5
 | --- | --- |
 | `danger` | Act on it. The gem is almost certainly unused, or it is vulnerable, yanked, or against your license rules. |
 | `warning` | Review it. The gem is probably unnecessary or needs attention soon. |
-| `info` | Good to know, for example a redundant gem that has a pinned version or that your project uses directly. |
+| `info` | Good to know, for example an entry that limits the version of another gem's dependency, or a redundant gem that your project uses directly. |
 
 A gem with several findings appears once, with the highest severity among them.
 

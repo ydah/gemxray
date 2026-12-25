@@ -51,12 +51,14 @@ module GemXray
           next if known_dev_tool?(gem_entry.name)
           next if gem_used?(gem_entry, gems)
 
-          blind_spot = usage_blind_spot(gem_entry, gems)
+          path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
+          adjustment = adjusted_dependency(gem_entry, path[:gems][-2]) if path
+          blind_spot = adjustment || usage_blind_spot(gem_entry, gems, installed_anyway: !path.nil?)
 
           build_result(
             gem_entry: gem_entry,
             type: :unused,
-            severity: gem_entry.development_group? || blind_spot ? :warning : :danger,
+            severity: severity_of(gem_entry, adjustment, blind_spot),
             detail: detail_for(gem_entry, blind_spot)
           )
         end
@@ -64,15 +66,21 @@ module GemXray
 
       private
 
-      def usage_blind_spot(gem_entry, gems)
+      # Like for redundant gems, a version or source for a dependency of another gem is probably there on purpose.
+      def severity_of(gem_entry, adjustment, blind_spot)
+        return :info if adjustment
+
+        gem_entry.development_group? || blind_spot ? :warning : :danger
+      end
+
+      def usage_blind_spot(gem_entry, gems, installed_anyway:)
         host = gems.find { |other| gem_entry.name.start_with?("#{other.name}-", "#{other.name}_") }
         return "it looks like a plugin of #{host.name}" if host
 
         library, = OPTIONAL_BACKENDS.find { |name, backends| backends.include?(gem_entry.name) && gemfile_parser.resolved_version(name) }
         return "#{library} uses it when it is installed" if library
 
-        path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
-        (path ? adjusted_dependency(gem_entry, path[:gems][-2]) : undeclared_need(gem_entry, gems)) ||
+        (undeclared_need(gem_entry, gems) unless installed_anyway) ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry)) ||
           unconfirmed_dependency(gem_entry) || missing_code
       end

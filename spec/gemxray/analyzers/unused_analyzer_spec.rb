@@ -312,9 +312,9 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         end
 
         fork = result.call({ "host" => [edge] }, options: { github: "me/parser-core" })
-        expect([fork.severity, fork.reasons.first.detail]).to match([:warning, include("replaces the source of a dependency of host")])
+        expect([fork.severity, fork.reasons.first.detail]).to match([:info, include("replaces the source of a dependency of host")])
         pin = result.call({ "host" => [edge] }, version: "< 2")
-        expect([pin.severity, pin.reasons.first.detail]).to match([:warning, include("limits the version of a dependency of host")])
+        expect([pin.severity, pin.reasons.first.detail]).to match([:info, include("limits the version of a dependency of host")])
         expect(result.call({}, version: "< 2").severity).to eq(:danger)
         expect(result.call({}, version: "< 2", locked_versions: {}).reasons.first.detail).to include("only a lockfile shows")
         expect(result.call({}, locked_versions: {}).severity).to eq(:danger)

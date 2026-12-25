@@ -39,6 +39,7 @@ Other analyzers:
 
 - `redundant` reports gems that your project uses directly as `info` instead of `warning`, so they no longer fail `scan --ci` by default.
 - `version` no longer reports default gems that are only for other implementations of Ruby, such as `gem "psych", platforms: :jruby`, or a `zeitwerk` entry with a version requirement.
+- `unused` reports entries that only limit the version of another gem's dependency, such as `gem "rexml", ">= 3.4.2"`, or point it to a fork as `info` instead of `warning`, as `redundant` already did. They no longer fail `scan --ci` by default.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
 
 ### Fixed
