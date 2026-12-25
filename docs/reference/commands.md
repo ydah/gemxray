@@ -165,3 +165,4 @@ $ gemxray scan --only version,missing --ruby 4.0
 | --- | --- |
 | 0 | The command finished. Without `--ci`, this includes scans with findings. |
 | 1 | A `--ci` scan found something at or above the `--fail-on` level, `--strict` turned a warning into a failure, or the command failed. Errors are printed to standard error. |
+| 130 | You interrupted the command with Ctrl-C. |

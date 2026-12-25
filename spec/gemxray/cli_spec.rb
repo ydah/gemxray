@@ -388,6 +388,19 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "stops without a backtrace and without changes when it is interrupted at a question" do
+    with_project("Gemfile" => %(source "https://rubygems.org"\ngem "awesome_print"\n)) do |dir|
+      gemfile = File.join(dir, "Gemfile")
+      stdin = instance_double(IO)
+      allow(stdin).to receive(:gets).and_raise(Interrupt)
+      before = File.read(gemfile)
+
+      expect(described_class.start(["clean", "--only", "unused", "--gemfile", gemfile], out: StringIO.new, err: StringIO.new, stdin: stdin)).to eq(130)
+      expect(stdin).to have_received(:gets)
+      expect(File.read(gemfile)).to eq(before)
+    end
+  end
+
   it "leaves out analyzers given with --except and names unknown ones" do
     with_project(sample_project_files) do |project_dir|
       gemfile = File.join(project_dir, "Gemfile")
