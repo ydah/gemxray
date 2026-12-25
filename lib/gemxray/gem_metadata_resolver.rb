@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
 require "json"
 require "rubygems/package"
@@ -32,11 +33,12 @@ module GemXray
 
     def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
-                   remote_fetcher: Gem::RemoteFetcher.fetcher, unpublished: [])
+                   remote_fetcher: Gem::RemoteFetcher.fetcher, unpublished: [], http: HttpClient.new)
       @cache_dir = cache_dir
       @spec_fetcher = spec_fetcher
       @remote_fetcher = remote_fetcher
       @unpublished = unpublished
+      @http = http
       @profiles = {}
       @unreachable = []
       @spec_lookup = Mutex.new
@@ -91,7 +93,7 @@ module GemXray
 
     private
 
-    attr_reader :cache_dir, :spec_fetcher, :remote_fetcher
+    attr_reader :cache_dir, :spec_fetcher, :remote_fetcher, :http
 
     def cache_key(gem_name, version_requirement)
       "#{gem_name}@#{version_requirement || 'latest'}"
@@ -112,6 +114,46 @@ module GemXray
     def build_profile(source)
       roots = source.require_paths.map { |path| File.join(source.full_gem_path, path) }
       files = roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }.first(MAX_FILES)
+      cached_profile(source.full_gem_path, files) { inspect_files(source, files) }
+    end
+
+    # Reading the code of all gems takes most of the time of a scan, whereas it hardly ever changes.
+    def cached_profile(directory, files)
+      path = File.join(cache_dir, "profiles", "#{File.basename(directory)}.json")
+      fingerprint = fingerprint_of(files)
+      cached = read_profile(path)
+      return Profile.new(**cached[:profile]) if cached && cached[:fingerprint] == fingerprint
+
+      yield.tap { |profile| write_profile(path, fingerprint: fingerprint, profile: profile.to_h) }
+    end
+
+    # The result also depends on the constants of the running Ruby.
+    def fingerprint_of(files)
+      stats = files.map do |root, path|
+        stat = File.stat(File.join(root, path))
+        [path, stat.size, stat.mtime.to_r.to_s]
+      rescue SystemCallError
+        [path]
+      end
+      Digest::SHA256.hexdigest([VERSION, RUBY_VERSION, stats].inspect)
+    end
+
+    def read_profile(path)
+      JSON.parse(File.read(path, encoding: "utf-8"), symbolize_names: true)
+    rescue SystemCallError, JSON::ParserError
+      nil
+    end
+
+    def write_profile(path, content)
+      FileUtils.mkdir_p(File.dirname(path))
+      temporary = "#{path}.#{Process.pid}"
+      File.write(temporary, JSON.generate(content))
+      File.rename(temporary, path)
+    rescue SystemCallError, JSON::JSONError
+      nil
+    end
+
+    def inspect_files(source, files)
       contents = files.filter_map { |root, path| read_source(File.join(root, path)) }
 
       # "Net" merely holds Net::IMAP, whereas a reopened Enumerable without members of its own is an extension.
@@ -184,7 +226,10 @@ module GemXray
 
     # Each line starts with a version, followed by "-" and the platform unless the package suits all platforms.
     def published_versions(gem_name)
-      lines = Gem::RemoteFetcher.fetcher.fetch_path(URI("https://index.rubygems.org/info/#{gem_name}")).lines
+      response = http.get("#{DeprecatedGemFetcher::COMPACT_INDEX}#{gem_name}")
+      return [] unless response.success?
+
+      lines = response.body.lines
       lines.map { |line| line.split.first.to_s }.select { |version| version.match?(/\A\d[\w.]*\z/) }.map { |version| Gem::Version.new(version) }
     end
 

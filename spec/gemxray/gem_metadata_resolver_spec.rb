@@ -23,6 +23,26 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "reads the code of a gem again only after it changed" do
+    stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+    path = File.join(Gem::Specification.find_all_by_name("fancy").first.full_gem_path, "lib", "fancy.rb")
+    reads = 0
+    inspect_gem = lambda do
+      resolver = described_class.new
+      allow(resolver).to receive(:read_source).and_wrap_original { |original, file| (reads += 1) && original.call(file) }
+      [resolver.constant_candidates_for("fancy"), resolver.require_paths_for("fancy"), resolver.railtie?("fancy")]
+    end
+
+    expect(Array.new(2) { inspect_gem.call }).to all(eq([["Fancy"], ["fancy"], false]))
+    expect(reads).to eq(1)
+
+    File.write(path, "module Fancy\n  class Engine < Rails::Engine; end\nend\n")
+    expect(inspect_gem.call.last).to be(true)
+
+    Dir[File.join(Dir.home, ".gemxray", "cache", "gem_metadata", "profiles", "*")].each { |file| File.write(file, "{") }
+    expect(inspect_gem.call.last).to be(true)
+  end
+
   it "falls back to a remote gem package when the gem is not installed locally" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, spec = build_remote_gem(dir, "fancy_remote", "1.2.3")
@@ -91,10 +111,8 @@ RSpec.describe GemXray::GemMetadataResolver do
   it "looks up the newest matching version of a single gem and reuses its package" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")
-      allow(Gem::RemoteFetcher.fetcher).to receive(:fetch_path) do |uri|
-        expect(uri.to_s).to end_with("/info/fancy_remote")
-        "---\n1.2.2 |checksum:a\n1.2.3 |checksum:b\n1.2.4-java |checksum:d\n1.3.0.rc1 |checksum:e\n2.0.0 |checksum:c\n"
-      end
+      versions = "---\n1.2.2 |checksum:a\n1.2.3 |checksum:b\n1.2.4-java |checksum:d\n1.3.0.rc1 |checksum:e\n2.0.0 |checksum:c\n"
+      http = FakeHttp.new("https://index.rubygems.org/info/fancy_remote" => versions)
       remote_fetcher = instance_double(Gem::RemoteFetcher)
       allow(remote_fetcher).to receive(:download) do |spec, _uri, _dir|
         expect(spec.full_name).to eq("fancy_remote-1.2.3")
@@ -102,7 +120,7 @@ RSpec.describe GemXray::GemMetadataResolver do
       end
 
       2.times do
-        resolver = described_class.new(cache_dir: File.join(dir, "cache"), remote_fetcher: remote_fetcher)
+        resolver = described_class.new(cache_dir: File.join(dir, "cache"), remote_fetcher: remote_fetcher, http: http)
         expect(resolver.railtie?("fancy_remote", version_requirement: "~> 1.2")).to be(true)
       end
       expect(remote_fetcher).to have_received(:download).once

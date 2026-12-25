@@ -22,14 +22,14 @@ module GemXray
       @config = config
       @cleanup_only = cleanup_only
       @gemfile_parser = GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version)
+      @http = HttpClient.new(cache_ttl: config.cache_ttl)
     end
 
     def run
       gemfile_parser.expose_bundle
       gems = gemfile_parser.parse
-      http = HttpClient.new(cache_ttl: config.cache_ttl)
       selected = selected_analyzers
-      analyzers = build_analyzers(selected, http)
+      analyzers = build_analyzers(selected)
       results = concurrent_filter_map(selected.zip(analyzers)) do |type, analyzer|
         analyzer.analyze(gems).reject { |result| config.ignored_analyzers(result.gem_name).include?(type) }
       end.flatten(1)
@@ -53,18 +53,18 @@ module GemXray
                   gem_metadata_resolver.warnings + http.failure_messages
       )
     ensure
-      http&.close
+      http.close
     end
 
     private
 
-    attr_reader :config, :gemfile_parser
+    attr_reader :config, :gemfile_parser, :http
 
     def gem_metadata_resolver
-      @gem_metadata_resolver ||= GemMetadataResolver.new(unpublished: gemfile_parser.unpublished_gems)
+      @gem_metadata_resolver ||= GemMetadataResolver.new(unpublished: gemfile_parser.unpublished_gems, http: http)
     end
 
-    def build_analyzers(selected, http)
+    def build_analyzers(selected)
       code_snapshot = CodeScanner.new(config).scan if selected.intersect?(%i[unused redundant missing])
       dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
       stdgems_client = StdgemsClient.new
