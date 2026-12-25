@@ -83,11 +83,11 @@ module GemXray
       end
     end
 
-    # Links are left out, and so are names that would lead out of the directory.
+    # Links are left out, and so are names that would lead out of the directory. On Windows, a backslash separates directories, too.
     def unpack(archive, directory)
       Gem::Package::TarReader.new(Zlib::GzipReader.new(StringIO.new(archive))).each do |entry|
         path = entry.full_name.split("/", 2).last
-        next unless entry.file? && path.match?(FILE_PATTERN) && !path.split("/").include?("..")
+        next unless entry.file? && path.match?(FILE_PATTERN) && !path.split(%r{[/\\]}).include?("..")
 
         target = File.join(directory, path)
         FileUtils.mkdir_p(File.dirname(target))

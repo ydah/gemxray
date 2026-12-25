@@ -54,7 +54,8 @@ RSpec.describe GemXray::GithubSource do
   it "finds each gem of a repository in a single download and does not run its gemspec" do
     files = {
       "one.gemspec" => "raise 'evaluated'", "lib/one.rb" => "module One\nend\n", "exe/one-cli" => "", "bin/console" => "", "README.md" => "",
-      "parts/two/two.gemspec" => "", "parts/two/lib/two/core.rb" => "module Two\nend\n", "../../escaped/lib/evil.rb" => ""
+      "parts/two/two.gemspec" => "", "parts/two/lib/two/core.rb" => "module Two\nend\n", "../../escaped/lib/evil.rb" => "",
+      "lib/..\\..\\..\\evil.rb" => ""
     }
     serve("200 OK", archive(files)) do |source, paths, dir|
       one, two, missing = %w[one two three].map { |name| source.package(name, "example/repository", revision) }
@@ -64,7 +65,7 @@ RSpec.describe GemXray::GithubSource do
       expect(File).to exist(File.join(two.full_gem_path, "lib/two/core.rb"))
       expect(missing).to be_nil
       expect(paths).to eq(["/example/repository/tar.gz/#{revision}"])
-      expect(Dir.glob("**/{evil.rb,README.md}", base: dir)).to eq([])
+      expect(Dir.glob("**/{*evil.rb,README.md}", File::FNM_DOTMATCH, base: dir)).to eq([])
     end
   end
 
