@@ -106,8 +106,21 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(result.call("# Mail.new\n").severity).to eq(:warning)
     [%(require "mail"\n), "Mail::Message.new\n"].each do |code|
       expect(result.call(code).severity).to eq(:info)
-      expect(result.call(code).reasons.last.detail).to eq("your code uses it directly, so this may be intentional")
+      expect(result.call(code).reasons.last.detail).to eq("your project uses it directly, so this may be intentional")
     end
+  end
+
+  it "treats calls and settings as direct use" do
+    severity = lambda do |files|
+      with_project(sample_project_files.merge("app/mailers/user_mailer.rb" => "").merge(files)) do |dir|
+        results = GemXray::Scanner.new(build_config(dir, only: ["redundant"])).run.results
+        results.find { |result| result.gem_name == "mail" }.severity
+      end
+    end
+
+    expect(severity.call({})).to eq(:warning)
+    expect(severity.call("config/application.rb" => "config.mail.delivery = true\n")).to eq(:info)
+    expect(severity.call(".mail.yml" => "enabled: true\n")).to eq(:info)
   end
 
   it "warns when only Bundler.require loads the gem" do

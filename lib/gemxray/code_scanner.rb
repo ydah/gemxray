@@ -58,6 +58,7 @@ module GemXray
       "protective" => %w[protect_if],
       "ptools" => %w[File.which],
       "redis" => %w[redis_cache_store],
+      "responders" => %w[respond_with],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
       "ruby-vips" => %w[vips],
       "safely_block" => %w[safely],

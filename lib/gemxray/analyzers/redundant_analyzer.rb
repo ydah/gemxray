@@ -32,7 +32,7 @@ module GemXray
       def intention_of(gem_entry)
         return "version is pinned in Gemfile (#{gem_entry.version})" if gem_entry.pinned_version?
 
-        "your code uses it directly" if required?(gem_entry) || constants_used?(gem_entry)
+        "your project uses it directly" if code_snapshot && used_directly?(gem_entry)
       end
 
       def detail_for(gem_entry, chain, roots)

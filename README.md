@@ -281,7 +281,7 @@ bundle exec gemxray scan --help
 | --- | --- | --- |
 | `danger` | High-confidence removal candidate, license violation, known vulnerability, yanked gem version, or unknown license (when `deny_unknown` is enabled). | Only when the `unused`, `redundant`, or `version` finding is `danger` |
 | `warning` | Likely removable, archived repository, unmaintained repository, deprecated gem, or unknown license. Worth a quick review. | No |
-| `info` | Informative hint (redundant gems with a pinned version or that your code uses directly). | No |
+| `info` | Informative hint (redundant gems with a pinned version or that your project uses directly). | No |
 
 ## Configuration
 

@@ -136,14 +136,10 @@ module GemXray
         KNOWN_DEV_TOOLS.include?(gem_name) || gem_name.match?(DEV_TOOL_FAMILIES)
       end
 
-      # Gem metadata may require downloading the package, so it is consulted last.
       def gem_used?(gem_entry, gems)
         gem_entry.groups.intersect?(PLUGIN_GROUPS) ||
-          code_snapshot.require_used?(require_candidates(gem_entry)) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
-          code_snapshot.mentioned?(gem_entry.name) ||
-          code_snapshot.called?(gem_entry.name) ||
-          used_through_package?(gem_entry.name, metadata_version(gem_entry)) ||
+          used_directly?(gem_entry) ||
           autoloaded_gem?(gem_entry) ||
           used_through_component?(gem_entry.name, gems)
       end
@@ -165,20 +161,6 @@ module GemXray
       def installed_without?(gem_name, dependency, gems)
         others = gems.map(&:name) - [gem_name]
         others.include?(dependency) || dependency_resolver.find_parent(target: dependency, roots: others, max_depth: Float::INFINITY)
-      end
-
-      def used_through_package?(gem_name, version)
-        constants = gem_metadata_resolver.constant_candidates_for(gem_name, version_requirement: version)
-        executables = gem_metadata_resolver.executables_for(gem_name, version_requirement: version)
-        methods = gem_metadata_resolver.characteristic_methods_for(gem_name, version_requirement: version)
-        # Validators are found by their own name, whichever module they are in.
-        validators = constants.filter_map { |name| name[/::(\w+Validator)\z/, 1] }
-        code_snapshot.constant_used?(constants + validators) ||
-          code_snapshot.method_names.intersect?(methods.to_set) ||
-          executables.any? { |name| code_snapshot.mentioned?(name) } ||
-          code_snapshot.requires.intersect?(
-            gem_metadata_resolver.require_paths_for(gem_name, version_requirement: version).to_set
-          )
       end
     end
   end

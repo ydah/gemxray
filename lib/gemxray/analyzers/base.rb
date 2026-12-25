@@ -37,6 +37,28 @@ module GemXray
         config.whitelisted?(gem_entry.name) || config.ignore_gem?(gem_entry.name)
       end
 
+      # Gem metadata may require downloading the package, so it is consulted last.
+      def used_directly?(gem_entry)
+        code_snapshot.require_used?(require_candidates(gem_entry)) ||
+          code_snapshot.mentioned?(gem_entry.name) ||
+          code_snapshot.called?(gem_entry.name) ||
+          used_through_package?(gem_entry.name, metadata_version(gem_entry))
+      end
+
+      def used_through_package?(gem_name, version)
+        constants = gem_metadata_resolver.constant_candidates_for(gem_name, version_requirement: version)
+        executables = gem_metadata_resolver.executables_for(gem_name, version_requirement: version)
+        methods = gem_metadata_resolver.characteristic_methods_for(gem_name, version_requirement: version)
+        # Validators are found by their own name, whichever module they are in.
+        validators = constants.filter_map { |name| name[/::(\w+Validator)\z/, 1] }
+        code_snapshot.constant_used?(constants + validators) ||
+          code_snapshot.method_names.intersect?(methods.to_set) ||
+          executables.any? { |name| code_snapshot.mentioned?(name) } ||
+          code_snapshot.requires.intersect?(
+            gem_metadata_resolver.require_paths_for(gem_name, version_requirement: version).to_set
+          )
+      end
+
       # Tells which entry of the Gemfile brings in a gem that is only installed as a dependency.
       def with_path(result, gem_entry, gems)
         path = path_to(gem_entry, gems)

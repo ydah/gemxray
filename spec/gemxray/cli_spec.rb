@@ -370,7 +370,7 @@ RSpec.describe GemXray::CLI do
       described_class.start(["clean", "--gemfile", gemfile], out: out, err: StringIO.new, stdin: StringIO.new("y\ny\n"))
 
       expect(out.string).to include("rack (redundant)\n  - already installed as a dependency of sinatra\n" \
-                                    "  - your code uses it directly, so this may be intentional\nRemove rack")
+                                    "  - your project uses it directly, so this may be intentional\nRemove rack")
       expect(out.string).to include("Kept: rack (sinatra, which brings it in, is being removed)")
       expect(File.read(gemfile)).to eq(%(source "https://rubygems.org"\ngem "rack"\n))
     end
