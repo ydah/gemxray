@@ -60,6 +60,7 @@ module GemXray
         overrides: {}
       }
     }.freeze
+    OVERRIDE_KEYS = %i[severity ignore].freeze
     SEVERITY_ORDER = { danger: 0, warning: 1, info: 2 }.freeze
     # Changes nothing until someone removes a "#". Active examples would hide findings, even vulnerabilities.
     TEMPLATE = <<~YAML.freeze
@@ -118,6 +119,7 @@ module GemXray
       selection = raw_options.key?(:only) ? %i[only except] : []
       kept_options = file_options.reject { |key, _value| selection.include?(key) }
       merged = deep_merge(DEFAULTS, deep_merge(kept_options, raw_options))
+      check_types(merged)
 
       new(merged, config_path: config_path, warnings: unknown_key_warnings(file_options, config_path))
     end
@@ -146,10 +148,29 @@ module GemXray
       raise Error, "#{path} is not valid YAML: #{e.message}"
     end
 
+    # The defaults tell which settings are sections, numbers, or switches.
+    def self.check_types(options, defaults = DEFAULTS, prefix = "")
+      defaults.each do |key, default|
+        value = options[key]
+        case default
+        when Hash
+          raise Error, "#{prefix}#{key} must be a mapping#{" with settings such as \"#{default.keys.first}\"" if default.any?}" unless value.is_a?(Hash)
+
+          check_types(value, default, "#{prefix}#{key}.")
+        when Integer
+          raise Error, "#{prefix}#{key} must be a whole number, such as #{default}" unless value.to_s.match?(/\A\d+\z/)
+        when true, false
+          raise Error, "#{prefix}#{key} must be true or false" unless %w[true false].include?(value.to_s)
+        end
+      end
+    end
+
     def self.unknown_key_warnings(options, path)
       nested = options.select { |key, value| DEFAULTS[key].is_a?(Hash) && DEFAULTS[key].any? && value.is_a?(Hash) }
       unknown = options.keys - DEFAULTS.keys - [:version]
       unknown += nested.flat_map { |key, value| (value.keys - DEFAULTS[key].keys).map { |name| "#{key}.#{name}" } }
+      overrides = options[:overrides].is_a?(Hash) ? options[:overrides].select { |_gem_name, override| override.is_a?(Hash) } : {}
+      unknown += overrides.flat_map { |gem_name, override| (override.keys - OVERRIDE_KEYS).map { |name| "overrides.#{gem_name}.#{name}" } }
       unknown.map { |name| "unknown setting in #{path}: #{name}" }
     end
 
@@ -174,7 +195,7 @@ module GemXray
       case [left, right]
       in [Hash, Hash] then deep_merge(left, right)
       in [Array, Array] then (left + right).uniq
-      in [Enumerable, nil] then left
+      in [_, nil] then left
       else right
       end
     end

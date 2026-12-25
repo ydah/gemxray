@@ -58,6 +58,8 @@ Other analyzers:
 
 ### Fixed
 
+- A setting without a value, such as `enabled:` in the section `security`, keeps its default. Before, this turned off the analyzer.
+- gemxray stops at settings of the wrong kind, such as `threshold_days: two` or `security: false`, and says what it expects. It also warns about unknown settings in `overrides.<gem>`.
 - Findings have a line number, and `clean` and `pr` can remove the gem, when its entry uses a variable from the Gemfile, such as `gem "rack", rack_version`. If a gem was declared more than once, they removed only the other entries before.
 - `security` warns when it cannot read an advisory, for example because of a typo in your own copy of the database (`advisory_db_path`). Before, it skipped the advisory without a word.
 - `pr` no longer tells you to delete the branch when the pull request was created but GitHub refused a label or a reviewer. It prints a warning instead. It also explains connection errors.

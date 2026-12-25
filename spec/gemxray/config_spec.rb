@@ -93,19 +93,25 @@ RSpec.describe GemXray::Config do
       expect { load_yaml("- a\n") }.to raise_error(GemXray::Error, /must contain a mapping/)
       expect { load_yaml("overrides:\n  rake: ignore\n") }.to raise_error(GemXray::Error, /overrides.rake must be a mapping/)
       expect { load_yaml("security:\n  danger_cvss: high\n") }.to raise_error(GemXray::Error, /danger_cvss must be a number/)
+      expect { load_yaml("security: false\n") }.to raise_error(GemXray::Error, /\Asecurity must be a mapping with settings such as "enabled"/)
+      expect { load_yaml("security:\n  enabled: 1\n") }.to raise_error(GemXray::Error, /\Asecurity.enabled must be true or false/)
+      expect { load_yaml("unmaintained:\n  threshold_days: two\n") }.to raise_error(GemXray::Error, /\Aunmaintained.threshold_days must be a whole number/)
     end
 
-    it "keeps the defaults of sections that are left empty" do
-      config = load_yaml("overrides:\ngithub:\nwhitelist:\n")
+    it "keeps the defaults of settings that are left empty" do
+      config = load_yaml("overrides:\ngithub:\nwhitelist:\nsecurity:\n  enabled:\nunmaintained:\n  threshold_days:\n")
+
+      expect(config.security_enabled?).to be(true)
+      expect(config.unmaintained_threshold_days).to eq(730)
 
       expect(config.github_per_gem?).to be(false)
       expect(config.ignore_gem?("rake")).to be_falsey
     end
 
     it "warns about settings it does not know" do
-      warnings = load_yaml("version: 1\nlicence:\n  enabled: false\nlicense:\n  allow: [MIT]\n").warnings
+      warnings = load_yaml("version: 1\nlicence:\n  enabled: false\nlicense:\n  allow: [MIT]\noverrides:\n  rack:\n    ignored: [unused]\n").warnings
 
-      expect(warnings).to contain_exactly(/: licence\z/, /: license\.allow\z/)
+      expect(warnings).to contain_exactly(/: licence\z/, /: license\.allow\z/, /: overrides\.rack\.ignored\z/)
     end
 
     it "ships a template that changes nothing until its valid examples are uncommented" do
