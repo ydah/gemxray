@@ -24,6 +24,8 @@ module GemXray
       bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml config/*/database.yml */config/database.yml */*/config/database.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
       _config*.yml _config*.yaml config.rb
     ].freeze
+    # Only the commands in these files count. An npm package in package.json often has the name of a gem.
+    COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {
@@ -268,7 +270,8 @@ module GemXray
         requires: collect(payloads, :requires),
         constants: collect(payloads, :constants),
         dependency_names: collect(payloads, :dependency_names),
-        mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) }),
+        mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
+                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }),
         method_names: collect(payloads, :method_names),
         matchers: collect(payloads, :matchers),
         files: files,
@@ -450,6 +453,12 @@ module GemXray
 
       name = File.basename(path).delete_prefix(".")
       strip_comment_lines(content).scan(MENTION_PATTERN).uniq + yard_plugins_in(content) << File.basename(name, ".*")
+    end
+
+    # The npm package i18n-js works with the files that the gem of the same name exports.
+    def scan_commands(path)
+      content = read_source(path).to_s
+      content.scan(BUNDLE_EXEC_PATTERN).flatten + content.scan(/"(i18n-js)"\s*:/).flatten
     end
 
     def strip_comment_lines(content)

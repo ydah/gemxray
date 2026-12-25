@@ -371,6 +371,18 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "reads the commands in package.json and Makefile, but not the names of npm packages" do
+      with_project(
+        "Gemfile" => "",
+        "package.json" => %({"scripts": {"lint": "bundle exec erblint app"}, "dependencies": {"bootstrap": "^5", "i18n-js": "^4"}}\n),
+        "Makefile" => "docs:\n\tbundle exec yard-lint\n\techo rack\n"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(%w[erblint i18n-js yard-lint bootstrap rack].select { |name| snapshot.mentioned?(name) }).to eq(%w[erblint i18n-js yard-lint])
+      end
+    end
+
     it "recognizes calls in templates" do
       with_project(
         "Gemfile" => "",
