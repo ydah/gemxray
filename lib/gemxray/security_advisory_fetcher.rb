@@ -26,6 +26,7 @@ module GemXray
       :osvdb,
       :patched_versions,
       :unaffected_versions,
+      :cvss,
       keyword_init: true
     ) do
       def identifier
@@ -51,6 +52,14 @@ module GemXray
         true
       rescue ArgumentError, Gem::Requirement::BadRequirementError
         false
+      end
+
+      # The rating scale of CVSS 3 and 4. Older scores use it as well.
+      def cvss_text
+        return unless cvss
+
+        rating = { 9.0 => "critical", 7.0 => "high", 4.0 => "medium" }.find { |minimum, _| cvss >= minimum }&.last || "low"
+        "CVSS #{cvss} #{rating}"
       end
 
       def patched_versions_text
@@ -169,7 +178,8 @@ module GemXray
         ghsa: payload["ghsa"],
         osvdb: payload["osvdb"],
         patched_versions: version_list(payload["patched_versions"]),
-        unaffected_versions: version_list(payload["unaffected_versions"])
+        unaffected_versions: version_list(payload["unaffected_versions"]),
+        cvss: payload.values_at("cvss_v4", "cvss_v3", "cvss_v2").grep(Numeric).first&.to_f
       )
     rescue Psych::Exception
       nil

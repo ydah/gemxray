@@ -94,7 +94,7 @@ module GemXray
       end
 
       def build_security_result(gem_entry, version, advisories, fix, gems)
-        first, *rest = advisories
+        first, *rest = advisories.sort_by.with_index { |advisory, index| [-(advisory.cvss || 0), index] }
         result = build_result(
           gem_entry: gem_entry,
           type: :security_vulnerability,
@@ -116,7 +116,8 @@ module GemXray
 
       def detail_for(gem_entry, version, advisory)
         title = advisory.title.to_s.empty? ? "" : " (#{advisory.title})"
-        "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}; patched versions: #{advisory.patched_versions_text}"
+        score = ", #{advisory.cvss_text}" if advisory.cvss
+        "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}#{score}; patched versions: #{advisory.patched_versions_text}"
       end
 
       def suggestion_for(gem_entry, fix, gems)

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
-  def advisory_db_files(gem_name:, cve: "2020-8161", patched_versions: [">= 2.0.9"], unaffected_versions: [])
+  def advisory_db_files(gem_name:, cve: "2020-8161", patched_versions: [">= 2.0.9"], unaffected_versions: [], scores: {})
     {
       "advisory-db/gems/#{gem_name}/#{cve}.yml" => <<~YAML
         ---
@@ -13,6 +13,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         #{patched_versions.map { |version| "  - \"#{version}\"" }.join("\n")}
         unaffected_versions:
         #{unaffected_versions.map { |version| "  - \"#{version}\"" }.join("\n")}
+        #{scores.map { |name, score| "#{name}: #{score}" }.join("\n")}
       YAML
     }
   end
@@ -67,6 +68,20 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(results.first.reasons.first.type).to eq(:security_vulnerability)
       expect(results.first.reasons.first.detail).to include("rack 2.0.8 is affected by CVE-2020-8161")
       expect(results.first.suggestion).to include("Update rack")
+    end
+  end
+
+  it "lists the most severe vulnerabilities first" do
+    advisories = [["2020-1", {}], ["2020-2", { cvss_v2: 3.9 }], ["2020-3", { cvss_v3: 9.8, cvss_v4: 6.9 }], ["2020-4", { cvss_v3: 9.0 }]]
+    files = advisories.map { |cve, scores| advisory_db_files(gem_name: "rack", cve: cve, scores: scores) }.reduce(:merge)
+
+    with_project({ "Gemfile" => 'gem "rack", "2.0.8"' }.merge(files)) do |project_dir|
+      analyzer, parser = build_security_analyzer(project_dir)
+
+      expect(analyzer.analyze(parser.parse).first.reasons.map(&:detail)).to match(
+        [/CVE-2020-4 \(Vulnerable rack\), CVSS 9.0 critical; patched/, /CVE-2020-3 .*, CVSS 6.9 medium;/, /CVE-2020-2 .*, CVSS 3.9 low;/,
+         /CVE-2020-1 \(Vulnerable rack\); patched/]
+      )
     end
   end
 
