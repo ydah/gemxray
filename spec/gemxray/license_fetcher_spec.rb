@@ -59,13 +59,33 @@ RSpec.describe GemXray::LicenseFetcher do
     url = "https://raw.githubusercontent.com/example/some_gem/abc/some_gem.gemspec"
     licenses = lambda do |line|
       http = FakeHttp.new(url => "Gem::Specification.new do |s|\n  # s.license = 'WTFPL'\n  #{line}\nend\n")
-      described_class.new(http: http).fetch("some_gem", version: "2.0", published: false, gemspec_url: url).licenses
+      source = instance_double(GemXray::GithubSource, package: nil)
+      described_class.new(http: http, github_source: source).fetch("some_gem", version: "2.0", published: false, github: %w[example/some_gem abc]).licenses
     end
 
     expect(licenses.call(%(s.license     = "MIT"))).to eq(["MIT"])
     expect(licenses.call(%(spec.licenses = ['MIT', "Ruby"]))).to eq(%w[MIT Ruby])
     expect(licenses.call(%q(s.licenses = %w(LGPL-2.1+ MIT)))).to eq(%w[LGPL-2.1+ MIT])
     expect(licenses.call(%(s.name = "some_gem"))).to eq([])
+  end
+
+  it "searches the repository when the gemspec has another name or no license" do
+    Dir.mktmpdir do |dir|
+      gemspec = File.join(dir, "other_name.gemspec")
+      package = GemXray::GithubSource::Package.new(full_gem_path: dir, gemspec_path: gemspec)
+      source = instance_double(GemXray::GithubSource)
+      allow(source).to receive(:package).with("some_gem", "example/some_gem", "abc").and_return(package)
+      fetch = -> { described_class.new(http: FakeHttp.new, github_source: source).fetch("some_gem", published: false, github: %w[example/some_gem abc]) }
+
+      File.write(gemspec, "s.license = 'Ruby'\n")
+      expect(fetch.call).to have_attributes(licenses: ["Ruby"], source: :github)
+      File.write(gemspec, "")
+      expect(fetch.call.licenses).to eq([])
+      File.write(File.join(dir, "LICENSE"), "Permission is hereby granted, free of charge, to any person obtaining a copy")
+      expect(fetch.call).to have_attributes(licenses: ["MIT"], source: :license_file)
+      allow(source).to receive(:package).and_raise(SocketError)
+      expect(fetch.call).to have_attributes(licenses: [], source: :unknown)
+    end
   end
 
   it "reports an unknown license when nothing is found" do

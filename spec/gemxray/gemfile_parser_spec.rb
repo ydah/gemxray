@@ -223,8 +223,6 @@ RSpec.describe GemXray::GemfileParser do
     with_project("Gemfile" => "", "Gemfile.lock" => lockfile) do |dir|
       parser = described_class.new(File.join(dir, "Gemfile"))
 
-      expect(parser.gemspec_url("forked")).to eq("https://raw.githubusercontent.com/example/forked/abc123/forked.gemspec")
-      expect(%w[internal rack unknown].map { |name| parser.gemspec_url(name) }).to all(be_nil)
       expect(parser.github_revisions).to eq("forked" => ["example/forked", "abc123"])
     end
   end

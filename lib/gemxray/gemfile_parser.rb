@@ -92,12 +92,6 @@ module GemXray
         spec.source.remotes.all? { |remote| serves_rubygems_org?(remote) }
     end
 
-    # Where to read the gemspec of a gem that is installed from GitHub instead of a release.
-    def gemspec_url(gem_name)
-      owner_repo, revision = github_revisions[gem_name]
-      "https://raw.githubusercontent.com/#{owner_repo}/#{revision}/#{gem_name}.gemspec" if owner_repo
-    end
-
     # Maps the gems that are installed from GitHub to their repository and revision.
     def github_revisions
       @github_revisions ||= locked_specs.filter_map do |name, spec|

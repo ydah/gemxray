@@ -41,6 +41,16 @@ RSpec.describe GemXray::GithubSource do
     server&.close
   end
 
+  it "accepts another name of the only gemspec and keeps the license" do
+    files = { "some_gem.gemspec" => "", "MIT-LICENSE.txt" => "text", "lib/some/gem.rb" => "" }
+    serve("200 OK", archive(files)) do |source, _paths, _dir|
+      package = source.package("some-gem", "example/some-gem", revision)
+
+      expect(File.basename(package.gemspec_path)).to eq("some_gem.gemspec")
+      expect(Dir.children(package.full_gem_path)).to contain_exactly("some_gem.gemspec", "MIT-LICENSE.txt", "lib")
+    end
+  end
+
   it "finds each gem of a repository in a single download and does not run its gemspec" do
     files = {
       "one.gemspec" => "raise 'evaluated'", "lib/one.rb" => "module One\nend\n", "exe/one-cli" => "", "bin/console" => "", "README.md" => "",

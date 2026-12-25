@@ -8,15 +8,15 @@ require "uri"
 require "zlib"
 
 module GemXray
-  # The Ruby code of gems that the lockfile takes from GitHub, for the ones that are not installed.
+  # The Ruby code and license files of gems that the lockfile takes from GitHub, for the ones that are not installed.
   class GithubSource
     # Archives of single gems take up to a few megabytes. Rails takes 19, and is not worth the wait.
     MAX_SIZE = 10 * 1024 * 1024
-    FILE_PATTERN = %r{(?:\A|/)(?:lib/.+\.rb|(?:exe|bin)/[^/]+|[^/]+\.gemspec)\z}.freeze
+    FILE_PATTERN = %r{(?:\A|/)(?:lib/.+\.rb|(?:exe|bin)/[^/]+|[^/]+\.gemspec|[^/]*(?:licen[cs]e|copying)[^/]*)\z}i.freeze
     DEVELOPMENT_COMMANDS = %w[appraisal bundle console rails rake release rspec rubocop setup test].freeze
-    Package = Struct.new(:full_gem_path, :require_paths, :executables, keyword_init: true)
+    Package = Struct.new(:full_gem_path, :require_paths, :executables, :gemspec_path, keyword_init: true)
 
-    def initialize(cache_dir:, base_url: "https://codeload.github.com")
+    def initialize(cache_dir: File.join(Dir.home, ".gemxray", "cache", "gem_metadata", "github"), base_url: "https://codeload.github.com")
       @cache_dir = cache_dir
       @base_url = base_url
       @locks = Hash.new { |locks, directory| locks[directory] = Mutex.new }
@@ -32,11 +32,13 @@ module GemXray
       @locks_guard.synchronize { @locks[directory] }.synchronize do
         download("#{@base_url}/#{owner_repo}/tar.gz/#{revision}", directory) unless File.directory?(directory)
       end
-      gemspec = Dir.glob("{,*/,*/*/}#{gem_name}.gemspec", base: directory).first
+      gemspecs = Dir.glob("{,*/,*/*/}*.gemspec", base: directory)
+      # The file of cocoapods-deintegrate is cocoapods_deintegrate.gemspec, for example.
+      gemspec = gemspecs.find { |path| File.basename(path, ".gemspec") == gem_name } || (gemspecs.first if gemspecs.one?)
       return unless gemspec
 
       root = File.expand_path(File.dirname(gemspec), directory)
-      Package.new(full_gem_path: root, require_paths: ["lib"], executables: executables_in(root))
+      Package.new(full_gem_path: root, require_paths: ["lib"], executables: executables_in(root), gemspec_path: File.expand_path(gemspec, directory))
     end
 
     private
@@ -60,6 +62,8 @@ module GemXray
         unpack(archive, content) if archive.bytesize <= MAX_SIZE
         File.rename(content, directory)
       end
+    rescue Errno::ENOTEMPTY, Errno::EEXIST
+      # Another analyzer was faster.
     end
 
     # nil when the repository is private or gone. Stops as soon as the archive is too large.

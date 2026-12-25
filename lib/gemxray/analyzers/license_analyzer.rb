@@ -13,7 +13,7 @@ module GemXray
             gem_entry.name,
             version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version,
             published: gemfile_parser.from_rubygems_org?(gem_entry),
-            gemspec_url: gemfile_parser.gemspec_url(gem_entry.name)
+            github: gemfile_parser.github_revisions[gem_entry.name]
           ).licenses
           result = licenses.empty? ? unknown_license(gem_entry) : license_violation(gem_entry, licenses)
           result && with_path(result, gem_entry, gems)

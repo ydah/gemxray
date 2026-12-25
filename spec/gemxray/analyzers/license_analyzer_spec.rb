@@ -11,7 +11,7 @@ RSpec.describe GemXray::Analyzers::LicenseAnalyzer do
   end
 
   def build_analyzer(config:, fetcher: nil, matcher: nil)
-    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, from_rubygems_org?: true, local?: false, gemspec_url: nil)
+    parser = instance_double(GemXray::GemfileParser, resolved_version: nil, from_rubygems_org?: true, local?: false, github_revisions: {})
     described_class.new(config: config, gemfile_parser: parser)
   end
 

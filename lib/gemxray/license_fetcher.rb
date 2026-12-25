@@ -6,34 +6,46 @@ module GemXray
 
     RUBYGEMS_API = "https://rubygems.org/api/v1/gems/"
     RUBYGEMS_VERSION_API = "https://rubygems.org/api/v2/rubygems/%<name>s/versions/%<version>s.json"
+    GEMSPEC_URL = "https://raw.githubusercontent.com/%<owner_repo>s/%<revision>s/%<name>s.gemspec"
     GEMSPEC_LICENSE_PATTERN = /^[^#\n]*\.licenses?\s*=\s*(.+)$/.freeze
 
-    def initialize(http: HttpClient.new, license_file: LicenseFile.new)
+    def initialize(http: HttpClient.new, license_file: LicenseFile.new, github_source: GithubSource.new)
       @http = http
       @license_file = license_file
+      @github_source = github_source
     end
 
-    def fetch(gem_name, version: nil, published: true, gemspec_url: nil)
-      declared = declared_license(gem_name, version, published, gemspec_url)
+    # +github+ is the repository and the revision of a gem that is installed from there instead of a release.
+    def fetch(gem_name, version: nil, published: true, github: nil)
+      declared = declared_license(gem_name, version, published, github)
       return declared if declared.licenses.any?
 
-      licenses = licenses_from_text(gem_name, declared, published)
+      licenses = licenses_from_text(gem_name, declared, published, github)
       licenses.empty? ? declared : GemLicenseInfo.new(**declared.to_h, licenses: licenses, source: :license_file)
     end
 
     private
 
-    def declared_license(gem_name, version, published, gemspec_url)
+    def declared_license(gem_name, version, published, github)
       from_local_spec(gem_name, version) || (from_rubygems_api(gem_name, version) if published) ||
-        (from_gemspec(gem_name, version, gemspec_url) if gemspec_url) ||
+        (from_gemspec(gem_name, version, github) if github) ||
         GemLicenseInfo.new(name: gem_name, version: version&.to_s, licenses: [], source: :unknown, homepage: nil)
     end
 
-    def licenses_from_text(gem_name, declared, published)
+    def licenses_from_text(gem_name, declared, published, github)
       spec = find_local_spec(gem_name, declared.version)
       return @license_file.licenses_in(spec.full_gem_path) if spec
 
-      published ? @license_file.licenses_of(gem_name, declared.version) : []
+      return @license_file.licenses_of(gem_name, declared.version) if published
+
+      package = repository_package(gem_name, github)
+      package ? @license_file.licenses_in(package.full_gem_path) : []
+    end
+
+    def repository_package(gem_name, github)
+      github && @github_source.package(gem_name, *github)
+    rescue SystemCallError, SocketError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, Zlib::Error
+      nil
     end
 
     def from_local_spec(gem_name, version)
@@ -75,20 +87,27 @@ module GemXray
       )
     end
 
-    # The gemspec is code from elsewhere, so it is only read and never run.
-    def from_gemspec(gem_name, version, url)
-      response = @http.get(url)
-      return unless response.success?
+    # The file may have another name or be in a subdirectory. Only then is the whole repository needed.
+    def from_gemspec(gem_name, version, github)
+      owner_repo, revision = github
+      response = @http.get(format(GEMSPEC_URL, owner_repo: owner_repo, revision: revision, name: gem_name))
+      package = repository_package(gem_name, github) unless response.success?
+      return unless response.success? || package
 
-      value = response.body.dup.force_encoding("utf-8").scrub[GEMSPEC_LICENSE_PATTERN, 1].to_s
-      words = value[/\A%w[\[({](.*?)[\])}]/, 1]
       GemLicenseInfo.new(
         name: gem_name,
         version: version&.to_s,
-        licenses: words ? words.split : value.scan(/["']([^"']+)["']/).flatten,
+        licenses: licenses_in_gemspec(package ? File.binread(package.gemspec_path) : response.body),
         source: :github,
         homepage: nil
       )
+    end
+
+    # The gemspec is code from elsewhere, so it is only read and never run.
+    def licenses_in_gemspec(content)
+      value = content.dup.force_encoding("utf-8").scrub[GEMSPEC_LICENSE_PATTERN, 1].to_s
+      words = value[/\A%w[\[({](.*?)[\])}]/, 1]
+      words ? words.split : value.scan(/["']([^"']+)["']/).flatten
     end
 
     def normalize_licenses(licenses)

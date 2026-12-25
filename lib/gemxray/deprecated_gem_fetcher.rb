@@ -109,7 +109,7 @@ module GemXray
     end
 
     def plain_text(markdown)
-      text = markdown.gsub(/!?\[([^\]]*)\]\([^)]*\)/, '\1').gsub(%r{</?[a-z]\w*(?:\s[^>]*)?/?>}i, "").delete("*`").sub(/\A[^\p{L}\p{N}]+/, "").strip
+      text = markdown.gsub(/!?\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])?/, '\1').gsub(%r{</?[a-z]\w*(?:\s[^>]*)?/?>}i, "").delete("*`").sub(/\A[^\p{L}\p{N}]+/, "").strip
       text.length > MAX_NOTICE_LENGTH ? "#{text[0, MAX_NOTICE_LENGTH]}..." : text
     end
   end
