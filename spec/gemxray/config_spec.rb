@@ -109,9 +109,12 @@ RSpec.describe GemXray::Config do
     end
 
     it "warns about settings it does not know" do
-      warnings = load_yaml("version: 1\nlicence:\n  enabled: false\nlicense:\n  allow: [MIT]\noverrides:\n  rack:\n    ignored: [unused]\n").warnings
+      warnings = load_yaml("version: 1\nlicence:\n  enabled: false\nlicense:\n  allow: [MIT]\noverrides:\n  rack:\n    ignored: [unused]\nfoo: 1\n").warnings
 
-      expect(warnings).to contain_exactly(/: licence\z/, /: license\.allow\z/, /: overrides\.rack\.ignored\z/)
+      expect(warnings).to contain_exactly(
+        /: licence \(did you mean license\?\)\z/, /: license\.allow \(did you mean license\.allowed\?\)\z/,
+        /: overrides\.rack\.ignored \(did you mean overrides\.rack\.ignore\?\)\z/, /: foo\z/
+      )
     end
 
     it "ships a template that changes nothing until its valid examples are uncommented" do

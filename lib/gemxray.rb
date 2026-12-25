@@ -55,6 +55,12 @@ require_relative "gemxray/editors/github_pr"
 require_relative "gemxray/cli"
 
 module GemXray
+  # " (did you mean scan?)", or an empty string when no word is similar.
+  def self.suggestion(word, dictionary, prefix = "")
+    similar = DidYouMean::SpellChecker.new(dictionary: dictionary).correct(word).first if defined?(DidYouMean)
+    similar ? " (did you mean #{prefix}#{similar}?)" : ""
+  end
+
   def self.root
     File.expand_path("..", __dir__)
   end

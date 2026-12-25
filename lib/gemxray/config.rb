@@ -151,27 +151,36 @@ module GemXray
     # The defaults tell which settings are sections, numbers, or switches.
     def self.check_types(options, defaults = DEFAULTS, prefix = "")
       defaults.each do |key, default|
-        value = options[key]
-        case default
-        when Hash
-          raise Error, "#{prefix}#{key} must be a mapping#{" with settings such as \"#{default.keys.first}\"" if default.any?}" unless value.is_a?(Hash)
+        expected = expectation_for(default, options[key])
+        raise Error, "#{prefix}#{key} must be #{expected}" if expected
 
-          check_types(value, default, "#{prefix}#{key}.")
-        when Integer
-          raise Error, "#{prefix}#{key} must be a whole number, such as #{default}" unless value.to_s.match?(/\A\d+\z/)
-        when true, false
-          raise Error, "#{prefix}#{key} must be true or false" unless %w[true false].include?(value.to_s)
-        end
+        check_types(options[key], default, "#{prefix}#{key}.") if default.is_a?(Hash)
+      end
+    end
+
+    # nil when the value fits.
+    def self.expectation_for(default, value)
+      case default
+      when Hash
+        "a mapping#{" with settings such as \"#{default.keys.first}\"" if default.any?}" unless value.is_a?(Hash)
+      when Integer
+        "a whole number, such as #{default}" unless value.to_s.match?(/\A\d+\z/)
+      when true, false
+        "true or false" unless %w[true false].include?(value.to_s)
       end
     end
 
     def self.unknown_key_warnings(options, path)
       nested = options.select { |key, value| DEFAULTS[key].is_a?(Hash) && DEFAULTS[key].any? && value.is_a?(Hash) }
-      unknown = options.keys - DEFAULTS.keys - [:version]
-      unknown += nested.flat_map { |key, value| (value.keys - DEFAULTS[key].keys).map { |name| "#{key}.#{name}" } }
       overrides = options[:overrides].is_a?(Hash) ? options[:overrides].select { |_gem_name, override| override.is_a?(Hash) } : {}
-      unknown += overrides.flat_map { |gem_name, override| (override.keys - OVERRIDE_KEYS).map { |name| "overrides.#{gem_name}.#{name}" } }
-      unknown.map { |name| "unknown setting in #{path}: #{name}" }
+      sections = [
+        ["", options, DEFAULTS.keys + [:version]],
+        *nested.map { |key, value| ["#{key}.", value, DEFAULTS[key].keys] },
+        *overrides.map { |gem_name, override| ["overrides.#{gem_name}.", override, OVERRIDE_KEYS] }
+      ]
+      sections.flat_map do |prefix, section, known|
+        (section.keys - known).map { |key| "unknown setting in #{path}: #{prefix}#{key}#{GemXray.suggestion(key, known, prefix)}" }
+      end
     end
 
     def self.symbolize_keys(value)

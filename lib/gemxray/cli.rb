@@ -64,8 +64,7 @@ module GemXray
       command = @argv.shift
       return command if COMMANDS.include?(command)
 
-      suggestion = DidYouMean::SpellChecker.new(dictionary: COMMANDS).correct(command).first if defined?(DidYouMean)
-      raise Error, "unknown command: #{command}#{" (did you mean #{suggestion}?)" if suggestion}"
+      raise Error, "unknown command: #{command}#{GemXray.suggestion(command, COMMANDS)}"
     end
 
     def run_scan(argv)
