@@ -1,0 +1,23 @@
+
+a:
+  adapter: postgis
+b:
+  adapter: sqlserver
+c:
+  adapter: oracle_enhanced
+d:
+  adapter: trilogy
+e:
+  adapter: cockroachdb
+f:
+  adapter: clickhouse
+g:
+  adapter: nulldb
+h:
+  adapter: mysql2
+i:
+  adapter: mysql2_makara
+j:
+  adapter: seamless_database_pool
+k:
+  adapter: redshift

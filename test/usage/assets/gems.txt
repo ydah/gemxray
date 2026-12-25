@@ -1,0 +1,53 @@
+ace-rails-ap # only assets
+angularjs-rails # only assets
+animate-rails # only assets
+backbone-on-rails # not recognized
+bootstrap # only assets
+bootstrap-datepicker-rails # only assets
+bootstrap-sass
+bootswatch-rails # only assets
+bourbon
+breakpoint # not recognized
+bulma-rails # only assets
+chart-js-rails # only assets
+chosen-rails
+clipboard-rails # only assets
+cocoon
+codemirror-rails # only assets
+compass-rails
+d3-rails # only assets
+dropzonejs-rails # only assets
+font-awesome-rails
+font-awesome-sass
+foundation-rails
+fullcalendar-rails # only assets
+gritter
+highcharts-rails # only assets
+i18n-js
+jquery-datatables-rails # only assets
+jquery-fileupload-rails
+jquery-minicolors-rails
+jquery-rails
+jquery-turbolinks # only assets
+jquery-ui-rails # only assets
+jquery-validation-rails # only assets
+js-routes
+leaflet-rails
+lodash-rails # only assets
+materialize-sass
+momentjs-rails # only assets
+neat
+normalize-rails # only assets
+nprogress-rails # only assets
+popper_js # only assets
+select2-rails # only assets
+semantic-ui-sass
+simple-line-icons-rails # only assets
+summernote-rails
+susy # not recognized
+sweetalert-rails # only assets
+toastr-rails # only assets
+turbolinks
+typeahead-rails # only assets
+underscore-rails # only assets
+vuejs-rails

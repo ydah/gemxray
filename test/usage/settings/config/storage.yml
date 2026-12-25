@@ -1,0 +1,13 @@
+
+c:
+  service: Cloudinary
+g:
+  service: GCS
+z:
+  service: AzureStorage
+l:
+  service: Aliyun
+s:
+  service: S3
+d:
+  service: DB

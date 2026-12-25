@@ -1,0 +1,7 @@
+
+production:
+  adapter: solid_cable
+staging:
+  adapter: redis
+test:
+  adapter: any_cable
