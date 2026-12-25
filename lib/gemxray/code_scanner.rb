@@ -271,18 +271,21 @@ module GemXray
           @asset_gems.merge(ASSET_GEMS.fetch(extension))
           next []
         end
-        next [] if pruned?(path)
-        next (extension.empty? && ruby_script?(path) ? [path] : []) unless File.directory?(path)
-
-        File.symlink?(path) ? [] : source_files_in(path)
+        pruned?(path) ? [] : source_files_at(path)
       end
     rescue SystemCallError
       []
     end
 
+    def source_files_at(path)
+      return ruby_script?(path) ? [path] : [] unless File.directory?(path)
+
+      File.symlink?(path) ? [] : source_files_in(path)
+    end
+
     # Commands in directories such as bin and script often have no extension.
     def ruby_script?(path)
-      File.file?(path) && File.open(path, "rb") { |file| file.gets("\n", 100) }.to_s.match?(/\A#!.*ruby/)
+      File.extname(path).empty? && File.file?(path) && File.open(path, "rb") { |file| file.gets("\n", 100) }.to_s.match?(/\A#!.*ruby/)
     rescue SystemCallError
       false
     end
