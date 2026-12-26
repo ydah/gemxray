@@ -181,6 +181,8 @@ module GemXray
     YARD_PLUGIN_PATTERN = /--plugin[ =]([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
+    # "# Made by #{Prawn::VERSION}" is either disabled code or a line of a longer string.
+    COMMENT_OR_STRING_PATTERN = /\n[ \t]*+#(?!\{)(?:[^\n#]|#(?!\{))*+#\{/.freeze
     STANDALONE_PATTERN = /\A#!|LoadError/.freeze
     # Neither in a comment nor in "#{RUBY_VERSION}".
     RUBY_VERSION_PATTERN = /^[^\#\n]*\bRUBY_VERSION\b/.freeze
@@ -605,7 +607,12 @@ module GemXray
     end
 
     def strip_comment_lines(content)
-      "\n#{content}".gsub(COMMENT_LINE_PATTERN, "\n")
+      text = "\n#{content}"
+      return text.gsub(COMMENT_LINE_PATTERN, "\n") unless content.include?('#{') && text.match?(COMMENT_OR_STRING_PATTERN)
+
+      comments = Ripper.lex(content).filter_map { |(line, _column), type| line if type == :on_comment }.to_set
+      kept = content.lines.each.with_index(1).map { |line, number| comments.include?(number) && line.match?(/\A[ \t]*#/) ? "\n" : line }
+      "\n#{kept.join}"
     end
 
     def ruby_file?(path)

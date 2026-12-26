@@ -108,6 +108,12 @@ RSpec.describe GemXray::CodeScanner do
       expect(seen.call(%(LABELS = %w[jwt]\nraise "we require a value"))).to be(false)
     end
 
+    it "tells comments from lines of a string that start with the same character" do
+      with_project("Gemfile" => "", "a.rb" => %(# "\#{Crack}"\nputs <<~TEXT\n  # Made by \#{Prawn::VERSION}\nTEXT\n  # \#{Ox}\nRack\n)) do |dir|
+        expect(described_class.new(build_config(dir)).scan.constants).to include("Prawn::VERSION", "Rack").and(satisfy { |names| (names & %w[Crack Ox]).empty? })
+      end
+    end
+
     it "reads a project that lies in a directory of installed gems" do
       with_project("ruby/3.4.0/gems/x/Gemfile" => "", "ruby/3.4.0/gems/x/lib/a.rb" => "Rack") do |dir|
         expect(described_class.new(build_config(File.join(dir, "ruby/3.4.0/gems/x"))).scan.constants).to include("Rack")
