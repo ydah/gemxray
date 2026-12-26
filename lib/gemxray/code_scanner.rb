@@ -7,13 +7,15 @@ require "set"
 module GemXray
   class CodeScanner
     SCAN_EXTENSIONS = %w[
-      .rb .erb .haml .slim .rake .thor .gemspec .ru .jbuilder .builder .arb .axlsx .prawn .rabl
+      .rb .erb .haml .slim .rake .thor .gemspec .ru .jbuilder .jb .builder .arb .axlsx .prawn .rabl
     ].to_set.freeze
     RUBY_EXTENSIONS = (SCAN_EXTENSIONS - %w[.erb .haml .slim]).freeze
     # A Gemfile below the top belongs to another bundle, so it is not on this list.
     RUBY_FILE_NAMES = %w[Capfile Dangerfile Fastfile Guardfile Rakefile Steepfile Thorfile].freeze
     # Hidden directories are left out as well. The second list only applies to the top of the project.
     PRUNED_DIRECTORIES = %w[node_modules vendor tmp].freeze
+    # Here, "vendor" is a part of the application, such as a namespace for its suppliers.
+    OWN_CODE_PATTERN = %r{(?:\A|/)(?:app|lib)/(?:.*/)?(?:vendor|tmp)\z}.freeze
     PRUNED_ROOT_DIRECTORIES = %w[coverage log public storage].freeze
     # Starting a process only pays off when there is enough to read.
     MIN_FILES_PER_PROCESS = 500
@@ -158,6 +160,8 @@ module GemXray
     EXTENSION_PATTERN = /\b(#{EXTENSION_PREFIXES.keys.join('|')})[\s(]+:(\w+)/.freeze
     # "connection.request :retry" is for faraday-retry.
     FARADAY_PATTERN = /\.(?:request|response|use|(?:default_)?adapter)(?: *= *| *\( *| +):(\w+)/.freeze
+    # Older versions of Faraday load the library itself: "connection.adapter :excon".
+    FARADAY_ADAPTER_PATTERN = /\.adapter[ (]+:(\w+)/.freeze
     # config.active_job.queue_adapter = :sneakers
     SETTING_PATTERN = /\.\w*(?:adapter|backend|compressor|delivery_method|driver|engine|parser|store) *= *:(\w+)/.freeze
     # establish_connection(adapter: "sqlite3"), Savon.client(adapter: :excon)
@@ -399,7 +403,11 @@ module GemXray
     def source_files_at(path)
       return ruby_script?(path) ? [path] : [] unless File.directory?(path)
 
-      File.symlink?(path) ? [] : source_files_in(path)
+      return source_files_in(path) unless File.symlink?(path)
+
+      # What is in the project is read where it belongs.
+      @unreadable << path unless File.realpath(path).start_with?("#{File.realpath(config.project_root)}/")
+      []
     end
 
     # Commands in directories such as bin and script often have no extension.
@@ -413,7 +421,8 @@ module GemXray
 
     def pruned?(path)
       name = File.basename(path)
-      name.start_with?(".") || PRUNED_DIRECTORIES.include?(name) ||
+      name.start_with?(".") || path.end_with?("/vendor/bundle") ||
+        (PRUNED_DIRECTORIES.include?(name) && !path.delete_prefix("#{config.project_root}/").match?(OWN_CODE_PATTERN)) ||
         (PRUNED_ROOT_DIRECTORIES.include?(name) && File.dirname(path) == config.project_root)
     end
 
@@ -495,7 +504,7 @@ module GemXray
     # The first checks are much faster, and few files contain these words.
     def adapters_in(content)
       [
-        *(content.scan(ADAPTER_PATTERN).flatten.compact if content.include?("adapter")),
+        *(content.scan(ADAPTER_PATTERN).flatten.compact + content.scan(FARADAY_ADAPTER_PATTERN).flatten if content.include?("adapter")),
         *("sqlite3" if content.include?("sqlite://"))
       ]
     end

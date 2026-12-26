@@ -46,6 +46,13 @@ module GemXray
       end
     end
 
+    # What Bundler makes of the Gemfile, or of an earlier version of it. Nil if that fails.
+    def dependencies(contents = nil)
+      evaluate_gemfile(contents).dependencies
+    rescue StandardError
+      nil
+    end
+
     # Analyzers named in comments such as "# gemxray:ignore unused, redundant -- systemd starts it", for each gem.
     def ignored_analyzers
       files = [gemfile_path, *parse.filter_map(&:gemfile_path)].uniq
@@ -242,8 +249,8 @@ module GemXray
     end
 
     # Relative paths, as in File.read(".ruby-version"), depend on the directory. That is not always the one of the Gemfile.
-    def evaluate_gemfile
-      evaluation = -> { Bundler::Dsl.new.tap { |dsl| printing_to_stderr { dsl.eval_gemfile(gemfile_path) } } }
+    def evaluate_gemfile(contents = nil)
+      evaluation = -> { Bundler::Dsl.new.tap { |dsl| printing_to_stderr { dsl.eval_gemfile(gemfile_path, contents) } } }
       begin
         evaluation.call
       rescue StandardError

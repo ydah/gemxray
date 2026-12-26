@@ -68,7 +68,7 @@ For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target bra
 `--since` does not show everything that a pull request can cause:
 
 - Updates to another version do not count, so an update by Dependabot does not fail because of older findings.
-- A gem becomes unused when a pull request deletes the last code that uses it. gemxray does not report it, because its entry did not change.
+- Findings about a gem whose entry did not change are left out, even if the pull request causes them. For example, it deletes the last code that uses a gem, starts to use a gem that is only in `group :test`, or changes the Ruby version.
 
 So keep a weekly run without `--since` to see all findings.
 

@@ -86,6 +86,21 @@ RSpec.describe GemXray::GemfileSourceParser do
       end
     end
 
+    it "leaves out lines with more than the declaration of one gem" do
+      with_project("Gemfile" => <<~RUBY) do |dir|
+        gem "a", v; gem "b", v
+        gem "c", v and gem "d"
+        gem "e"; platform_setup
+        gem "f" + suffix
+        gem "g", v if condition # gem "h"
+        gem("i", v)
+      RUBY
+        entries = described_class.new(File.join(dir, "Gemfile")).parse
+
+        expect(entries.map { |entry| [entry.name, entry.line_number] }).to eq([["g", 5], ["i", 6]])
+      end
+    end
+
     it "ignores commented-out gem lines" do
       with_project(
         "Gemfile" => <<~RUBY

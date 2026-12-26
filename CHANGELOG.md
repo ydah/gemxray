@@ -79,6 +79,8 @@ They also inspect gems from public GitHub repositories that are not installed, a
 - gems that add themselves to a list of another library, such as `prawn-svg`
 - gems with a method that can be called everywhere, such as `tp` from `table_print`
 - any gem while another gem of the Gemfile can neither be found on this machine nor be downloaded, for example without a network, because that gem may need it
+- gems that a dependency of another gem requires without declaring it, such as `connection_pool` with Rails 6.1
+- gems that extend classes of Ruby, such as `titleize`, in more cases
 - any gem while a Git submodule of the project is not checked out, because the code in it may use the gem
 - any gem while a part of the code cannot be read, for example because a directory in `scan_dirs` does not exist
 
@@ -99,9 +101,14 @@ Other analyzers:
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
 - `clean --auto-fix` no longer removes gems from a Gemfile that cannot be evaluated, for example because of a merge conflict. `unused` reports these gems as `warning`.
+- `clean` skips a line that has more than the declaration of one gem. Before, it could remove the second gem of `gem "a", version; gem "b", version` as well.
 - `clean` no longer edits `gem` lines between `=begin` and `=end`, and changes nothing if the Gemfile would no longer be valid Ruby.
 - `clean` removes entries with a line break between `gem(` and the name. Before, it skipped them.
-- `unused` reports `warning` instead of `danger` when a directory with code may not be opened.
+- `unused` reports `warning` instead of `danger` when a directory with code may not be opened, or is a link to a place outside of the project.
+- `unused` reads directories such as `app/controllers/vendor`. Only `vendor` and `tmp` outside of `app` and `lib` are left out.
+- `unused` recognizes `connection.adapter :excon` for versions of Faraday that load such libraries themselves.
+- gemxray treats `gem "rack", groups: [:default, :test]` like a gem without groups.
+- `security` warns when it has to use older data because the current data cannot be downloaded.
 - A Gemfile or `.gemxray.yml` that may not be read causes an error message instead of a Ruby backtrace.
 - Ctrl-C stops gemxray without printing a Ruby backtrace, even right after the start.
 - A setting without a value, such as `enabled:` in the section `security`, keeps its default. Before, this turned off the analyzer.

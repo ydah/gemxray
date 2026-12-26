@@ -51,6 +51,37 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "finds changes around the lines of the gems" do
+    before = "v = '1.0'\ngem 'a'\ngem 'b', v\ngem 'c'\ngem 'same'\n%w[d e].each { |name| gem name }\n"
+    after = <<~RUBY
+      v = '2.0'
+      group(:test) { gem 'a' }
+      gem 'b', v
+      source('https://gems.example.test') do # ours
+        gem 'c'
+      end
+      gem 'same'
+      %w[d f].each { |name| gem name }
+    RUBY
+    with_project("Gemfile" => before) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile" => after)
+
+      expect(changed_since(dir, "HEAD^1").names).to contain_exactly("a", "b", "c", "e", "f")
+    end
+  end
+
+  it "compares the lines when an earlier Gemfile cannot be evaluated" do
+    with_project("Gemfile" => "unknown_method\ngem 'a'\n") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile" => "gem 'a'\ngem 'b'\n")
+
+      expect(changed_since(dir, "HEAD^1").names).to eq(["b"])
+    end
+  end
+
   it "ignores updates to another version" do
     with_project("Gemfile" => %(gem "same"\n), "Gemfile.lock" => lockfile("same")) do |dir|
       git(dir, "init", "-b", "main")

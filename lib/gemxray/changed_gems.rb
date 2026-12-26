@@ -35,10 +35,28 @@ module GemXray
     end
 
     def changed_declarations
-      files = [config.gemfile_path, *GemfileParser.new(config.gemfile_path).parse.filter_map(&:gemfile_path)].uniq
+      parser = GemfileParser.new(config.gemfile_path)
+      files = [config.gemfile_path, *parser.parse.filter_map(&:gemfile_path)].uniq
       now = declarations(files.map { |path| File.read(path, encoding: "utf-8") })
       before = declarations(files.map { |path| earlier(path) })
+      differences(now, before) | differences(*[nil, earlier(config.gemfile_path)].map { |contents| evaluated(parser, contents) })
+    end
+
+    def differences(now, before)
+      return [] unless now && before
+
       (now.keys | before.keys).reject { |name| now[name] == before[name] }
+    end
+
+    # Covers what the lines of the gems do not show, such as the blocks around them, variables, and loops.
+    def evaluated(parser, contents)
+      parser.dependencies(contents)&.group_by(&:name)&.transform_values do |group|
+        group.map do |dependency|
+          source = dependency.source
+          address = source.is_a?(Bundler::Source::Rubygems) ? source.remotes.map(&:to_s) : source&.options&.transform_values(&:to_s)
+          [dependency.requirement.to_s, dependency.groups, dependency.platforms, dependency.should_include?, address].inspect
+        end.sort
+      end
     end
 
     def declarations(sources)

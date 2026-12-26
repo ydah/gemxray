@@ -476,6 +476,20 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "only warns about gems that a dependency of another gem requires" do
+      stub_installed_gems("host" => { "host.rb" => "" }, "host_cache" => { "host_cache.rb" => %(require "pool"\n) }, "pool" => { "pool.rb" => "module Pool\nend\n" })
+      edge = GemXray::GemfileParser::DependencyEdge.new(name: "host_cache")
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        entries = [build_gem_entry(name: "host"), GemXray::GemEntry.new(name: "pool", line_number: 2)]
+        locked_versions = { "host" => "1.0.0", "host_cache" => "1.0.0", "pool" => "1.0.0" }
+        result = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["host"])),
+                                dependency_resolver: GemXray::DependencyResolver.new({ "host" => [edge] }), locked_versions: locked_versions).analyze(entries).first
+
+        expect([result.gem_name, result.severity]).to eq(["pool", :warning])
+        expect(result.reasons.first.detail).to include("host_cache requires it")
+      end
+    end
+
     it "only warns about entries that adjust the dependency of another gem" do
       stub_installed_gems("host" => { "host.rb" => "" }, "parser-core" => { "parser-core.rb" => "class Unrelated\nend\n" })
       edge = GemXray::GemfileParser::DependencyEdge.new(name: "parser-core")

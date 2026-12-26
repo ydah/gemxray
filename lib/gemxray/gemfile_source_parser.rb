@@ -17,7 +17,8 @@ module GemXray
       :evaluated,
       keyword_init: true
     )
-    NAME_PATTERN = /\A\s*gem[\s(]\s*["']([\w.-]+)["']/.freeze
+    # Not "gem 'a' + suffix".
+    NAME_PATTERN = /\A\s*gem[\s(]\s*["']([\w.-]+)["']\s*(?=[,)#]|(?:if|unless)\b|\z)/.freeze
 
     def initialize(gemfile_path, source: nil)
       @gemfile_path = gemfile_path
@@ -77,7 +78,14 @@ module GemXray
       !Ripper.sexp("begin\n#{statement}\nend\n").nil?
     end
 
+    # Whoever removes these lines must not remove anything else, as in "gem 'a', version; gem 'b'".
+    def single_gem?(statement)
+      Ripper.sexp(statement)&.at(1)&.length == 1 && Ripper.lex(statement).one? { |token| token[1..2] == [:on_ident, "gem"] }
+    end
+
     def parse_statement(statement, start_line, groups)
+      return unless single_gem?(statement)
+
       invocation = evaluate(statement, start_line)
       name = invocation ? invocation.fetch(:name) : statement[NAME_PATTERN, 1]
       return unless name

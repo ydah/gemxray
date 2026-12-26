@@ -118,13 +118,20 @@ module GemXray
       gems_dir = File.join(advisory_db_path, "gems")
       raise Error, "no ruby-advisory-db checkout found at #{advisory_db_path}" unless Dir.exist?(gems_dir)
 
-      Dir[File.join(gems_dir, gem_name, "*.{yml,yaml}")].sort.map { |path| File.read(path, encoding: "utf-8") }
+      Dir[File.join(gems_dir, gem_name, "*.{yml,yaml}")].sort.map { |path| File.read(path, encoding: "utf-8").scrub }
     end
 
     # Maps gem names to their raw advisory documents. Only the needed ones are parsed.
     def database
-      @database ||= read_cache(max_age: [cache_ttl, RECHECK_AFTER].min) || download || read_cache ||
+      @database ||= read_cache(max_age: [cache_ttl, RECHECK_AFTER].min) || download || outdated_cache ||
                     raise(UnavailableError, "ruby-advisory-db could not be downloaded, so no vulnerabilities were checked")
+    end
+
+    def outdated_cache
+      read_cache&.tap do
+        date = File.mtime(cache_path).strftime("%Y-%m-%d")
+        warnings << "ruby-advisory-db could not be updated, so vulnerabilities published since #{date} may be missing"
+      end
     end
 
     def download

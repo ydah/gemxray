@@ -8,7 +8,9 @@ module GemXray
                    options: {}, gemfile_path: nil, untaken_lines: [])
       @name = name
       @version = normalize_version(version)
-      @groups = Array(groups).map(&:to_sym).reject { |group| group == :default }.uniq
+      @groups = Array(groups).map(&:to_sym).uniq
+      # With "groups: [:default, :test]", every environment has the gem.
+      @groups -= @groups.include?(:default) ? %i[default development test] : []
       @line_number = line_number
       @end_line = end_line || line_number
       @source_line = source_line

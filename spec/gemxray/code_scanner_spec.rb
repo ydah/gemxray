@@ -57,13 +57,25 @@ RSpec.describe GemXray::CodeScanner do
       files = %w[
         plugins/a/plugin.rb core/lib/b.rb app/public/c.rb
         public/d.rb app/node_modules/e.rb .hidden/f.rb vendor/g.rb vendor/engines/h.rb
+        app/controllers/vendor/i.rb api/vendor/j.rb api/app/vendor/bundle/k.rb
       ].to_h { |path| [path, %(require "#{File.basename(path, '.rb')}"\n)] }
 
       with_project(files.merge("Gemfile" => "")) do |dir|
         scanned = ->(**options) { described_class.new(build_config(dir, **options)).scan.requires }
 
-        expect(scanned.call).to contain_exactly("plugin", "b", "c")
-        expect(scanned.call(scan_dirs: ["vendor/engines"])).to contain_exactly("plugin", "b", "c", "h")
+        expect(scanned.call).to contain_exactly("plugin", "b", "c", "i")
+        expect(scanned.call(scan_dirs: ["vendor/engines"])).to contain_exactly("plugin", "b", "c", "i", "h")
+      end
+    end
+
+    it "notes directories that are only linked to the project" do
+      with_project("shared/a.rb" => "", "app/Gemfile" => "", "app/lib/b.rb" => "") do |dir|
+        links = [["#{dir}/shared", "#{dir}/app/shared"], ["#{dir}/app/lib", "#{dir}/app/same"]]
+        links.each { |target, link| File.symlink(target, link) }
+
+        expect(described_class.new(build_config("#{dir}/app")).scan.unreadable).to eq(["#{dir}/app/shared"])
+      rescue NotImplementedError, Errno::EACCES
+        skip "Windows needs a permission for links"
       end
     end
 
@@ -391,16 +403,16 @@ RSpec.describe GemXray::CodeScanner do
         "Gemfile" => "",
         "config/environments/production.rb" => "config.active_job.queue_adapter = :sneakers\nconfig.action_mailer.delivery_method = :mailjet_api\n",
         "config/database.yml" => "a:\n  adapter: postgis\n",
-        "lib/api.rb" => "f.request :retry, max: 2\nf.response(:follow_redirects)\nf.request :digest, 'a'\nf.adapter :net_http_persistent\n" \
+        "lib/api.rb" => "f.request :retry, max: 2\nf.response(:follow_redirects)\nf.request :digest, 'a'\nf.adapter :net_http_persistent\nf.adapter(:httpclient)\n" \
                         "# f.adapter :patron\nFaraday.default_adapter = :typhoeus\nSavon.client(adapter: :excon)\nMultiJson.engine = :yajl\n",
         "lib/order.rb" => "order.payment_method = :stripe\norder.engine == :curb\n"
       ) do |dir|
         snapshot = described_class.new(build_config(dir)).scan
         used = %w[
           sneakers mailjet activerecord-postgis-adapter faraday-retry faraday-follow_redirects faraday-digestauth
-          faraday-net_http_persistent faraday-typhoeus excon yajl-ruby
+          faraday-net_http_persistent faraday-typhoeus excon yajl-ruby net-http-persistent httpclient
         ]
-        others = %w[faraday-patron stripe curb activerecord-sqlserver-adapter]
+        others = %w[faraday-patron stripe curb retry activerecord-sqlserver-adapter]
 
         expect((used + others).select { |name| snapshot.mentioned?(name) }).to eq(used)
       end

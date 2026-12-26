@@ -256,6 +256,7 @@ RSpec.describe GemXray::GemMetadataResolver do
     stub_installed_gems(
       "native_patch" => { "native_patch.rb" => %(require "native_patch/native_patch"\n) },
       "grouping" => { "grouping.rb" => "module Grouping\nend\nmodule Enumerable\n  def group_nicely; end\nend\n" },
+      "headline" => { "headline.rb" => "class String\n  def headline; end\nend\nif defined?(Host)\n  module Host::Inflector\n  end\nend\n" },
       "hooked" => { "hooked.rb" => "module Hooked\nend\nActiveSupport.on_load(:active_record) { extend Hooked }\n" },
       "login" => { "login.rb" => %(class Login\nend\nNet::IMAP.add_authenticator("LOGIN2", Login)\n) },
       "tracker" => { "tracker.rb" => "class Tracker\nend\nHost::Registry.add_issue_tracker(Tracker)\n" },
@@ -272,7 +273,7 @@ RSpec.describe GemXray::GemMetadataResolver do
     )
     resolver = described_class.new
 
-    extensions = %w[native_patch grouping hooked login tracker tool_vendored form_errors isbn helpers deadlock_retry defaults printer comments drawing]
+    extensions = %w[native_patch grouping headline hooked login tracker tool_vendored form_errors isbn helpers deadlock_retry defaults printer comments drawing]
     expect(extensions.reject { |name| resolver.usage_blind_spot(name).to_s.include?("extends other code") }).to eq([])
     expect(resolver.usage_blind_spot("registry")).to be_nil
     expect(resolver.usage_blind_spot("private_gem")).to include("could not be inspected")

@@ -32,12 +32,13 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
         "db/gems/rack/a.yml" => "gem: rack\ncve: 2099-1\ntitle: Broken: colon\n",
         "db/gems/rack/b.yml" => "gem: rack\nghsa: aaaa-bbbb-cccc\npatched_versions:\n  - \"=> 9\"\n",
         "db/gems/rack/c.yml" => "",
+        "db/gems/rack/e.yml" => "gem: rack\ncve: 2099-5\ntitle: \"\xFF\"\n",
         "db/gems/rack/d.yml" => "gem: rack\ncve: 2099-4\npatched_versions:\n  - \">= 9\"\n"
       ) do |dir|
         warnings = []
         fetcher = described_class.new(advisory_db_path: File.join(dir, "db"), warnings: warnings)
 
-        expect(fetcher.fetch("rack").map(&:identifier)).to eq(["CVE-2099-4"])
+        expect(fetcher.fetch("rack").map(&:identifier)).to eq(["CVE-2099-4", "CVE-2099-5"])
         expect(warnings).to match([/\Aadvisory 2099-1 for rack could not be read/, /\Aadvisory aaaa-bbbb-cccc for rack .*=> 9/, /\Aadvisory for rack/])
       end
     end
@@ -84,7 +85,9 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
         build.call(http).fetch("rack")
         File.utime(Time.at(0), Time.at(0), *Dir[File.join(dir, "*.json")])
 
-        expect(build.call(FakeHttp.new).fetch("rack").size).to eq(1)
+        fetcher = build.call(FakeHttp.new)
+        expect(fetcher.fetch("rack").size).to eq(1)
+        expect(fetcher.send(:warnings)).to eq(["ruby-advisory-db could not be updated, so vulnerabilities published since #{Time.at(0).strftime('%Y-%m-%d')} may be missing"])
       end
     end
 

@@ -46,9 +46,13 @@ RSpec.describe GemXray::GemEntry do
       expect(entry.version).to be_nil
     end
 
-    it "converts string groups to symbols and removes :default" do
-      entry = described_class.new(name: "foo", groups: ["default", "development", "test"])
+    it "converts string groups to symbols" do
+      entry = described_class.new(name: "foo", groups: %w[development test])
       expect(entry.groups).to eq(%i[development test])
+    end
+
+    it "ignores other environments when every environment has the gem" do
+      expect(described_class.new(name: "foo", groups: %i[default test])).to have_attributes(groups: [], only_for_development?: false, development_group?: false)
     end
 
     it "deduplicates groups" do

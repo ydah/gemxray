@@ -188,11 +188,11 @@ module GemXray
         end
       end
 
-      # Parts of a gem in the Gemfile count as well, such as nanoc-core for nanoc.
+      # Dependencies count as well, such as activesupport, which requires connection_pool for one of its caches.
       def possible_requirers(gems)
-        parts = gemfile_parser.locked_versions.keys.select { |name| gems.any? { |gem_entry| name.start_with?("#{gem_entry.name}-") } }
-        (code_snapshot.dependency_names.to_a | parts).to_h { |name| [name, gemfile_parser.resolved_version(name)&.to_s] }
-                                                     .merge(gems.to_h { |gem_entry| [gem_entry.name, metadata_version(gem_entry)] })
+        (code_snapshot.dependency_names.to_a | gemfile_parser.locked_versions.keys)
+          .to_h { |name| [name, gemfile_parser.resolved_version(name)&.to_s] }
+          .merge(gems.to_h { |gem_entry| [gem_entry.name, metadata_version(gem_entry)] })
       end
 
       def detail_for(gem_entry, blind_spot)

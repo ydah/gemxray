@@ -11,7 +11,7 @@ require "uri"
 module GemXray
   class GemMetadataResolver
     # Matching the line break is much faster than ^, so the content needs a leading one.
-    CONSTANT_PATTERN = /\n([ \t]*+)(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)/.freeze
+    CONSTANT_PATTERN = /\n([ \t]*+)(?:(?:class|module)[ \t]+(?:::)?([A-Z]\w*(?:::[A-Z]\w*)*)|end\b)/.freeze
     RAILTIE_PATTERN = /Rails::(?:Railtie|Engine)/.freeze
     # A method outside of any module, such as "def tp", can be called everywhere.
     EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|<\s*(?:::)?ActiveModel::(?:Each)?Validator\b|\b(?!singleton_class)\w*(?:class|klass)\.prepend\b|
@@ -423,8 +423,10 @@ module GemXray
     # Indentation gives the nesting, which avoids parsing every file of a gem.
     def extract_constants(content)
       nesting = []
-      "\n#{content}".scan(CONSTANT_PATTERN).map do |indent, name|
+      "\n#{content}".scan(CONSTANT_PATTERN).filter_map do |indent, name|
         nesting.pop while nesting.any? && nesting.last.first >= indent.length
+        next unless name
+
         nesting.push([indent.length, name])
         nesting.map(&:last).join("::")
       end
