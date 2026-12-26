@@ -112,6 +112,11 @@ module GemXray
       locked_specs[gem_name]&.version
     end
 
+    # Since Bundler 4.1: override "rack", version: ">= 3"
+    def version_override(gem_name)
+      @overrides&.find { |override| override.target == gem_name && override.field == :version }
+    end
+
     # Bundler adds the platform of JRuby to the lockfile. Without a lockfile, nobody knows.
     def for_jruby?
       platforms = lockfile_parser&.platforms.to_a
@@ -256,6 +261,7 @@ module GemXray
 
     def bundler_dependencies
       dsl = evaluate_gemfile
+      @overrides = dsl.overrides if dsl.respond_to?(:overrides)
       own_names = dsl.gemspecs.map(&:name)
       # Since Bundler 4.1, plugins are dependencies as well. Bundler itself uses them.
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) || (dependency.respond_to?(:plugin?) && dependency.plugin?) }

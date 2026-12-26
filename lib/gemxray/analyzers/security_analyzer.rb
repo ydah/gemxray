@@ -33,8 +33,9 @@ module GemXray
             next
           end
 
-          fix = final_release(gem_entry, lowest_fix(version, known), known)
-          build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, gems, version, known))
+          requirements = requirements_on(gem_entry.name, gems)
+          fix = final_release(gem_entry, lowest_fix(version, known, requirements.values), known)
+          build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known))
             .then { |result| with_path(result, gem_entry, gems) }
         end
         warn_about(hidden)
@@ -83,11 +84,11 @@ module GemXray
         )
       end
 
-      # A version that fixes one advisory may be affected by another.
-      def lowest_fix(version, advisories)
+      # A version that fixes one advisory may be affected by another. Those that need no other change come first.
+      def lowest_fix(version, advisories, requirements)
         candidates = advisories.flat_map(&:named_fixes).select { |fix| fix > Gem::Version.new(version) }
         candidates.reject { |fix| advisories.any? { |advisory| advisory.vulnerable?(fix) } }
-                  .min_by { |fix| [fix.prerelease? ? 1 : 0, fix] }
+                  .min_by { |fix| [requirements.count { |requirement| !requirement.satisfied_by?(fix) }.clamp(0, 1), fix.prerelease? ? 1 : 0, fix] }
       end
 
       # Advisories name the first fixed version, which may be a prerelease of a version that is out by now.
@@ -134,8 +135,7 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}#{score}; patched versions: #{advisory.patched_versions_text}"
       end
 
-      def suggestion_for(gem_entry, fix, gems, version, known)
-        requirements = requirements_on(gem_entry.name, gems)
+      def suggestion_for(gem_entry, fix, requirements, version, known)
         limits = fix ? requirements.reject { |_source, requirement| requirement.satisfied_by?(fix) } : {}
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
         suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
@@ -173,7 +173,16 @@ module GemXray
         declared = gems.select { |entry| entry.name == gem_name && entry.version }
                        .to_h { |entry| ["the Gemfile", Gem::Requirement.new(entry.version.split(","))] }
         parents = dependency_resolver&.requirements_on(gem_name) || {}
-        declared.merge(parents.slice(*gems.map(&:name)), parents)
+        overridden(gem_name, declared.merge(parents.slice(*gems.map(&:name)), parents))
+      end
+
+      # A version in "override" replaces all requirements. Other values, such as :ignore_upper, change each of them.
+      def overridden(gem_name, requirements)
+        override = gemfile_parser.version_override(gem_name)
+        return requirements unless override
+        return { "the override in the Gemfile" => override.apply_to(nil) } if override.operation.is_a?(String)
+
+        requirements.transform_values { |requirement| override.apply_to(requirement) }
       end
     end
   end
