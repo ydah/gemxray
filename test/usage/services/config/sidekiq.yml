@@ -1,0 +1,4 @@
+:scheduler:
+  :schedule:
+    a:
+      cron: "0 * * * *"

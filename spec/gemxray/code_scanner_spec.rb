@@ -293,6 +293,20 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "recognizes schedulers by the files that they read" do
+      mentioned = lambda do |files|
+        with_project({ "Gemfile" => "" }.merge(files)) do |dir|
+          snapshot = described_class.new(build_config(dir)).scan
+          %w[sidekiq-cron sidekiq-scheduler whenever].select { |name| snapshot.mentioned?(name) }
+        end
+      end
+
+      expect(mentioned.call("config/schedule.rb" => "every 1.day do\nend\n")).to eq(["whenever"])
+      expect(mentioned.call("config/schedule.yml" => "sync:\n  cron: '* * * * *'\n")).to eq(["sidekiq-cron"])
+      expect(mentioned.call("config/sidekiq.yml" => ":scheduler:\n  :schedule:\n    a:\n      cron: '* * * * *'\n")).to eq(["sidekiq-scheduler"])
+      expect(mentioned.call("config/sidekiq.yml" => ":queues:\n  - default\n")).to be_empty
+    end
+
     it "looks for the aliases of the given gems and for their own names" do
       with_project("Gemfile" => "", "lib/client.rb" => "connect(driver: :hiredis)\nfile.detect_encoding\n") do |dir|
         snapshot = ->(*names) { described_class.new(build_config(dir), gem_names: names).scan }

@@ -24,6 +24,12 @@ module GemXray
       bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml config/*/database.yml */config/database.yml */*/config/database.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
       _config*.yml _config*.yaml config.rb
     ].freeze
+    # Files that these gems read on their own, with a setting that only they know if other gems read the file as well.
+    GEM_FILES = {
+      "sidekiq-cron" => ["config/schedule.yml", //],
+      "sidekiq-scheduler" => ["config/sidekiq.yml", /^\s*:?schedule:/],
+      "whenever" => ["config/schedule.rb", //]
+    }.freeze
     # Only the commands in these files count. An npm package in package.json often has the name of a gem.
     COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
@@ -52,6 +58,7 @@ module GemXray
       "faraday-digestauth" => %w[faraday-digest],
       "fog-aws" => %w[fog_credentials fog_provider],
       "formtastic" => %w[semantic_fields_for semantic_form_for],
+      "globalize" => %w[translates],
       "gmail_xoauth" => %w[XOAUTH XOAUTH2],
       "goldiloader" => %w[goldiload],
       "gon" => %w[gon],
@@ -163,7 +170,8 @@ module GemXray
     ].freeze
     # A call with the lines that follow a trailing comma.
     VALIDATES_PATTERN = /\n[ \t]*+validates!?\b((?:[^\n]*,[ \t]*\n)*[^\n]*)/.freeze
-    OPTION_PATTERN = /\b([a-z]\w*)(?::(?!:)|\s*=>)/.freeze
+    # The name of a validator in a module has quotes, as in "valid_email_2/email": true.
+    OPTION_PATTERN = %r{\b([a-z][\w/]*)["']?(?::(?!:)|\s*=>)}.freeze
     GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
 
     # Ruby cannot run a file with an unknown encoding in its magic comment, so there is nothing to find in it.
@@ -277,7 +285,7 @@ module GemXray
         constants: collect(payloads, :constants),
         dependency_names: collect(payloads, :dependency_names),
         mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
-                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }),
+                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files),
         method_names: collect(payloads, :method_names),
         matchers: collect(payloads, :matchers),
         files: files,
@@ -388,6 +396,10 @@ module GemXray
       root_glob(MENTION_FILES).reject { |path| own_configs.include?(File.basename(path)) }
     end
 
+    def gems_with_files
+      GEM_FILES.select { |_name, (path, setting)| root_glob(path).any? { |file| read_source(file).to_s.match?(setting) } }.keys
+    end
+
     def root_glob(patterns)
       Dir.glob(patterns, base: config.project_root)
          .map { |path| File.join(config.project_root, path) }
@@ -426,7 +438,7 @@ module GemXray
       return [] unless content.include?("validates")
 
       content.scan(VALIDATES_PATTERN).flatten.flat_map { |arguments| arguments.scan(OPTION_PATTERN).flatten }.uniq
-             .map { |name| "#{name}Validator" }
+             .map { |name| "#{name.gsub('/', '::')}Validator" }
     end
 
     def extensions_in(content)

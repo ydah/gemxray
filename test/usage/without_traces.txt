@@ -146,3 +146,4 @@ wdm
 win32ole
 wkhtmltoimage-binary
 wkhtmltopdf-heroku
+interactor-rails

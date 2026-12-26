@@ -1,0 +1,3 @@
+sync:
+  cron: "*/5 * * * *"
+  class: SyncJob

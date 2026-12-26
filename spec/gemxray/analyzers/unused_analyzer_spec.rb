@@ -562,6 +562,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       model = <<~RUBY
         class User < ApplicationRecord
           validates :contact, email: { mode: :strict }
+          validates :backup, 'mail_check/address': true
           validates :homepage,
                     presence: true,
                     :web_url => true
@@ -572,12 +573,13 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         stub_installed_gems(
           "gem_a" => { "gem_a.rb" => "class EmailValidator < ActiveModel::EachValidator\nend\n" },
           "gem_b" => { "gem_b.rb" => "module ActiveModel\n  module Validations\n    class WebUrlValidator < EachValidator\n    end\n  end\nend\n" },
-          "gem_c" => { "gem_c.rb" => "module ActiveModel\n  module Validations\n    class PhoneValidator < EachValidator\n    end\n  end\nend\n" }
+          "gem_c" => { "gem_c.rb" => "module ActiveModel\n  module Validations\n    class PhoneValidator < EachValidator\n    end\n  end\nend\n" },
+          "gem_d" => { "gem_d.rb" => "module MailCheck\n  class AddressValidator < ActiveModel::EachValidator\n  end\nend\n" }
         )
         config = build_config(dir)
         analyzer = build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan)
 
-        results = analyzer.analyze(%w[gem_a gem_b gem_c].map { |name| build_gem_entry(name: name) })
+        results = analyzer.analyze(%w[gem_a gem_b gem_c gem_d].map { |name| build_gem_entry(name: name) })
 
         expect(results.map(&:gem_name)).to eq(["gem_c"])
       end
