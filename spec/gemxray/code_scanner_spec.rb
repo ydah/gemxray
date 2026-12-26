@@ -93,6 +93,25 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "sees every way to require a name from a list" do
+      seen = lambda do |code|
+        with_project("Gemfile" => "", "a.rb" => code) { |dir| described_class.new(build_config(dir)).scan.requires.include?("jwt") }
+      end
+
+      [
+        "%w[jwt].each { |name| require feature_for name }", "%w[jwt].reject { |name| not require name }", "%w[jwt].each { |name| puts require name }",
+        "def initialize; @name = 'jwt'; end\nrequire @name", "%w!jwt!.each { |name| Object.send(:require, name) }", "%W[jwt].each { |name| self.require name }",
+        "NAMES = %w[jwt]\nrequire case x when 1 then NAMES[0] end", "autoload(\n  :JWT , 'jwt')"
+      ].each { |code| expect(seen.call(code)).to be(true), code }
+      expect(seen.call(%(LABELS = %w[jwt]\nraise "we require a value"))).to be(false)
+    end
+
+    it "reads a project that lies in a directory of installed gems" do
+      with_project("ruby/3.4.0/gems/x/Gemfile" => "", "ruby/3.4.0/gems/x/lib/a.rb" => "Rack") do |dir|
+        expect(described_class.new(build_config(File.join(dir, "ruby/3.4.0/gems/x"))).scan.constants).to include("Rack")
+      end
+    end
+
     it "reads directories with the name of a file, but not installed gems behind a link" do
       with_project("Gemfile" => "", "app/x.rb/a.rb" => "Rack", "b.mjml/a.rb" => "Crack", "vendor/ruby/3.4.0/gems/x/a.rb" => "Ox") do |dir|
         File.symlink("vendor/ruby/3.4.0/gems", File.join(dir, "gems"))
@@ -106,6 +125,10 @@ RSpec.describe GemXray::CodeScanner do
         snapshot = described_class.new(build_config(dir)).scan
 
         expect(%w[crack ox net-ftp-list jwt].select { |name| snapshot.mentioned?(name) }).to eq(%w[net-ftp-list jwt])
+      end
+
+      ["x:\n\tapt-get install git zip\n\truby -rjwt a.rb\n", "x:\n\tgit diff $(ruby -rjwt a.rb)\n"].each do |makefile|
+        with_project("Gemfile" => "", "Makefile" => makefile) { |dir| expect(described_class.new(build_config(dir)).scan).to be_mentioned("jwt") }
       end
     end
 

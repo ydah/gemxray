@@ -2,16 +2,22 @@
 
 ## Unreleased
 
+- `unused` no longer reports gems in use as a `danger` in these cases, where `clean --auto-fix` removed them:
+  - The project lies in a directory of installed gems, such as one that `bundle open` shows.
+  - A command such as `ruby -rjwt` follows another one that has its own option `-r`, as in `git diff $(ruby -rjwt list.rb)`, or a line that ends with the name of such a command, as in `apt-get install zip`.
+  - The code requires names from a list in one of these forms: `puts require name`, `not require name`, `require feature_for name`, `require @name`, `self.require name`, or `send(:require, name)`.
+- `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
 - gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
 - `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
 - `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1.
 - Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
 - `license` tells versions such as `CDDL-1.0` and `CDDL-1.1`, or `MPL-1.0` and `MPL-1.1`, apart. Before, it accepted one if the other was allowed. It also accepts `LGPL3` for `LGPL-3.0`.
-- For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now.
+- For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now, as are files that also limit commercial use.
 - `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
 - gemxray stops asking GitHub when it answers that requests come too fast.
 - With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
-- `redundant` also considers blocks such as `platforms :jruby do`, `install_if`, and `if` in a Gemfile that cannot be evaluated.
+- `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated.
+- `deprecated` finds notices below a title with a word such as "config" or a version, as in `# foo-config`, and notices such as "has been replaced by a new gem".
 
 ## 0.8.0 (2026-12-26)
 

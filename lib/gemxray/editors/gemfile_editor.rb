@@ -11,6 +11,7 @@ module GemXray
       EditResult = Struct.new(:removed, :skipped, :dry_run, :edited_paths, :preview, keyword_init: true)
 
       BLOCK_START = /\A\s*(?:group|platforms?|install_if|source|path|git|github)\b.*\bdo\s*(?:\|[^|]*\|)?\s*(?:#.*)?\s*\z/.freeze
+      BLOCK_END = /\A\s*end\s*(?:#.*)?\s*\z/.freeze
       # Leaves out disabled code and comments that tools read.
       DESCRIPTION_LINE = /\A\s*#(?!\s*(?:gem[\s(]*["']|(?:group|source|platforms?)\b.*\bdo\b|end\s*$|rubocop:|frozen_string_literal:))/.freeze
 
@@ -138,7 +139,7 @@ module GemXray
 
       # A comment describes the entries up to the next blank line, so it goes when the last of them does.
       def description_start(lines, first, last)
-        return first unless last == lines.length || blank_line?(lines, last + 1) || lines[last].strip == "end"
+        return first unless last == lines.length || blank_line?(lines, last + 1) || lines[last].match?(BLOCK_END)
 
         first -= 1 while first > 1 && lines[first - 2].match?(DESCRIPTION_LINE)
         first
@@ -150,7 +151,7 @@ module GemXray
           opener = (1...first).to_a.reverse.find { |number| !blank_line?(lines, number) }
           closer = ((last + 1)..lines.length).find { |number| !blank_line?(lines, number) }
           return [first, last] unless opener && closer
-          return [first, last] unless lines[opener - 1].match?(BLOCK_START) && lines[closer - 1].match?(/\A\s*end\s*(?:#.*)?\s*\z/)
+          return [first, last] unless lines[opener - 1].match?(BLOCK_START) && lines[closer - 1].match?(BLOCK_END)
 
           first = opener
           last = closer

@@ -28,7 +28,7 @@ RSpec.describe GemXray::LicenseFile do
     expect(names.call("LICENCE" => bsd[/^Redistribution.*/m])).to eq(["BSD-2-Clause"])
     expect(names.call("LICENSE" => standard_text("BSD-3-Clause"))).to eq(["BSD-3-Clause"])
     expect(names.call("LICENSE" => standard_text("ISC"))).to eq(["ISC"])
-    expect(names.call("LICENSE" => "The MIT License\n\n#{mit}\nCopyright (c) 2011 Someone Else\n\n#{mit[/^Permission.*/m]}")).to eq(["MIT"])
+    expect(names.call("LICENSE" => "The MIT License\n\n#{mit}\nThe MIT License (MIT)\n\nCopyright (c) 2010-2026 Someone Else and other contributors of it\n\n#{mit[/^Permission.*/m]}")).to eq(["MIT"])
     expect(names.call("LICENSE-MIT" => mit, "LICENSE-BSD" => bsd)).to contain_exactly("MIT", "BSD-2-Clause")
   end
 
@@ -38,6 +38,8 @@ RSpec.describe GemXray::LicenseFile do
       { "LICENSE" => mit + bsd }, { "LICENSE" => "Mozilla Public License Version 1.1" }, { "LICENSE" => "#{mit}or the GNU General Public License" },
       { "LICENSE" => mit.sub("THE SOFTWARE IS", "The Software shall be used for Good, not Evil.\n\n\\0") },
       { "LICENSE" => "#{mit[/^Permission.*/m]}No one may sell this software or use it in a product that competes with ours.\n" },
+      { "LICENSE" => "Commercial use of this software requires a license.\n\n#{mit}" }, { "LICENSE" => "#{mit}\nCommercial use is prohibited.\n" },
+      { "LICENSE" => "Elastic License 2.0\n\nPortions are under the Apache License, Version 2.0." },
       { "LICENSE" => "Commons Clause License Condition v1.0\n\nApache License, Version 2.0" },
       { "LICENSE" => "#{standard_text('BSD-3-Clause')}Redistributions must be accompanied by the complete source code of the software.\n" }
     ].each do |files|

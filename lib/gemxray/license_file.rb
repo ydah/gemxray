@@ -22,12 +22,16 @@ module GemXray
     COMPARED_TEXTS = %w[MIT ISC BSD-3-Clause BSD-2-Clause].freeze
     START_OF_TEXT = /permission is hereby granted, free|permission to use, copy, modify|redistribution and use in source/i.freeze
     MAX_DIFFERENT_WORDS = 8
+    # The next copy of a text starts with these lines.
+    TITLE_LINE = /^[^\w\n]*(?:(?:portions )?copyright\b[^\w\n]*(?:\(?c\)|©|\d{4}).*|(?:the )?mit license(?: \(mit\))?[^\w\n]*)$/i.freeze
+    # None of the compared texts says anything about commercial use or an enterprise edition.
+    LIMITED_USE = /\bcommercial|\bpaid license|\benterprise\b/i.freeze
     RUBYGEMS_URL = "https://rubygems.org/"
     # This text names the licenses of GNU as well.
     MPL = /\A\W*mozilla public license,? version 2\.0\b.*\bsecondary license/i.freeze
     # Someone has to read these, because the text also depends on a version, an exception, or a choice.
     OTHER_TEXTS = /general\ public\ license|mozilla\ public\ license|advertising\ materials|same\ terms\ as\ ruby|dual[-\ ]licensed|
-                   functional\ source\ license|business\ source\ license|commons\ clause|solderpad/ix.freeze
+                   functional\ source\ license|business\ source\ license|commons\ clause|elastic\ license|server\ side\ public\ license|solderpad/ix.freeze
 
     def initialize(cache_dir: Cache.directory("licenses"), http: HttpClient.new)
       @cache_dir = cache_dir
@@ -67,7 +71,7 @@ module GemXray
     end
 
     def identify(text)
-      squeezed = text.gsub(/\s+/, " ")
+      squeezed = text.gsub(TITLE_LINE, "").gsub(/\s+/, " ")
       names = TEXTS.select { |_name, pattern| squeezed.match?(pattern) }.keys
       return "MPL-2.0" if names.empty? && squeezed.match?(MPL)
 
@@ -77,6 +81,7 @@ module GemXray
     # A file can have the same text several times, with another copyright each.
     def standard?(name, text)
       return true unless COMPARED_TEXTS.include?(name)
+      return false if text.match?(LIMITED_USE)
 
       standard = File.read(File.join(GemXray.root, "data", "licenses", "#{name}.txt"), encoding: "utf-8").gsub(/\s+/, " ")
       expected, *actual = [standard, text].flat_map { |content| words_of_texts_in(content) }

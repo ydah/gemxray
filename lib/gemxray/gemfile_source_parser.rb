@@ -23,7 +23,9 @@ module GemXray
     # Not "gem 'a' + suffix".
     NAME_PATTERN = /\A\s*gem[\s(]\s*["']([\w.-]+)["']\s*(?=[,)#]|(?:if|unless)\b|\z)/.freeze
 
-    LIMITING_BLOCK_PATTERN = /\A(group|platform)s?[\s(]+(.+)\bdo\z/.freeze
+    LIMITING_BLOCK_PATTERN = /\A(group|platform)s?[\s(]+(.+?)(?:\bdo\b|\{)\s*(?:\|.*\|)?\z/.freeze
+    LIMITING_BLOCK_START = /\A\s*(?:group|platforms?)[\s(]/.freeze
+    BRACE_START = /\{\s*(?:\|.*\|)?\z/.freeze
     CONDITION_PATTERN = /\A(?:install_if|if|unless|case)\b/.freeze
 
     def initialize(gemfile_path, source: nil)
@@ -42,7 +44,7 @@ module GemXray
         if gem_statement_start?(statement.first)
           entries << parse_statement(statement.join, index + 1, blocks)
         else
-          track_block(without_comment(statement.first), blocks)
+          track_block(statement.map { |line| without_comment(line) }.join(" "), blocks)
         end
         index += statement.length
       end
@@ -63,8 +65,9 @@ module GemXray
       line.sub(/\s#(?!\{).*/, "").strip
     end
 
-    # The lines of the gem declaration that starts here, or just this line.
+    # The lines of the gem declaration or of the start of the block here, or just this line.
     def statement_at(lines, index)
+      return block_start_at(lines, index) if lines[index].match?(LIMITING_BLOCK_START)
       return [lines[index]] unless gem_statement_start?(lines[index])
 
       rest = lines.length - index
@@ -72,17 +75,23 @@ module GemXray
       lines[index, length]
     end
 
-    # Each block is a pair of what it limits and the names.
+    # The names of a group can continue on the next lines.
+    def block_start_at(lines, index)
+      length = (1..5).find { |count| !without_comment(lines[index + count - 1].to_s).end_with?(",") }
+      lines[index, length || 1]
+    end
+
+    # Each block has what it limits, the names, and what ends it.
     def track_block(line, blocks)
-      if line.match?(/\Aend\b/)
-        blocks.pop
+      if line.match?(/\A(?:end\b|\})/)
+        blocks.pop if blocks.last&.last == line[/\A(?:end|\})/]
       elsif line.end_with?(" end")
         # The whole block is on this line.
       elsif line.match?(CONDITION_PATTERN)
-        blocks << ["condition", []]
+        blocks << ["condition", [], "end"]
       elsif block_start?(line)
         kind, names = line.match(LIMITING_BLOCK_PATTERN)&.captures
-        blocks << [kind, parse_names(names.to_s)]
+        blocks << [kind, parse_names(names.to_s), line.match?(BRACE_START) ? "}" : "end"]
       end
     end
 
@@ -111,7 +120,7 @@ module GemXray
         version: invocation&.fetch(:version),
         groups: names_in(blocks, "group"),
         platforms: names_in(blocks, "platform"),
-        conditional: blocks.any? { |kind, _names| kind == "condition" },
+        conditional: blocks.any? { |kind, *| kind == "condition" },
         options: invocation ? invocation.fetch(:options) : {},
         line_number: start_line,
         end_line: start_line + statement.lines.size - 1,
@@ -152,7 +161,7 @@ module GemXray
     end
 
     def block_start?(line)
-      !line.start_with?("#") && line.match?(/\bdo\b\s*(\|.*\|)?\s*\z|\A(?:begin|while|until|for|def(?!\s+[\w?!]+(?:\(.*\))?\s*=))\b/)
+      !line.start_with?("#") && line.match?(/\bdo\b\s*(\|.*\|)?\s*\z|\A(?:begin|while|until|for|def(?!\s+[\w?!]+(?:\(.*\))?\s*=))\b|=\s*(?:if|unless|case|begin)\b|#{BRACE_START}/)
     end
 
     # ":test, 'my-group', optional: true" or "*%i[jruby windows]"
@@ -161,7 +170,7 @@ module GemXray
     end
 
     def names_in(blocks, kind)
-      blocks.select { |block_kind, _names| block_kind == kind }.flat_map(&:last).uniq
+      blocks.select { |block_kind, *| block_kind == kind }.flat_map { |_kind, names| names }.uniq
     end
   end
 end

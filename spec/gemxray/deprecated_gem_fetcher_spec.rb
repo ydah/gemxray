@@ -91,9 +91,10 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
       "This project isn't actively maintained.", "I no longer maintain this gem.", "Note: I'm not actively maintaining or managing this gem any longer.",
       "This gem has been superseded by new_gem.", "This plugin has reached its end of life.", "Old Gem is effectively deprecated.",
       "This gem is no longer maintained in favor of new_gem.", "DEPRECATED: use new_gem.", "Deprecated in favor of new_gem.",
-      "This gem is no longer maintained for lack of time.", "This project is no longer maintained on GitHub."
+      "This gem is no longer maintained for lack of time.", "This gem has been replaced by a new gem, new_gem.", "This project is no longer maintained on GitHub."
     ].each { |sentence| expect(notice_in("# Old\n\nText.\n\n**#{sentence}**\n")).to eq(sentence) }
     expect(notice_in("# Old\n\nText.\n\n## DEPRECATED\n\nUse new_gem.\n")).to eq("DEPRECATED")
+    expect(notice_in("[badge]\n\n# old-config 1.2\n\n**DEPRECATED:** use new_gem.\n\n## Options\n")).to eq("DEPRECATED: use new_gem.")
   end
 
   it "finds notices in other kinds of headings" do

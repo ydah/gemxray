@@ -20,6 +20,7 @@ module GemXray
         (?:is|has\ been|was\ rendered|should\ be\ considered)\ (?:now\ |officially\ |currently\ |effectively\ )?
         (?:deprecated|discontinued|unmaintained|abandoned|archived|obsolete|retired|out\ of\ support|#{NO_LONGER}|
            not\ (?:being\ |actively\ )*maintained|not\ under\ active\ development|(?:superseded|replaced)\ by(?!\ an?\ )) |
+        has\ been\ (?:superseded|replaced)\ by |
         isn['’]t\ (?:being\ |actively\ )*maintained |
         has\ reached\ (?:its\ )?end[-\ ]of[-\ ]life
       )\b(?!-)
@@ -38,6 +39,7 @@ module GemXray
     LABEL_NOTICE = /^[^\w\n]*(?:DEPRECATED(?=[^\w\n]*$|[*_]*[:.!])|[Dd]eprecated in fav)/.freeze
     # Below these headings, labels are about single options or versions.
     DETAILS_HEADING = /^\#+[^\n]*(?:change|option|config|setting|usage|release|history|\d\.\d)/i.freeze
+    TITLE = /\A(?:(?!^\#).)*^\#(?!\#)[^\n]*/m.freeze
     README_TOP = 2_000
     # The rest of a paragraph often names the successor. Headings, lists, tables, and badges start something else.
     PARAGRAPH = /\A[^\n]*(?:\n(?![ \t\r>]*(?:[\#=|<*+-]|\[?!\[|```|\d+\.\s|$))[^\n]*)*/.freeze
@@ -129,8 +131,12 @@ module GemXray
       return notice_at(readme, readme.index(first_line)) if first_line&.match?(FIRST_LINE_NOTICE)
 
       position = readme.index(SENTENCE_NOTICE) || readme[0, README_TOP].index(named_notice(gem_name)) ||
-                 readme[0, README_TOP].index(HEADING_NOTICE) || readme[0, README_TOP][/\A.*?(?=#{DETAILS_HEADING}|\z)/m].index(LABEL_NOTICE)
+                 readme[0, README_TOP].index(HEADING_NOTICE) || label_position(readme[0, README_TOP])
       notice_at(readme, position) if position
+    end
+
+    def label_position(top)
+      top[0, top.index(DETAILS_HEADING, top[TITLE].to_s.length) || top.length].index(LABEL_NOTICE)
     end
 
     def notice_at(readme, position)

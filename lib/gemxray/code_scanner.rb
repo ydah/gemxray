@@ -192,20 +192,21 @@ module GemXray
       )
     /x.freeze
     # "%w[jwt json].each { |name| require name }", also with the names elsewhere in the file or with "each(&method(:require))".
-    # Words around it tell that "we require a value" is not code.
+    # Only words on both sides tell that "we require a value" is not code, because taking code for text would remove a gem in use.
     VARIABLE_REQUIRE_PATTERN = /
       (?:
         (?<![.\w:"'\#])(?<![\w\#][ ]) |
-        (?<=then[ ]|do[ ]|begin[ ]|else[ ]|and[ ]|or[ ]|return[ ]|yield[ ]|if[ ]|unless[ ]|ensure[ ]|rescue[ ]|\bKernel\.)
+        (?<=then[ ]|do[ ]|begin[ ]|else[ ]|and[ ]|or[ ]|not[ ]|return[ ]|yield[ ]|if[ ]|unless[ ]|while[ ]|until[ ]|ensure[ ]|rescue[ ]|\bKernel\.|\bself\.)
       )
-      require[ (]+(?:[A-Za-z_][\w.:]*+(?![ ]+(?!(?:if|unless|rescue|end|and|or|while|until|do)\b)[a-z])|"\#\{) |
-      \bmethod\(:require\)
+      require[ \t(]+(?:[@A-Za-z_]|"\#\{) |
+      (?<=\w[ ])require[ \t(]+(?:[@A-Za-z_][\w.:]*+(?![ ]+(?!(?:if|unless|rescue|end|and|or|while|until|do)\b)[a-z])|"\#\{) |
+      \(:require[,)]
     /x.freeze
-    NAME_PATTERN = /%[wi][\[({<|]([^\])}>|]*)[\])}>|]|["']([a-z][\w\/.-]*)["']|(?<![\w:]):(?!require\b)([a-z]\w*)|\b([a-z]\w*):(?!:)/.freeze
-    LOAD_PATTERN = /\b(?:autoload[ (]+[:"']\w+["']?,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
+    NAME_PATTERN = /%[wiWI][\[({<|!]([^\])}>|!]*)[\])}>|!]|["']([a-z][\w\/.-]*)["']|(?<![\w:]):(?!require\b)([a-z]\w*)|\b([a-z]\w*):(?!:)/.freeze
+    LOAD_PATTERN = /\b(?:autoload[\s(]+[:"']\w+["']?\s*,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
     # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
-    # Other commands have an option "-r" as well.
-    COMMAND_REQUIRE_PATTERN = %r{(?<![\w-])(?:cp|scp|rsync|rm|grep|egrep|rg|zip|diff|chmod|chown)\s[^\n;|&]*|[\s"'=]-r[ "',]*([a-z][\w/-]*)}.freeze
+    # Other commands have an option "-r" as well. They end where another command can start.
+    COMMAND_REQUIRE_PATTERN = %r{(?<![\w-])(?:cp|scp|rsync|rm|grep|egrep|rg|zip|diff|chmod|chown)[ \t](?:(?!\bruby\b|\$\()[^\n;|&"'`])*|[\s"'=]-r[ "',]*([a-z][\w/-]*)}.freeze
     GEM_LOOKUP_PATTERN = /\b(?:loaded_specs(?:\[|&?\.\w+\??[ (]+)|find_by_name[ (]+|rubygems\.find_name[ (]+)["']([\w.-]+)["']/.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
@@ -449,7 +450,7 @@ module GemXray
 
     # Most directories of the project are read where they belong. Others, such as those in vendor, only count when code links to them.
     def follow?(target, root)
-      return false if !target.start_with?(root) || target == root || target.match?(INSTALLED_GEMS_PATTERN)
+      return false if !target.start_with?(root) || target == root || "/#{target.delete_prefix(root)}".match?(INSTALLED_GEMS_PATTERN)
 
       left_out = Pathname(target.delete_prefix(root)).ascend.any? { |part| pruned?("#{config.project_root}/#{part.to_s.chomp('/')}") }
       left_out && @followed.add?(target)
@@ -466,7 +467,7 @@ module GemXray
 
     def pruned?(path)
       name = File.basename(path)
-      (name.start_with?(".") && !CI_DIRECTORIES.include?(name)) || "#{path}/".match?(INSTALLED_GEMS_PATTERN) ||
+      (name.start_with?(".") && !CI_DIRECTORIES.include?(name)) || "#{path.delete_prefix(config.project_root)}/".match?(INSTALLED_GEMS_PATTERN) ||
         (PRUNED_DIRECTORIES.include?(name) && !path.delete_prefix("#{config.project_root}/").match?(OWN_CODE_PATTERN)) ||
         (PRUNED_ROOT_DIRECTORIES.include?(name) && File.dirname(path) == config.project_root)
     end

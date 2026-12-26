@@ -200,5 +200,33 @@ RSpec.describe GemXray::GemfileSourceParser do
         expect(entries.map { |entry| [entry.name, entry.groups, entry.line_number] }).to eq([["rack", [:test], 2], ["puma", [:test], 3], ["ox", [], 5]])
       end
     end
+
+    it "follows blocks in every form" do
+      gemfile = <<~RUBY
+        group :development, # both
+              :test do
+          version = if ENV["X"]
+            "1"
+          end
+          options = { a: 1,
+            b: 2
+          }
+          gem "one"
+        end
+        group(:lint) {
+          gem "two"
+        }
+        platforms(:jruby) do |platform|
+          gem "three"
+        end
+        gem "four"
+      RUBY
+      with_project("Gemfile" => gemfile) do |dir|
+        entries = described_class.new(File.join(dir, "Gemfile")).parse
+
+        expect(entries.map { |entry| [entry.name, entry.groups, entry.platforms, entry.line_number] })
+          .to eq([["one", %i[development test], [], 9], ["two", [:lint], [], 12], ["three", [], [:jruby], 15], ["four", [], [], 17]])
+      end
+    end
   end
 end

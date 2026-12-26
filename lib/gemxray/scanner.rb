@@ -52,7 +52,7 @@ module GemXray
         scanned_at: Time.now.iso8601,
         results: sorted,
         warnings: config.warnings + config.misspelled_gem_warnings(gems.map(&:name) | gemfile_parser.locked_versions.keys) +
-                  gemfile_parser.warnings + lockfile_warnings(selected) + analyzers.flat_map(&:warnings) +
+                  gemfile_parser.warnings + lockfile_warnings(selected, gems) + analyzers.flat_map(&:warnings) +
                   gem_metadata_resolver.warnings + http.failure_messages
       )
     ensure
@@ -71,11 +71,12 @@ module GemXray
 
     attr_reader :config, :gemfile_parser, :http
 
-    def lockfile_warnings(selected)
+    def lockfile_warnings(selected, gems)
       skipped = selected & NEED_LOCKFILE
-      return [] if skipped.empty? || File.exist?(gemfile_parser.lockfile_path)
+      problem = gemfile_parser.lockfile_problem(gems)
+      return [] if skipped.empty? || problem.nil?
 
-      ["there is no lockfile, so #{skipped.join(' and ')} could not check anything"]
+      ["#{problem}, so #{skipped.join(' and ')} could not check anything"]
     end
 
     def gem_metadata_resolver

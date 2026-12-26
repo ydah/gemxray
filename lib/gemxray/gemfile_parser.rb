@@ -127,6 +127,13 @@ module GemXray
       locked_specs.transform_values(&:version)
     end
 
+    # Why the lockfile tells nothing about these gems, if so.
+    def lockfile_problem(gems)
+      return "there is no lockfile" unless File.exist?(lockfile_path)
+
+      "the lockfile has no gems" if gems.any? && locked_versions.empty?
+    end
+
     # The locked gems that are only installed because others depend on them.
     def dependency_entries(gems)
       locked_versions.except(*gems.map(&:name)).map { |name, version| GemEntry.new(name: name, version: version.to_s) }
@@ -353,7 +360,7 @@ module GemXray
         autorequire: options[:require],
         options: {
           **options, platforms: metadata_entry.platforms + Array(options[:platforms] || options[:platform]),
-          **(metadata_entry.conditional ? { left_out: true } : {})
+          **(metadata_entry.conditional || options.key?(:install_if) ? { left_out: true } : {})
         },
         gemfile_path: gemfile_path
       )

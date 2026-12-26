@@ -79,6 +79,11 @@ RSpec.describe GemXray::Scanner do
         File.write("#{dir}/Gemfile", "")
         File.write("#{dir}/Gemfile.lock", "GEM\n  specs:\n\nDEPENDENCIES\n")
         expect(warnings.call("missing", "redundant", "security")).to be_empty
+        File.write("#{dir}/Gemfile", %(gem "rack"\n))
+        expect(warnings.call("missing", "security")).to contain_exactly(
+          "the lockfile has no gems, so missing could not check anything",
+          "the lockfile has no gems, so only gems with an exact version in the Gemfile were checked for vulnerabilities"
+        )
       end
     end
 
