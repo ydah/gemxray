@@ -25,6 +25,13 @@ class FakeHttp
     error = "rate limit exceeded" if code == 403
     GemXray::HttpClient::Response.new(code: code, body: body, error: error)
   end
+
+  def download(url, etag: nil)
+    known = "etag of #{@routes[url].hash}"
+    return GemXray::HttpClient::Response.new(code: 304) if etag == known
+
+    get(url).tap { |response| response.etag = known }
+  end
 end
 
 module ProjectFixtureHelper

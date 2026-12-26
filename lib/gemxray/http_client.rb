@@ -25,7 +25,7 @@ module GemXray
     # https://guides.rubygems.org/rubygems-org-rate-limits/ allows 10 requests per second.
     MIN_INTERVALS = { "rubygems.org" => 0.11 }.freeze
 
-    Response = Struct.new(:code, :body, :error, keyword_init: true) do
+    Response = Struct.new(:code, :body, :error, :etag, keyword_init: true) do
       def success?
         (200..299).cover?(code)
       end
@@ -87,6 +87,12 @@ module GemXray
       end
     end
 
+    # Past the cache, for callers that keep what they made of the response. With the ETag of an earlier response, the code
+    # is 304 when nothing changed since then.
+    def download(url, etag: nil)
+      fetch(url, nil, etag)
+    end
+
     # Requests that produced no usable answer, as { [host, reason] => count }.
     def failures
       @mutex.synchronize { @failures.dup }
@@ -110,10 +116,10 @@ module GemXray
 
     attr_reader :cache_dir, :cache_ttl
 
-    def fetch(url, token)
+    def fetch(url, token, etag = nil)
       uri = URI(url)
       MAX_REDIRECTS.times do
-        response = request(uri, token)
+        response = request(uri, token, etag)
         return response if response.is_a?(Response)
 
         uri = URI.join(uri, response)
@@ -124,11 +130,11 @@ module GemXray
     end
 
     # Returns a Response, or the target URL of a redirect.
-    def request(uri, token)
+    def request(uri, token, etag)
       blocked = @mutex.synchronize { @blocked_hosts[uri.host] }
       return failure(uri.host, blocked) if blocked
 
-      raw = perform(uri, token)
+      raw = perform(uri, token, etag)
       @mutex.synchronize { @unanswered.delete(uri.host) }
       location = raw["location"]
       return location if raw.code.start_with?("3") && location
@@ -142,7 +148,7 @@ module GemXray
     def interpret(host, raw)
       code = raw.code.to_i
       code = 404 if code == 403 && host == INDEX_HOST
-      return Response.new(code: code, body: raw.body) if (200..299).cover?(code) || code == 404
+      return Response.new(code: code, body: raw.body, etag: raw["etag"]) if (200..299).cover?(code) || [304, 404].include?(code)
       return failure(host, "HTTP #{code}", code: code) unless rate_limited?(raw)
 
       # Every further request would be refused too, so stop asking.
@@ -159,12 +165,12 @@ module GemXray
       Response.new(code: code, error: reason)
     end
 
-    def perform(uri, token)
+    def perform(uri, token, etag)
       attempts = 0
       loop do
         attempts += 1
         throttle(uri.host)
-        response = with_connection(uri) { |connection| connection.request(build_request(uri, token)) }
+        response = with_connection(uri) { |connection| connection.request(build_request(uri, token, etag)) }
         return response unless response.is_a?(Net::HTTPServerError) && attempts < MAX_ATTEMPTS
 
         sleep(RETRY_DELAY)
@@ -177,9 +183,10 @@ module GemXray
       end
     end
 
-    def build_request(uri, token)
+    def build_request(uri, token, etag)
       Net::HTTP::Get.new(uri).tap do |request|
         request["User-Agent"] = "gemxray/#{VERSION}"
+        request["If-None-Match"] = etag if etag
         next unless uri.host == GITHUB_API_HOST
 
         request["Accept"] = "application/vnd.github+json"

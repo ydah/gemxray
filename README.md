@@ -372,7 +372,7 @@ unmaintained:
 | `whitelist` | `[]` | Gem names to skip completely. |
 | `scan_dirs` | `[]` | The whole project is scanned except for hidden directories, `node_modules`, `vendor`, `tmp`, and the top-level `coverage`, `log`, `public`, and `storage`. List directories here to scan them nevertheless, for example `vendor/engines`. |
 | `redundant_depth` | `2` | Maximum dependency depth for the `redundant` analyzer in `Gemfile.lock`. |
-| `cache_ttl` | `86400` | Seconds to keep RubyGems, GitHub, and advisory data under `~/.gemxray/cache`. Set to `0` to disable the cache. |
+| `cache_ttl` | `86400` | Seconds to keep RubyGems, GitHub, and advisory data under `~/.gemxray/cache`. Set to `0` to disable the cache. New advisories are looked for every hour. |
 | `overrides` | `{}` | Per-gem overrides keyed by gem name. |
 
 Only `unused`, `redundant`, and `version` findings make a gem a cleanup candidate for `clean` and `pr`. The other analyzers describe gems that are still in use, so `clean` and `pr` do not run them. Update the affected gem, update the parent dependency that brings it in, replace it with a maintained alternative, or remove it manually if it is also unused.

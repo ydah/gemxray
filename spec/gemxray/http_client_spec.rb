@@ -199,6 +199,20 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "downloads past the cache, and tells when nothing changed" do
+    with_server("/a" => [200, "a", "ETag: \"1\""], "/b" => [304, ""]) do |base, requests|
+      Dir.mktmpdir do |dir|
+        client = described_class.new(cache_dir: dir, cache_ttl: 60)
+
+        expect(client.download("#{base}/a").to_h).to include(code: 200, body: "a", etag: "\"1\"")
+        expect(client.download("#{base}/b", etag: "\"1\"").code).to eq(304)
+        expect(Array.new(2) { requests.pop.last["if-none-match"] }).to eq([nil, "\"1\""])
+        expect(client.failures).to be_empty
+        expect(Dir.children(dir)).to be_empty
+      end
+    end
+  end
+
   it "serves fresh responses from the disk cache" do
     Dir.mktmpdir do |dir|
       with_server("/a" => [200, "é"]) do |base, requests|

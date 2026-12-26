@@ -88,6 +88,27 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
       end
     end
 
+    it "asks for new advisories after an hour, and downloads them only when there are any" do
+      old = FakeHttp.new(described_class::ARCHIVE_URL => archive("db/gems/rack/1.yml" => advisory))
+      new = FakeHttp.new(described_class::ARCHIVE_URL => archive("db/gems/rack/1.yml" => advisory, "db/gems/rack/2.yml" => advisory))
+
+      with_fetchers(cache_ttl: 86_400) do |build, dir|
+        age = ->(seconds) { File.utime(Time.now - seconds, Time.now - seconds, *Dir[File.join(dir, "*.json")]) }
+        expect(build.call(old).fetch("rack").size).to eq(1)
+
+        age.call(3000)
+        expect(build.call(new).fetch("rack").size).to eq(1)
+
+        age.call(4000)
+        expect(build.call(old).fetch("rack").size).to eq(1)
+        expect(old.requests.size).to eq(1)
+        expect(build.call(new).fetch("rack").size).to eq(1)
+
+        age.call(4000)
+        expect(build.call(new).fetch("rack").size).to eq(2)
+      end
+    end
+
     it "raises rather than claiming that nothing is vulnerable" do
       with_fetchers do |build|
         expect { build.call(FakeHttp.new).fetch("rack") }

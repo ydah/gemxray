@@ -66,7 +66,7 @@ security:
 | `overrides` | `{}` | Settings for single gems: `ignore` takes a list of analyzers, `severity` takes `info`, `warning`, `danger`, or `ignore`. |
 | `scan_dirs` | `[]` | Directories to scan although they are normally left out, such as `vendor/engines`. |
 | `redundant_depth` | `2` | How many levels of dependencies the `redundant` analyzer follows. |
-| `cache_ttl` | `86400` | Seconds to keep downloaded data in `~/.gemxray/cache`. `0` turns the cache off. |
+| `cache_ttl` | `86400` | Seconds to keep downloaded data in `~/.gemxray/cache`. `0` turns the cache off. gemxray looks for new vulnerabilities every hour. |
 | `version` | `1` | Version of the file format. It has no effect today. |
 
 gemxray scans the whole project except for hidden directories, `node_modules`, `vendor`, and `tmp`. At the top of the project, it also leaves out `coverage`, `log`, `public`, and `storage`.

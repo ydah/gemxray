@@ -13,6 +13,10 @@ module GemXray
     UnavailableError = Class.new(Error)
 
     CACHE_TTL = 86_400
+    # New vulnerabilities should not stay unnoticed for a day, and asking whether there are any is cheap.
+    RECHECK_AFTER = 3600
+    # Where the cache keeps the ETag of the archive. No gem has an empty name.
+    ETAG = ""
     ARCHIVE_URL = "https://codeload.github.com/rubysec/ruby-advisory-db/tar.gz/refs/heads/master"
     ENTRY_PATTERN = %r{\A[^/]+/gems/([^/]+)/[^/]+\.ya?ml\z}.freeze
 
@@ -119,17 +123,26 @@ module GemXray
 
     # Maps gem names to their raw advisory documents. Only the needed ones are parsed.
     def database
-      @database ||= read_cache(max_age: cache_ttl) || download || read_cache ||
+      @database ||= read_cache(max_age: [cache_ttl, RECHECK_AFTER].min) || download || read_cache ||
                     raise(UnavailableError, "ruby-advisory-db could not be downloaded, so no vulnerabilities were checked")
     end
 
     def download
-      response = http.get(ARCHIVE_URL)
+      kept = read_cache
+      response = http.download(ARCHIVE_URL, etag: kept&.fetch(ETAG, nil))
+      return keep(kept) if response.code == 304
       return unless response.success?
 
-      unpack(response.body).tap { |documents| write_cache(documents) if cache_ttl.positive? }
+      unpack(response.body).merge(ETAG => response.etag).tap { |documents| write_cache(documents) if cache_ttl.positive? }
     rescue Zlib::Error, Gem::Package::Error
       nil
+    end
+
+    def keep(documents)
+      FileUtils.touch(cache_path)
+      documents
+    rescue SystemCallError
+      documents
     end
 
     def unpack(archive)
