@@ -344,7 +344,10 @@ module GemXray
         end_line: metadata_entry.end_line,
         source_line: metadata_entry.source_line,
         autorequire: options[:require],
-        options: options,
+        options: {
+          **options, platforms: metadata_entry.platforms + Array(options[:platforms] || options[:platform]),
+          **(metadata_entry.conditional ? { left_out: true } : {})
+        },
         gemfile_path: gemfile_path
       )
     end

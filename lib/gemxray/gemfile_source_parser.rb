@@ -4,11 +4,14 @@ require "ripper"
 
 module GemXray
   class GemfileSourceParser
+    # +groups+ and +platforms+ are those of the blocks around the entry. +conditional+ tells that one of the blocks has a condition.
     # +evaluated+ is false when only the name and the lines are known, as for a version in a variable or a false condition.
     Metadata = Struct.new(
       :name,
       :version,
       :groups,
+      :platforms,
+      :conditional,
       :options,
       :line_number,
       :end_line,
@@ -20,6 +23,9 @@ module GemXray
     # Not "gem 'a' + suffix".
     NAME_PATTERN = /\A\s*gem[\s(]\s*["']([\w.-]+)["']\s*(?=[,)#]|(?:if|unless)\b|\z)/.freeze
 
+    LIMITING_BLOCK_PATTERN = /\A(group|platform)s?[\s(]+(.+)\bdo\z/.freeze
+    CONDITION_PATTERN = /\A(?:install_if|if|unless|case)\b/.freeze
+
     def initialize(gemfile_path, source: nil)
       @gemfile_path = gemfile_path
       @source = source
@@ -27,16 +33,16 @@ module GemXray
 
     def parse
       lines = without_comment_blocks((@source || File.read(gemfile_path, encoding: "utf-8")).scrub).lines
-      block_groups = []
+      blocks = []
       entries = []
       index = 0
 
       while index < lines.length
         statement = statement_at(lines, index)
         if gem_statement_start?(statement.first)
-          entries << parse_statement(statement.join, index + 1, block_groups.flatten.uniq)
+          entries << parse_statement(statement.join, index + 1, blocks)
         else
-          track_block(statement.first.strip, block_groups)
+          track_block(statement.first.sub(/\s#(?!\{).*/, "").strip, blocks)
         end
         index += statement.length
       end
@@ -62,11 +68,17 @@ module GemXray
       lines[index, length]
     end
 
-    def track_block(line, block_groups)
-      if line == "end"
-        block_groups.pop
+    # Each block is a pair of what it limits and the names.
+    def track_block(line, blocks)
+      if line.match?(/\Aend\b/)
+        blocks.pop
+      elsif line.end_with?(" end")
+        # The whole block is on this line.
+      elsif line.match?(CONDITION_PATTERN)
+        blocks << ["condition", []]
       elsif block_start?(line)
-        block_groups << (group_block_start?(line) ? parse_group_names(line) : [])
+        kind, names = line.match(LIMITING_BLOCK_PATTERN)&.captures
+        blocks << [kind, parse_names(names.to_s)]
       end
     end
 
@@ -83,7 +95,7 @@ module GemXray
       Ripper.sexp(statement)&.at(1)&.length == 1 && Ripper.lex(statement).one? { |token| token[1..2] == [:on_ident, "gem"] }
     end
 
-    def parse_statement(statement, start_line, groups)
+    def parse_statement(statement, start_line, blocks)
       return unless single_gem?(statement)
 
       invocation = evaluate(statement, start_line)
@@ -93,7 +105,9 @@ module GemXray
       Metadata.new(
         name: name,
         version: invocation&.fetch(:version),
-        groups: groups,
+        groups: names_in(blocks, "group"),
+        platforms: names_in(blocks, "platform"),
+        conditional: blocks.any? { |kind, _names| kind == "condition" },
         options: invocation ? invocation.fetch(:options) : {},
         line_number: start_line,
         end_line: start_line + statement.lines.size - 1,
@@ -133,20 +147,17 @@ module GemXray
       end
     end
 
-    def group_block_start?(line)
-      line.match?(/\Agroup\s+.+\s+do\s*\z/)
-    end
-
     def block_start?(line)
-      !line.start_with?("#") && line.match?(/\bdo\b\s*(\|.*\|)?\s*\z/)
+      !line.start_with?("#") && line.match?(/\bdo\b\s*(\|.*\|)?\s*\z|\A(?:begin|while|until|for|def(?!\s+[\w?!]+(?:\(.*\))?\s*=))\b/)
     end
 
-    def parse_group_names(line)
-      line
-        .sub(/\Agroup\s+/, "")
-        .sub(/\s+do\s*\z/, "")
-        .split(",")
-        .map { |item| item.strip.delete_prefix(":").delete_prefix('"').delete_suffix('"').delete_prefix("'").delete_suffix("'").to_sym }
+    # ":test, 'my-group', optional: true" or "*%i[jruby windows]"
+    def parse_names(arguments)
+      arguments.gsub(/\b\w+:\s*\S+|%[wi]/, "").scan(/[\w-]+/).map(&:to_sym)
+    end
+
+    def names_in(blocks, kind)
+      blocks.select { |block_kind, _names| block_kind == kind }.flat_map(&:last).uniq
     end
   end
 end

@@ -47,6 +47,14 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     end
 
     expect(redundant.call("", "")).to eq(["rack"])
+    # Without evaluating the Gemfile, too.
+    broken = ->(before, after = "end") { redundant.call("\n#{before}", "\n#{after}\nraise 'broken'") }
+    expect(broken.call("begin")).to eq(["rack"])
+    expect(broken.call("if true then 1 end\ndef x = 1\nbegin")).to eq(["rack"])
+    expect(broken.call("platforms :jruby do # comment")).to be_empty
+    expect(broken.call("install_if -> { false } do")).to be_empty
+    expect(broken.call("if ENV['NOPE']")).to be_empty
+    expect(broken.call("group :test, optional: true do\nif true\n1\nend")).to be_empty
     expect(redundant.call("", ", platforms: :jruby")).to be_empty
     expect(redundant.call("", ", install_if: false")).to be_empty
     everywhere = ", platforms: [:ruby, :windows]"
