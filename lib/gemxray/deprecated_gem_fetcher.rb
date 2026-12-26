@@ -1,21 +1,23 @@
 # frozen_string_literal: true
 
+require "yaml"
+
 module GemXray
   class DeprecatedGemFetcher
     COMPACT_INDEX = "https://index.rubygems.org/info/"
     DEPRECATED_PATTERN = /deprecated/i
-    NO_LONGER = /no longer (?:being |actively )*(?:maintained|supported|developed|updated|updating)(?!\s+by\s+(?:the|its)\s+original\b)/.freeze
+    NO_LONGER = /no longer (?:being |actively )*(?:maintained|supported|developed|updated|updating|under (?:active )?development)(?!\s+by\s+(?:the|its)\s+original\b)/.freeze
     # The words also appear in READMEs of healthy gems, so where they appear matters: in the first line, in a sentence
     # about the project itself, or as a heading near the top.
     FIRST_LINE_NOTICE = /\b(?:deprecated|deprecation (?:notice|warning)|discontinued|unmaintained|end[- ]of[- ]life|#{NO_LONGER})\b/i.freeze
     END_OF_PROJECT = /
-      (?:is|has\ been|should\ be\ considered)\ (?:now\ |officially\ |currently\ )?
+      (?:is|has\ been|was\ rendered|should\ be\ considered)\ (?:now\ |officially\ |currently\ )?
       (?:deprecated|discontinued|unmaintained|abandoned|archived|obsolete|retired|out\ of\ support|#{NO_LONGER}|not\ (?:being\ |actively\ )*maintained)\b
     /xi.freeze
     SENTENCE_NOTICE = %r{\bthis (?:ruby )?(?:gem|project|repository|repo|library|package)(?:/\w+)? #{END_OF_PROJECT}}i.freeze
     HEADING_WORDS = /(?:deprecation\ (?:notice|warning)|discontinued|unmaintained|end[-\ ]of[-\ ]life)/i.freeze
     HEADING_NOTICE = /
-      ^[\#=]+[^\w\n]*(?:status[^\w\n]+)?#{HEADING_WORDS}(?:[^\w\n]*$|\s+[-–—]\s) |
+      ^[\#=]+[^\w\n]*(?:(?:status|notice|warning)[^\w\n]+)?#{HEADING_WORDS}(?:[^\w\n]*$|\s+[-–—]\s) |
       ^#{HEADING_WORDS}[^\w\n]*\n[-=]{3,}\s*$
     /xi.freeze
     README_TOP = 2_000
@@ -31,11 +33,12 @@ module GemXray
       :post_install_message,
       :readme_notice,
       :readme_url,
+      :successor,
       :source,
       keyword_init: true
     ) do
       def deprecated?
-        yanked || post_install_deprecated? || !readme_notice.nil?
+        yanked || post_install_deprecated? || !readme_notice.nil? || !successor.nil?
       end
 
       def post_install_deprecated?
@@ -59,6 +62,7 @@ module GemXray
         post_install_message: post_install_message(gem_name, version),
         readme_notice: readme_notice,
         readme_url: readme_url,
+        successor: (successors[gem_name] if published),
         source: :rubygems
       )
     end
@@ -66,6 +70,11 @@ module GemXray
     private
 
     attr_reader :check_readme, :http, :repository_finder
+
+    # Many of these gems never got a notice in their README.
+    def successors
+      @successors ||= YAML.safe_load_file(File.join(GemXray.root, "data", "successors.yml"))
+    end
 
     # The compact index lists every version that can be installed, so a missing one has been yanked.
     def yanked?(gem_name, version)

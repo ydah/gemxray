@@ -45,6 +45,7 @@ module GemXray
 
       def suggestion_for(gem_entry, info)
         return "Update #{gem_entry.name} to a version that is still available" if info.yanked
+        return "Replace #{gem_entry.name} with #{info.successor}" if info.successor
 
         "Review #{gem_entry.name} and replace it with a maintained alternative"
       end
@@ -75,6 +76,14 @@ module GemXray
             type: :deprecated_readme,
             severity: :warning,
             detail: "README says \"#{info.readme_notice}\"#{source}"
+          }
+        end
+
+        if info.successor && reasons.empty?
+          reasons << {
+            type: :deprecated_replaced,
+            severity: :warning,
+            detail: "#{gem_entry.name} ended and was replaced by #{info.successor}"
           }
         end
 

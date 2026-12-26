@@ -61,6 +61,14 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     described_class.new(http: http).fetch("old_gem").readme_notice
   end
 
+  it "knows which gem replaced another one" do
+    fetch = ->(name, **options) { described_class.new(check_readme: false, http: FakeHttp.new({})).fetch(name, **options) }
+
+    expect(fetch.call("factory_girl")).to have_attributes(deprecated?: true, successor: "factory_bot")
+    expect(fetch.call("factory_bot")).to have_attributes(deprecated?: false, successor: nil)
+    expect(fetch.call("factory_girl", published: false).deprecated?).to be(false)
+  end
+
   it "understands the ways in which authors end a project" do
     expect(notice_in("## Ruby Sass Has Reached End-of-Life\n\nRuby Sass ...")).to eq("Ruby Sass Has Reached End-of-Life")
     expect(notice_in("# [Why I'm no longer updating this repository](https://example.com/why)\n")).to eq("Why I'm no longer updating this repository")
@@ -83,6 +91,9 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     expect(notice_in("# old\n\n### Status: UNMAINTAINED\n\nText\n")).to eq("Status: UNMAINTAINED")
     expect(notice_in("# NOTICE: This gem is out of support as of 2019-03-31\n")).to eq("NOTICE: This gem is out of support as of 2019-03-31")
     expect(notice_in("# Old\n\n**Notice:** Old Gem is no longer supported.\n")).to eq("Notice: Old Gem is no longer supported.")
+    expect(notice_in("# old\n\n## NOTICE: End of life\n\nText\n")).to eq("NOTICE: End of life")
+    expect(notice_in("# Old Gem is no longer under active development\n")).to eq("Old Gem is no longer under active development")
+    expect(notice_in("# Old\n\n**Old Gem was rendered obsolete in Rails 4.2**.\n")).to eq("Old Gem was rendered obsolete in Rails 4.2.")
     expect(notice_in("# old\n\nDiscontinued\n\n---\n\n### Status: stable\n")).to be_nil
   end
 

@@ -5,7 +5,7 @@
 ### Before you upgrade
 
 - If you created `.gemxray.yml` with `gemxray init`, look for entries about `puma`, `bootsnap`, and `tzinfo-data` that you did not add yourself, and remove them. They hide all findings about these gems, even vulnerabilities. `init` now writes its examples as comments.
-- `scan --ci` may fail because of new `warning` findings about gems that only have JavaScript, CSS, or image files, and about gems that production does not load. Correct the Gemfile, or [silence the finding](https://ydah.github.io/gemxray/reference/configuration/#silence-a-finding).
+- `scan --ci` may fail because of new `warning` findings about gems that only have JavaScript, CSS, or image files, about gems that production does not load, and about gems that another gem replaced. Correct the Gemfile, or [silence the finding](https://ydah.github.io/gemxray/reference/configuration/#silence-a-finding).
 - gemxray stops at settings of the wrong kind, such as `threshold_days: two`, `security: false`, or `enabled: "no"`, and says what it expects. Write `true` or `false` without quotes.
 - More unused libraries are a `danger` instead of a `warning`. `scan --ci --fail-on danger` may fail because of them, and `clean --auto-fix` removes them. Preview the changes with `gemxray clean --auto-fix --dry-run`.
 - Some findings are `info` instead of `warning` now and no longer fail `scan --ci` by default. These are redundant gems that your project uses directly, and entries that only limit the version of another gem's dependency or point it to a fork, such as `gem "rexml", ">= 3.4.2"`.
@@ -14,6 +14,7 @@
 
 - `missing` finds code that works in development and in tests but fails in production, because the Gemfile has the gem only for these groups. For example, a model uses `HTTParty`, but `httparty` is in `group :test`. These findings are a `warning`. They need a lockfile, and projects with a gemspec are left out.
 - `scan --since origin/main` reports only gems that were added, removed, or declared differently since then. In CI, a pull request no longer fails because of older findings.
+- `deprecated` reports gems that continue under another name and names the new one, such as `factory_bot` for `factory_girl`, `sentry-ruby` for `sentry-raven`, or `datadog` for `ddtrace`.
 - A comment in the Gemfile silences a finding right where the gem is: `gem "puma" # gemxray:ignore unused -- systemd starts it`.
 - `unused` finds gems that only have JavaScript, CSS, or image files, such as `select2-rails` or `momentjs-rails`, when your project does not load any of them. These findings are a `warning`, so `clean --auto-fix` does not remove the gems. The first scan after the upgrade downloads gems that are not installed once more, because gemxray now needs their lists of files.
 - Reports in the terminal and on the summary page of GitHub Actions end with a single `bundle update` command for all vulnerable gems that can be updated right away.
@@ -82,7 +83,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 Other analyzers:
 
 - `version` no longer reports default gems that are only for other implementations of Ruby, such as `gem "psych", platforms: :jruby`, or a `zeitwerk` entry with a version requirement.
-- `deprecated` no longer reports gems whose original author handed them over to others, such as `inherited_resources`. It shows a notice to the end of its paragraph, which often names the successor, and finds more kinds of notices, such as `### Status: UNMAINTAINED`.
+- `deprecated` no longer reports gems whose original author handed them over to others, such as `inherited_resources`. It shows a notice to the end of its paragraph, which often names the successor, and finds more kinds of notices, such as `### Status: UNMAINTAINED` or "no longer under active development".
 - `license` and `archive` say what you can do about a finding. If a gem has several licenses, `license` also names those that you allow.
 - `license` accepts more ways to write the name of an allowed license, such as `Apache 2` for `Apache-2.0` and `GPLv2` for `GPL-2.0`.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.

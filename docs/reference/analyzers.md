@@ -148,10 +148,11 @@ Reports a gem when one of these is true:
 - The locked version was yanked from RubyGems.org.
 - The message that the installed gem prints after installation says that it is deprecated.
 - The README on GitHub announces the end of the project, for example with "This gem is deprecated" or "This project is no longer maintained". The report quotes the notice, which often names a replacement.
+- The gem ended and continues under another name, or another gem replaced it, such as `factory_girl` and `sentry-raven`. gemxray comes with a list of these gems and names the new one.
 
 **Severity.** `danger` for a yanked version, otherwise `warning`.
 
-**What to do.** Update a yanked version soon, because a fresh `bundle install` fails without it. For a deprecated gem, look for the replacement that its author suggests.
+**What to do.** Update a yanked version soon, because a fresh `bundle install` fails without it. For a deprecated gem, use the replacement that the report names, or look for one that its author suggests.
 
 ## archive
 

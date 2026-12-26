@@ -11,7 +11,7 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
   end
 
   def deprecation_info(name:, version: "1.0.0", yanked: false, post_install_message: nil,
-                       readme_notice: nil, readme_url: nil)
+                       readme_notice: nil, readme_url: nil, successor: nil)
     GemXray::DeprecatedGemFetcher::GemDeprecationInfo.new(
       name: name,
       version: version,
@@ -19,6 +19,7 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
       post_install_message: post_install_message,
       readme_notice: readme_notice,
       readme_url: readme_url,
+      successor: successor,
       source: :rubygems_version
     )
   end
@@ -91,6 +92,21 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
         expect(results.first.reasons.first.type).to eq(:deprecated_readme)
         expect(results.first.reasons.first.detail).to include(%(README says "Use new_gem"))
         expect(results.first.suggestion).to include("maintained alternative")
+      end
+    end
+
+    it "names the gem that replaced another one" do
+      with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
+        config = build_config(dir, deprecated: { enabled: true, check_readme: true })
+        find = lambda do |**info|
+          stub_fetcher(deprecation_info(name: "old_gem", successor: "new_gem", **info))
+          build_analyzer(config: config).analyze([build_gem_entry(name: "old_gem")]).first
+        end
+
+        expect(find.call.reasons.map(&:detail)).to eq(["old_gem ended and was replaced by new_gem"])
+        expect(find.call).to have_attributes(severity: :warning, suggestion: "Replace old_gem with new_gem")
+        expect(find.call(readme_notice: "This gem is deprecated").reasons.map(&:type)).to eq([:deprecated_readme])
+        expect(find.call(readme_notice: "This gem is deprecated").suggestion).to eq("Replace old_gem with new_gem")
       end
     end
 

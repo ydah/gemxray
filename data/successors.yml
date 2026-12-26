@@ -1,0 +1,25 @@
+# Gems that ended and continue under another name, or that another gem replaced. Only add a gem if its authors or
+# those of the new gem say so.
+algoliasearch: algolia
+apartment: ros-apartment
+axlsx: caxlsx
+axlsx_rails: caxlsx_rails
+cancan: cancancan
+chromedriver-helper: selenium-webdriver
+cocaine: terrapin
+ddtrace: datadog
+factory_girl: factory_bot
+factory_girl_rails: factory_bot_rails
+fast_jsonapi: jsonapi-serializer
+google-api-client: the google-apis gems, such as google-apis-drive_v3
+hoptoad_notifier: airbrake
+nokogumbo: nokogiri
+paperclip: kt-paperclip
+protected_attributes: protected_attributes_continued
+sass: sass-embedded
+sassc: sass-embedded
+sentry-raven: sentry-ruby
+therubyracer: mini_racer
+turbolinks: turbo-rails
+webdrivers: selenium-webdriver
+webpacker: shakapacker

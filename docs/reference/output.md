@@ -77,7 +77,7 @@ $ gemxray scan --only security --format json | jq -r '.results[].reasons[] | sel
 | `missing` | `missing` |
 | `security_vulnerability` | `security` |
 | `license_unknown`, `license_violation` | `license` |
-| `deprecated_yanked`, `deprecated_post_install_message`, `deprecated_readme` | `deprecated` |
+| `deprecated_yanked`, `deprecated_post_install_message`, `deprecated_readme`, `deprecated_replaced` | `deprecated` |
 | `archived` | `archive` |
 | `unmaintained` | `unmaintained` |
 

@@ -25,6 +25,7 @@ module GemXray
         deprecated_yanked: ["deprecated", "Yanked gem version"],
         deprecated_post_install_message: ["deprecated", "Gem that calls itself deprecated when it is installed"],
         deprecated_readme: ["deprecated", "Gem that calls itself deprecated in its README"],
+        deprecated_replaced: ["deprecated", "Gem that was replaced by another one"],
         unmaintained: ["unmaintained", "Gem without recent activity"]
       }.freeze
 

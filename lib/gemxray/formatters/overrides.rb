@@ -14,7 +14,8 @@ module GemXray
         archived: "archive",
         deprecated_yanked: "deprecated",
         deprecated_post_install_message: "deprecated",
-        deprecated_readme: "deprecated"
+        deprecated_readme: "deprecated",
+        deprecated_replaced: "deprecated"
       }.freeze
       # Ignoring the analyzer would also hide vulnerabilities that are found later.
       NEVER_IGNORED = :security_vulnerability
