@@ -24,6 +24,7 @@
 - `licenses --all` includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.
 - `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, and ISC. Before, gems such as `standard` counted as unknown.
 - Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors.
+- `clean` names the backup file, and says to run `bundle install` if it did not do so itself.
 
 ### Faster
 

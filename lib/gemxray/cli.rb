@@ -118,8 +118,18 @@ module GemXray
       editor = Editors::GemfileEditor.new(config.gemfile_path)
       outcome = editor.apply(candidates, dry_run: config.dry_run?, comment: config.comment?, backup: true)
       print_outcome(candidates, outcome, config)
-      out.puts(editor.bundle_install!) if config.bundle_install? && !config.dry_run? && outcome.removed.any?
+      finish_clean(editor, outcome, config) if outcome.removed.any? && !config.dry_run?
       0
+    end
+
+    # The backup comes first, because "bundle install" can fail.
+    def finish_clean(editor, outcome, config)
+      out.puts("Backup: #{outcome.edited_paths.map { |path| "#{path.delete_prefix("#{Dir.pwd}/")}.bak" }.join(', ')}")
+      if config.bundle_install?
+        out.puts(editor.bundle_install!)
+      elsif File.exist?(config.lockfile_path)
+        out.puts("Next: run `bundle install` to update #{File.basename(config.lockfile_path)}")
+      end
     end
 
     def select_for_cleanup(results, config)

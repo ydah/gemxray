@@ -219,6 +219,24 @@ RSpec.describe GemXray::CLI do
     expect(err.string).to eq("")
   end
 
+  it "names the backup and the next step after a cleanup" do
+    project = { "Gemfile" => %(gem "alpha"\n), "Gemfile.lock" => "GEM\n  specs:\n    alpha (1.0.0)\n\nDEPENDENCIES\n  alpha\n", "app.rb" => "puts 1\n" }
+    stub_installed_gems("alpha" => { "alpha.rb" => "module Alpha\nend\n" })
+    clean = lambda do |*arguments|
+      with_project(project) do |dir|
+        out = StringIO.new
+        err = StringIO.new
+        described_class.start(["clean", "--only", "unused", "--auto-fix", "--gemfile", File.join(dir, "Gemfile"), *arguments], out: out, err: err)
+        (out.string + err.string).gsub("#{dir}/", "")
+      end
+    end
+
+    expect(clean.call).to end_with("Backup: Gemfile.bak\nNext: run `bundle install` to update Gemfile.lock\n")
+    expect(clean.call("--dry-run")).not_to match(/Backup|Next/)
+    allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!).and_raise(GemXray::Error, "bundle install failed")
+    expect(clean.call("--bundle")).to end_with("Backup: Gemfile.bak\nError: bundle install failed\n")
+  end
+
   it "does not treat security-only findings as clean targets" do
     with_project(
       "Gemfile" => <<~RUBY
