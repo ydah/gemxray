@@ -4,6 +4,7 @@
 
 - gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
 - `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
+- With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
 - `redundant` also considers blocks such as `platforms :jruby do`, `install_if`, and `if` in a Gemfile that cannot be evaluated.
 
 ## 0.8.0 (2026-12-26)

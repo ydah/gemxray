@@ -103,6 +103,12 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "leaves out plugins of Bundler" do
+    with_project("Gemfile" => %(source "https://rubygems.org"\nplugin "bundler-example", "~> 1.0"\ngem "rack"\n)) do |project_dir|
+      expect(described_class.new(File.join(project_dir, "Gemfile")).parse.map(&:name)).to eq(["rack"])
+    end
+  end
+
   it "names the line of a syntax error in the Gemfile" do
     with_project("Gemfile" => %(source "https://rubygems.org"\n\n<<<<<<< HEAD\ngem "rake"\n=======\ngem "rack"\n>>>>>>> topic\n)) do |project_dir|
       parser = described_class.new(File.join(project_dir, "Gemfile"))

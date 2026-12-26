@@ -257,7 +257,8 @@ module GemXray
     def bundler_dependencies
       dsl = evaluate_gemfile
       own_names = dsl.gemspecs.map(&:name)
-      dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
+      # Since Bundler 4.1, plugins are dependencies as well. Bundler itself uses them.
+      dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) || (dependency.respond_to?(:plugin?) && dependency.plugin?) }
     rescue StandardError => e
       @unevaluated = true
       warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{evaluation_error(e.message)}"
