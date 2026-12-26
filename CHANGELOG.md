@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-26)
+
+Version 0.7.0 was not published on RubyGems.org. If you upgrade from 0.6.0, its [changes](#070-2026-12-25) are new to you as well.
 
 ### Before you upgrade
 
