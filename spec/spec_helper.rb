@@ -26,6 +26,8 @@ class FakeHttp
     GemXray::HttpClient::Response.new(code: code, body: body, error: error)
   end
 
+  def refresh(url) = get(url)
+
   def download(url, etag: nil)
     known = "etag of #{@routes[url].hash}"
     return GemXray::HttpClient::Response.new(code: 304) if etag == known

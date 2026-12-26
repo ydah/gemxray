@@ -87,6 +87,12 @@ module GemXray
       end
     end
 
+    # Like get, but replaces what the cache has.
+    def refresh(url)
+      entry = @mutex.synchronize { @entries[url] ||= { lock: Mutex.new, response: nil } }
+      entry[:lock].synchronize { entry[:response] = fetch(url, nil).tap { |response| write_cache(url, response) } }
+    end
+
     # Past the cache, for callers that keep what they made of the response. With the ETag of an earlier response, the code
     # is 304 when nothing changed since then.
     def download(url, etag: nil)

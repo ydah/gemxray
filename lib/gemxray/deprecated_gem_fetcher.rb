@@ -97,12 +97,13 @@ module GemXray
     end
 
     # The compact index lists every version that can be installed, so a missing one has been yanked.
+    # It may also be newer than the index in the cache.
     def yanked?(gem_name, version)
-      body = http.get("#{COMPACT_INDEX}#{gem_name}").then { |response| response.body if response.success? }
-      return false unless body
-
-      available = body.each_line.map { |line| line[/\A[^\s-]+/] }.compact
-      available.any? && !available.include?(version.to_s)
+      %i[get refresh].all? do |method|
+        response = http.public_send(method, "#{COMPACT_INDEX}#{gem_name}")
+        available = response.success? ? response.body.each_line.map { |line| line[/\A[^\s-]+/] }.compact : []
+        available.any? && !available.include?(version.to_s)
+      end
     end
 
     # RubyGems.org does not expose this message, so it is only known for installed gems.

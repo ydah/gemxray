@@ -221,6 +221,22 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "replaces the response in the cache on request" do
+    routes = { "/a" => [200, "old"] }
+    Dir.mktmpdir do |dir|
+      with_server(routes) do |base, requests|
+        client = -> { described_class.new(cache_dir: dir, cache_ttl: 60) }
+        client.call.get("#{base}/a")
+        routes["/a"] = [200, "new"]
+
+        expect(client.call.get("#{base}/a").body).to eq("old")
+        refreshed = client.call
+        expect([refreshed.refresh("#{base}/a").body, refreshed.get("#{base}/a").body, client.call.get("#{base}/a").body]).to eq(%w[new new new])
+        expect(requests.size).to eq(2)
+      end
+    end
+  end
+
   it "serves fresh responses from the disk cache" do
     Dir.mktmpdir do |dir|
       with_server("/a" => [200, "é"]) do |base, requests|

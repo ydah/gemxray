@@ -16,6 +16,17 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     expect(fetch(http, version: "1.1.0").yanked).to be false
   end
 
+  it "looks again when the index in the cache may be older than the version" do
+    http = FakeHttp.new(index_url => index)
+    allow(http).to receive(:refresh).with(index_url).and_return(GemXray::HttpClient::Response.new(code: 200, body: "#{index}1.2.0 |checksum:abc\n"))
+
+    expect(fetch(http, version: "1.2.0").yanked).to be false
+    expect(fetch(http, version: "1.0.5").yanked).to be true
+
+    allow(http).to receive(:refresh).with(index_url).and_return(GemXray::HttpClient::Response.new(error: "timeout"))
+    expect(fetch(http, version: "1.2.0").yanked).to be false
+  end
+
   it "does not call a version yanked without evidence" do
     http = FakeHttp.new(index_url => index)
 
