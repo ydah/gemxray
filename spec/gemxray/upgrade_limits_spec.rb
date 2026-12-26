@@ -21,8 +21,8 @@ RSpec.describe GemXray::UpgradeLimits do
     described_class.new(http: http, **targets).limits_of(name, "1.0.0", dependencies, platforms, published: published).map(&:to_a)
   end
 
-  def allowing_version(platforms = ["ruby"], version: "1.0.0", older: false, **targets)
-    described_class.new(http: http, **targets).allowing_version("some_gem", version, platforms, "3.3", older: older).to_s
+  def fix_for(platforms = ["ruby"], version: "1.0.0", older: false, **targets)
+    described_class.new(http: http, **targets).fix_for("some_gem", version, platforms, "3.3", older: older).to_a.compact.join(" ")
   end
 
   it "finds what the locked builds of a gem rule out" do
@@ -50,7 +50,7 @@ RSpec.describe GemXray::UpgradeLimits do
     platforms = %w[java x86_64-linux]
 
     expect(limits.limits_of("some_gem", "1.0.0", [], platforms, published: true).map(&:requirement)).to eq(["Ruby >= 3.0, < 3.5.dev"])
-    expect(limits.allowing_version("some_gem", "1.0.0", platforms, "3.3").to_s).to eq("1.3.0")
+    expect(limits.fix_for("some_gem", "1.0.0", platforms, "3.3").version.to_s).to eq("1.3.0")
   end
 
   it "takes a requirement for a single release of the version into account" do
@@ -73,28 +73,26 @@ RSpec.describe GemXray::UpgradeLimits do
     expect(required.call("8.0", "3.2.0")).to be_nil
     expect(required.call("7.1", "3.1.6")).to be_nil
     expect(required.call("9.0", "3.1.6")).to be_nil
+    expect(%w[8.0 9.0].map { |rails| described_class.new(http: FakeHttp.new("https://index.rubygems.org/info/rails" => lines), rails: rails).unknown_rails? })
+      .to eq([false, true])
   end
 
   it "names a version that needs a newer Ruby than the project has" do
-    find = ->(**targets) { described_class.new(http: http, **targets).version_for_newer_ruby("some_gem", "1.0.0", ["ruby"], "3.3") }
-
-    expect(find.call(rails: "8.1").map(&:to_s)).to eq(["1.2.0", ">= 3.4"])
-    expect(find.call(rails: "8.1", ruby: "3.3")).to be_nil
+    expect(fix_for(rails: "8.1")).to eq("newer_ruby 1.2.0 >= 3.4")
+    expect(fix_for(rails: "8.1", ruby: "3.3")).to eq("none")
   end
 
   it "finds the newest older version for a step back" do
-    expect(allowing_version(version: "1.3.0", ruby: "3.3", older: true)).to eq("1.1.0")
-    expect(allowing_version(version: "1.3.0", ruby: "3.3")).to eq("")
+    expect(fix_for(version: "1.3.0", ruby: "3.3", older: true)).to eq("older 1.1.0")
+    expect(fix_for(version: "1.3.0", ruby: "3.3")).to eq("none")
   end
 
   it "finds the lowest version that allows the upgrade" do
-    expect(allowing_version(rails: "8.0")).to eq("1.1.0")
-    # 1.2.0 needs a newer Ruby than the project has.
-    expect(described_class.new(http: http, rails: "8.1").allowing_version("some_gem", "1.0.0", ["ruby"], "3.3")).to be_nil
-    expect(allowing_version(rails: "8.1", ruby: "3.4")).to eq("1.2.0")
-    expect(allowing_version(%w[x86_64-linux], ruby: "4.0")).to eq("1.3.0")
-    # Only the source of the locked version allows this one.
-    expect(allowing_version(%w[x86_64-linux], ruby: "4.1")).to eq("1.0.0")
-    expect(described_class.new(http: FakeHttp.new, rails: "8.0").allowing_version("some_gem", "1.0.0", ["ruby"], "3.3")).to eq(:unknown)
+    expect(fix_for(rails: "8.0")).to eq("update 1.1.0")
+    expect(fix_for(rails: "8.1", ruby: "3.4")).to eq("update 1.2.0")
+    expect(fix_for(%w[x86_64-linux], ruby: "4.0")).to eq("update 1.3.0")
+    # Only sources allow this one, and the newest has the best chance.
+    expect(fix_for(%w[x86_64-linux], ruby: "4.1")).to eq("source 1.3.0")
+    expect(described_class.new(http: FakeHttp.new, rails: "8.0").fix_for("some_gem", "1.0.0", ["ruby"], "3.3").kind).to eq(:unknown)
   end
 end

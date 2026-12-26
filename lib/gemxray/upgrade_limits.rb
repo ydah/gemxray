@@ -13,6 +13,8 @@ module GemXray
     Release = Struct.new(:version, :platform, :dependencies, :ruby)
     # What a gem requires, what that rules out, and whether that is too old for the gem.
     Limit = Struct.new(:requirement, :target, :too_old)
+    # +kind+ is :update, :source, :older, :newer_ruby, :none, or :unknown.
+    Fix = Struct.new(:kind, :version, :needed_ruby)
 
     def initialize(http:, ruby: nil, rails: nil)
       @http = http
@@ -30,24 +32,31 @@ module GemXray
       limits
     end
 
-    # The lowest version after the locked one that allows all of it, or the locked one if only its source does.
+    # What to do about a locked version that does not allow all of it.
     # Many old versions name no upper limit, but do not work with a new Ruby or Rails either. So +older+ is for a step back.
-    # Without the index of the gem, nothing is known about its versions.
-    def allowing_version(name, version, platforms, project_ruby, older: false)
+    def fix_for(name, version, platforms, project_ruby, older: false)
       current = Gem::Version.new(version)
-      releases = releases_in_index(name)
-      return :unknown if releases.empty?
+      index = releases_in_index(name)
+      return Fix.new(:unknown) if index.empty?
 
-      releases = allowing_rails(name, releases)
+      releases = allowing_rails(name, index)
       builds, sources = [platforms, ["ruby"]].map { |wanted| versions_for(releases, wanted, ruby || project_ruby) }
-      builds.select { |candidate| candidate > current }.min || sources.select { |candidate| candidate >= current }.min || ((builds | sources).max if older)
+      update = builds.select { |candidate| candidate > current }.min
+      return Fix.new(:update, update) if update
+
+      fix_with_source(sources.select { |candidate| candidate >= current }, index) ||
+        (Fix.new(:older, (builds | sources).max) if older && (builds | sources).any?) ||
+        fix_with_newer_ruby(releases.select { |release| release.version > current }, platforms, project_ruby) || Fix.new(:none)
     end
 
     # What Ruby that version of Rails needs, unless the project has it.
     def ruby_for_rails(project_ruby)
-      target = Gem::Requirement.new(rails.count(".") == 1 ? "~> #{rails}.0" : rails)
-      releases = releases_in_index("rails").select { |release| target.satisfied_by?(release.version) }
+      releases = rails_releases
       text_of(releases.max_by(&:version).ruby) if releases.any? && releases.none? { |release| allowed?(release.ruby, ruby || project_ruby) }
+    end
+
+    def unknown_rails?
+      rails_releases.empty? && releases_in_index("rails").any?
     end
 
     def allows?(name, version, platforms)
@@ -55,20 +64,30 @@ module GemXray
       [platforms, ["ruby"]].any? { |wanted| versions_for(releases, wanted, ruby).include?(version) }
     end
 
-    # The lowest version that would do if the project had a newer Ruby, and what it requires.
-    def version_for_newer_ruby(name, version, platforms, project_ruby)
-      return if ruby
-
-      releases = allowing_rails(name, releases_in_index(name)).select do |release|
-        release.version > Gem::Version.new(version) && below?(release.ruby, project_ruby)
-      end
-      release = for_platforms(releases, platforms | ["ruby"]).min_by(&:version)
-      [release.version, text_of(release.ruby)] if release
-    end
-
     private
 
     attr_reader :http, :ruby, :rails
+
+    # A gem without builds for single platforms needs no compiler. Otherwise, only the newest source may cope with a new Ruby.
+    def fix_with_source(versions, index)
+      return if versions.empty?
+
+      builds = index.any? { |release| release.version == versions.max && cpu_and_system(release.platform) != "ruby" }
+      builds ? Fix.new(:source, versions.max) : Fix.new(:update, versions.min)
+    end
+
+    # The lowest version that would do if the project had a newer Ruby.
+    def fix_with_newer_ruby(newer, platforms, project_ruby)
+      return if ruby
+
+      release = for_platforms(newer.select { |candidate| below?(candidate.ruby, project_ruby) }, platforms | ["ruby"]).min_by(&:version)
+      Fix.new(:newer_ruby, release.version, text_of(release.ruby)) if release
+    end
+
+    def rails_releases
+      target = Gem::Requirement.new(rails.count(".") == 1 ? "~> #{rails}.0" : rails)
+      releases_in_index("rails").select { |release| target.satisfied_by?(release.version.release) }
+    end
 
     # The builds of a version for single platforms often allow fewer versions of Ruby than its source.
     def ruby_requirement(name, version, platforms)

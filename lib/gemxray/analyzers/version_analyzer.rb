@@ -46,6 +46,7 @@ module GemXray
         end
 
         limits = UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: config.rails_version)
+        warnings << "RubyGems.org has no Rails #{config.rails_version}, so only the limits that gems declare in advance are known" if config.rails_version && limits.unknown_rails?
         # The other parser returns the versions that the user asks about.
         project = GemfileParser.new(gemfile_parser.gemfile_path, lockfile_path: gemfile_parser.lockfile_path)
         current = UpgradeLimits.new(http: http, ruby: project.ruby_version, rails: project.rails_version)
@@ -63,13 +64,10 @@ module GemXray
           found = limits.limits_of(name, version, tree.fetch(name, []), platforms.fetch(name), published: published)
           next if found.empty?
 
-          fix = gemfile_parser.local?(gem_entry) ? :local : :unknown
-          if published
-            fix = limits.allowing_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version, older: found.all?(&:too_old))
-            fix ||= limits.version_for_newer_ruby(name, version, platforms.fetch(name), gemfile_parser.ruby_version)
-          end
-          if fix.is_a?(Gem::Version) && fix > Gem::Version.new(version)
-            order = current.allows?(name, fix, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
+          fix = UpgradeLimits::Fix.new(gemfile_parser.local?(gem_entry) ? :local : :unknown)
+          fix = limits.fix_for(name, version, platforms.fetch(name), gemfile_parser.ruby_version, older: found.all?(&:too_old)) if published
+          if fix.kind == :update
+            order = current.allows?(name, fix.version, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
           end
           blocked_result(gem_entry, version, found, fix, order, gems)
         end
@@ -92,16 +90,16 @@ module GemXray
         targets = limits.map(&:target).join(" and ")
         name = gem_entry.name
         suggestion =
-          case fix
+          case fix.kind
           when :local then "Allow #{targets} in the gemspec of #{name}, which is in a local directory"
-          when Array then "#{name} #{fix.first} allows #{targets}, but requires Ruby #{fix.last}, so update Ruby first"
+          when :newer_ruby then "#{name} #{fix.version} allows #{targets}, but requires Ruby #{fix.needed_ruby}, so update Ruby first"
           when :unknown then "Check whether a newer version of #{name} allows #{targets}"
-          when nil then "No newer version of #{name} allows #{targets}, so ask its maintainers or look for a replacement"
-          when version then "Only the source of #{name} #{version} allows #{targets}; run `bundle lock --add-platform ruby` to compile it"
-          when ...version then "Only older versions of #{name} allow #{targets}, and #{fix} is the newest of them"
-          else "Update #{name} to #{fix}, the lowest version that allows #{targets}"
+          when :none then "No newer version of #{name} allows #{targets}, so ask its maintainers or look for a replacement"
+          when :source then "No build of #{name} allows #{targets} yet, so wait for one, or compile #{fix.version}, the newest version, with `bundle lock --add-platform ruby`"
+          when :older then "Only older versions of #{name} allow #{targets}, and #{fix.version} is the newest of them"
+          else "Update #{name} to #{fix.version}, the lowest version that allows #{targets}"
           end
-        suggestion = [suggestion, order, limits_text(limits_below(Array(fix).first, gem_entry, gems))].compact.join("; ")
+        suggestion = [suggestion, order, limits_text(limits_below(fix.version, gem_entry, gems))].compact.join("; ")
         first, *rest = limits.map { |limit| "#{name} #{version} requires #{limit.requirement}, which rules out #{limit.target}" }
         result = build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: first, suggestion: suggestion)
         rest.each { |detail| result.add_reason(type: :upgrade_blocked, severity: :warning, detail: detail) }
@@ -110,7 +108,7 @@ module GemXray
 
       # What else has to change for the suggested version. The gems of Rails change anyway.
       def limits_below(version, gem_entry, gems)
-        return {} unless version.is_a?(Gem::Version) && version > Gem::Version.new(gemfile_parser.resolved_version(gem_entry.name))
+        return {} unless version && version > Gem::Version.new(gemfile_parser.resolved_version(gem_entry.name))
 
         requirements_on(gem_entry.name, gems).except(*UpgradeLimits::RAILS_GEMS).reject { |_source, requirement| requirement.satisfied_by?(version) }
       end
