@@ -44,6 +44,24 @@ RSpec.describe GemXray::Result do
       expect(merged.suggestion).to eq("Update rack; Replace rack")
     end
 
+    it "leaves out general advice that something better replaces" do
+      suggestion = lambda do |*findings|
+        findings.map do |type, severity, text|
+          described_class.new(gem_name: "old", reasons: [described_class::Reason.new(type: type, detail: "x", severity: severity)], suggestion: text)
+        end.reduce(:merge!).suggestion
+      end
+      archived = [:archived, :warning, "Look for a fork or an alternative"]
+      unmaintained = [:unmaintained, :warning, "Review old and consider a maintained alternative"]
+
+      expect(suggestion.call(archived, unmaintained)).to eq("Look for a fork or an alternative")
+      expect(suggestion.call(archived, [:deprecated_readme, :warning, "Replace old with new"], unmaintained)).to eq("Replace old with new")
+      expect(suggestion.call([:unused, :danger], unmaintained)).to eq("Consider removing this entry from Gemfile")
+      expect(suggestion.call([:unused, :warning], unmaintained)).to eq("Review old and consider a maintained alternative")
+      expect(suggestion.call(unmaintained, [:license_violation, :danger, "Replace the gem, or accept it"])).to eq(
+        "Replace the gem, or accept it; Review old and consider a maintained alternative"
+      )
+    end
+
     it "defaults suggestion when not provided" do
       result = build_result(suggestion: nil)
       expect(result.suggestion).to eq("Consider removing this entry from Gemfile")

@@ -37,6 +37,7 @@
 - `deprecated` finds notices below a title with a word such as "config" or a version, as in `# foo-config`, and notices such as "has been replaced by a new gem".
 - `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
 - `security` no longer suggests `bundle update` for gems from Git or a local directory, because that cannot bring them to a fixed version.
+- gemxray no longer suggests looking for an alternative to a gem that is unused, or in addition to the gem that replaces it.
 - gemxray stops asking GitHub when it answers that requests come too fast.
 
 ## 0.8.0 (2026-12-26)

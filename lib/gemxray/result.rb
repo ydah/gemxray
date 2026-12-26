@@ -6,6 +6,9 @@ module GemXray
     # Only these reasons mean the project works without the entry; every other finding concerns a gem still in use.
     CLEANUP_REASON_TYPES = %i[unused redundant version_redundant].freeze
 
+    # "Review chronic and consider a maintained alternative"
+    GENERAL_ADVICE_PATTERN = /\balternative\b/.freeze
+
     Reason = Struct.new(:type, :detail, :severity, :cvss, keyword_init: true) do
       def initialize(detail:, **others)
         super(detail: GemXray.plain(detail), **others)
@@ -39,8 +42,7 @@ module GemXray
     private_class_method :installed_after_removal?
 
     # +provided_by+ names the Gemfile entry that installs a redundant gem as its dependency.
-    # +advice+ is a suggestion that an analyzer made for this very gem.
-    attr_reader :gem_name, :locations, :gemfile_group, :advice, :reasons, :provided_by
+    attr_reader :gem_name, :locations, :gemfile_group, :reasons, :provided_by
     attr_accessor :severity
 
     def initialize(gem_name:, gemfile_line: nil, gemfile_end_line: nil, gemfile_path: nil, untaken_lines: [], gemfile_group: nil, suggestion: nil,
@@ -49,7 +51,7 @@ module GemXray
       @locations = gemfile_line ? [Location.new(gemfile_path, gemfile_line, gemfile_end_line || gemfile_line)] : []
       @locations += untaken_lines.map { |line, end_line| Location.new(gemfile_path, line, end_line) }
       @gemfile_group = gemfile_group
-      @advice = suggestion && GemXray.plain(suggestion)
+      @hints = [suggestion && GemXray.plain(suggestion)].compact
       @reasons = reasons.dup
       @provided_by = provided_by
       @severity = severity || infer_severity
@@ -69,9 +71,17 @@ module GemXray
       @reasons = reasons.sort_by.with_index { |reason, index| [SEVERITIES.fetch(reason.severity), index] }
       @locations |= other.locations
       self.gemfile_group ||= other.gemfile_group
-      self.advice = [advice, other.advice].compact.uniq.join("; ") if other.advice
+      @hints |= other.hints
       self.provided_by ||= other.provided_by
       self
+    end
+
+    # What the analyzers suggest for this very gem. Nobody needs an alternative to an unused gem, or two hints to look for one.
+    def advice
+      general, specific = hints.partition { |hint| hint.match?(GENERAL_ADVICE_PATTERN) }
+      settled = specific.any? { |hint| hint.match?(/\AReplace \S+ with /) } || reasons.any? { |reason| reason.type == :unused && reason.severity == :danger }
+      texts = specific + general.first(settled ? 0 : 1)
+      texts.join("; ") if texts.any?
     end
 
     def suggestion
@@ -139,7 +149,8 @@ module GemXray
 
     protected
 
-    attr_writer :gemfile_group, :advice, :provided_by
+    attr_reader :hints
+    attr_writer :gemfile_group, :provided_by
 
     private
 
