@@ -86,6 +86,15 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     expect(notice_in("# Old\n\n> This project/repo is currently unmaintained.\n")).to eq("This project/repo is currently unmaintained.")
   end
 
+  it "understands other sentences and labels with the same meaning" do
+    [
+      "This project isn't actively maintained.", "I no longer maintain this gem.", "Note: I'm not actively maintaining or managing this gem any longer.",
+      "This gem has been superseded by new_gem.", "This plugin has reached its end of life.", "Old Gem is effectively deprecated.",
+      "This gem is no longer maintained in favor of new_gem.", "DEPRECATED: use new_gem.", "Deprecated in favor of new_gem."
+    ].each { |sentence| expect(notice_in("# Old\n\nText.\n\n**#{sentence}**\n")).to eq(sentence) }
+    expect(notice_in("# Old\n\nText.\n\n## DEPRECATED\n\nUse new_gem.\n")).to eq("DEPRECATED")
+  end
+
   it "finds notices in other kinds of headings" do
     expect(notice_in("[badge]\n\nDISCONTINUED\n------------\n\nText\n")).to eq("DISCONTINUED")
     expect(notice_in("# old\n\n### Status: UNMAINTAINED\n\nText\n")).to eq("Status: UNMAINTAINED")
@@ -114,6 +123,9 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
       "# old\n\nIt replaces `other`, which is no longer maintained.\n",
       "# old\n\nSupport for old_gem is deprecated in Rails.\n\nold_gem 1.x is no longer supported.\n",
       "# old\n\nThe old_gem-extras gem is deprecated.\n",
+      "# old\n\nVersion 1 of this gem is deprecated.\n\nThis gem is no longer supported on Ruby 1.9.\n",
+      "# old\n\nThe master branch of this repository is deprecated.\n\nIf this gem is no longer maintained, tell us.\n",
+      "# old\n\nThis gem has been renamed to match other gems.\n\n## Deprecated\n\n- an option\n",
       "# old\n\nold_gem is no longer actively maintained by the original author and\nhas been transferred to another organization.\n"
     ].each { |readme| expect(notice_in(readme)).to be_nil }
   end

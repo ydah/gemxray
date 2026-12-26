@@ -114,6 +114,7 @@ Other analyzers:
 - A warning says that `redundant` and `missing` cannot check anything when there is no lockfile. Before, they reported nothing without a word.
 - `missing` skips files that check `RUBY_VERSION`, and the templates of generators.
 - `license` understands SPDX expressions such as `MIT OR GPL-3.0`, and more names of the same license, such as `Mozilla Public License 2.0` for `MPL-2.0`. Before, it reported these licenses even if they were allowed.
+- `deprecated` understands more notices in READMEs, such as "I no longer maintain this gem" and "DEPRECATED: use new_gem", and ignores sentences about old versions, such as "This gem is no longer supported on Ruby 1.9".
 - `redundant` no longer reports a gem when the other gem that installs it is limited to some platforms, or left out with `install_if`.
 - gemxray treats `gem "rack", groups: [:default, :test]` like a gem without groups.
 - `security` warns when it has to use older data because the current data cannot be downloaded.
