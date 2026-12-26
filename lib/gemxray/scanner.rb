@@ -50,7 +50,8 @@ module GemXray
         rails_version: gemfile_parser.rails_version(gems),
         scanned_at: Time.now.iso8601,
         results: sorted,
-        warnings: config.warnings + gemfile_parser.warnings + analyzers.flat_map(&:warnings) +
+        warnings: config.warnings + config.misspelled_gem_warnings(gems.map(&:name) | gemfile_parser.locked_versions.keys) +
+                  gemfile_parser.warnings + analyzers.flat_map(&:warnings) +
                   gem_metadata_resolver.warnings + http.failure_messages
       )
     ensure

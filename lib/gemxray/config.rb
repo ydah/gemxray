@@ -294,6 +294,19 @@ module GemXray
       normalize_severity(severity, "overrides.#{gem_name}.severity", "ignore")
     end
 
+    # Settings for other gems that are not installed are fine: "missing" reports such gems, and projects can share a file.
+    def misspelled_gem_warnings(gem_names)
+      return [] unless defined?(DidYouMean)
+
+      configured = [*whitelist, *overrides.keys.map(&:to_s)].uniq
+      others = (gem_names - configured).to_h { |name| [name, name.downcase.tr("_", "-")] }
+      # Many gems have similar names, such as activemodel and activerecord, or rack and racc.
+      (configured - gem_names).select { |name| name.length > 4 }.filter_map do |name|
+        similar, = others.find { |_name, other| DidYouMean::Levenshtein.distance(name.downcase.tr("_", "-"), other) <= 1 }
+        "the settings name a gem that is not installed: #{name} (did you mean #{similar}?)" if similar
+      end
+    end
+
     # A copy that also leaves out the findings of the given analyzers: { "puma" => [:unused] }
     def ignoring(analyzers)
       dup.tap do |config|

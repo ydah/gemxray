@@ -127,6 +127,16 @@ RSpec.describe GemXray::Config do
       expect(examples.license_allowed).to include("MIT")
     end
 
+    it "warns about misspelled gem names only" do
+      config = described_class.load(
+        gemfile_path: "/tmp/Gemfile", whitelist: %w[sidekik Rails csv puma activemodel], overrides: { nokogir: { severity: "info" }, "aws-sdk-s3": {} }
+      )
+
+      expect(config.misspelled_gem_warnings(%w[sidekiq rails nokogiri puma pumas activerecord])).to contain_exactly(
+        /: sidekik \(did you mean sidekiq\?\)/, /: Rails \(did you mean rails\?\)/, /: nokogir \(did you mean nokogiri\?\)/
+      )
+    end
+
     it "raises on unknown severity" do
       expect {
         described_class.load(gemfile_path: "/tmp/Gemfile", severity: "critical")
