@@ -4,10 +4,12 @@ module GemXray
   module Analyzers
     class RedundantAnalyzer < Base
       def analyze(gems)
+        # The Gemfile brings them in with "gemspec".
+        @own_gems = gemfile_parser.own_gems
         gems.filter_map do |gem_entry|
           next if skipped?(gem_entry) || gemfile_parser.sets_source?(gem_entry)
 
-          roots = gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name)
+          roots = @own_gems + gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name)
           path = dependency_resolver.find_parent(target: gem_entry.name, roots: roots, max_depth: config.redundant_depth)
           redundant_result(gem_entry, path[:gems], roots) if path && compatible_dependency?(gem_entry, path[:edges].last)
         end
@@ -16,7 +18,7 @@ module GemXray
       private
 
       def redundant_result(gem_entry, chain, roots)
-        intention = intention_of(gem_entry)
+        intention = intention_of(gem_entry, declared: declared_in_gemspec?(chain))
         result = build_result(
           gem_entry: gem_entry,
           type: :redundant,
@@ -29,25 +31,37 @@ module GemXray
         result.add_reason(type: :redundant, severity: :info, detail: "#{intention}, so this may be intentional")
       end
 
-      def intention_of(gem_entry)
+      # A project that uses a gem should list it, but once is enough.
+      def intention_of(gem_entry, declared:)
         return "version is pinned in Gemfile (#{gem_entry.version})" if gem_entry.pinned_version?
 
-        "your project uses it directly" if code_snapshot && used_directly?(gem_entry)
+        "your project uses it directly" if !declared && code_snapshot && used_directly?(gem_entry)
       end
 
       def detail_for(gem_entry, chain, roots)
+        if declared_in_gemspec?(chain)
+          detail = "the gemspec of #{chain.first} already declares it"
+          return needs_require?(gem_entry) ? "#{detail}; your code uses it without a require, so add one if you remove the entry" : detail
+        end
+
         detail = "already installed as a dependency of #{chain.first}"
         detail = "#{detail} (#{chain.join(' -> ')})" if chain.length > 2
-        return detail unless relies_on_auto_require?(gem_entry, chain[-2], roots)
+        return detail unless relies_on_auto_require?(gem_entry, chain[-2], roots - @own_gems)
 
         "#{detail}; #{chain[-2]} does not seem to load it, so add a require if you remove the entry"
       end
 
       # Bundler.require only loads gems that the Gemfile lists itself.
       def relies_on_auto_require?(gem_entry, parent_name, roots)
-        return false if require_candidates(gem_entry).empty? || required?(gem_entry)
+        needs_require?(gem_entry) && !loaded_by?(parent_name, gem_entry, roots)
+      end
 
-        constants_used?(gem_entry) && !loaded_by?(parent_name, gem_entry, roots)
+      def needs_require?(gem_entry)
+        require_candidates(gem_entry).any? && !required?(gem_entry) && constants_used?(gem_entry)
+      end
+
+      def declared_in_gemspec?(chain)
+        chain.length == 2 && @own_gems.include?(chain.first)
       end
 
       def required?(gem_entry)

@@ -108,6 +108,49 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(redundant_names.call(%(gem "rack", group: :test\ngem "rack-test"\n))).to eq(["rack"])
   end
 
+  it "reports entries that the gemspec of the project already declares" do
+    stub_installed_gems("table" => { "table.rb" => "module Table\nend\n" })
+    lock = <<~LOCK
+      PATH
+        remote: .
+        specs:
+          tidy (1.0.0)
+            table
+
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          table (1.0.0)
+            text
+          text (1.0.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        table
+        text
+        tidy!
+    LOCK
+    results = lambda do |gemfile, code|
+      files = { "tidy.gemspec" => %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.add_dependency "table" }\n),
+                "Gemfile" => "gemspec\n#{gemfile}\n", "Gemfile.lock" => lock, "lib/tidy.rb" => code }
+      with_project(files) do |project_dir|
+        GemXray::Scanner.new(build_config(project_dir, only: ["redundant"])).run.results.to_h { |result| [result.gem_name, [result.severity, result.reasons.first.detail]] }
+      end
+    end
+    declared = "the gemspec of tidy already declares it"
+
+    expect(results.call(%(gem "table"), %(require "table"\nTable.new\n))).to eq("table" => [:warning, declared])
+    expect(results.call(%(gem "table", "~> 1.0"), %(require "table"\n))).to eq("table" => [:info, declared])
+    expect(results.call(%(gem "table"), "Table.new\n")).to eq(
+      "table" => [:warning, "#{declared}; your code uses it without a require, so add one if you remove the entry"]
+    )
+    expect(results.call(%(gem "text"), "")).to eq("text" => [:warning, "already installed as a dependency of tidy (tidy -> table -> text)"])
+    expect(results.call(%(gem "text"), %(require "text"\n))["text"].first).to eq(:info)
+    expect(results.call("", "")).to be_empty
+  end
+
   it "keeps entries that decide where the gem comes from" do
     lock = <<~LOCK
       GIT
