@@ -94,6 +94,16 @@ No issues found.</code></pre>
     <p class="more"><a href="{{ '/reference/ci/' | relative_url }}">Set up GitHub Actions</a></p>
   </section>
 
+  <section class="steps">
+    <h2>Prepare an upgrade</h2>
+    <p>Find the gems that do not allow a new version of Ruby or Rails, and the version to update each of them to.</p>
+    <pre class="terminal" tabindex="0"><code><kbd>gemxray scan --only version --rails 8.0</kbd>
+<b class="warning">[WARNING]</b> rails-i18n (upgrade-blocked) Gemfile:3
+  └─ rails-i18n 7.0.10 requires railties &gt;= 6.0.0, &lt; 8, which rules out Rails 8.0
+  → Update rails-i18n to 8.0.0, the lowest version that allows Rails 8.0; update it as part of the upgrade, because it rules out your current Ruby or Rails</code></pre>
+    <p class="more"><a href="{{ '/reference/commands/#before-a-ruby-or-rails-upgrade' | relative_url }}">Plan the upgrade step by step</a></p>
+  </section>
+
   <section class="docs">
     <h2>Reference Guide</h2>
     <p>Every command, analyzer, and setting, with examples.</p>
