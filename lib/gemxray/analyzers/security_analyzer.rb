@@ -17,12 +17,15 @@ module GemXray
           warnings << "#{problem}, so only gems with an exact version in the Gemfile were checked for vulnerabilities"
         end
 
+        known_for = Hash.new do |all, name|
+          all[name] = fetcher.fetch(name).reject { |advisory| advisory.identifiers.intersect?(ignored) || only_for_jruby?(advisory) }
+        end
         hidden = []
         results = security_entries(gems, locked_versions).filter_map do |gem_entry|
           version = exact_version(gem_entry.version)
           next unless version
 
-          known = fetcher.fetch(gem_entry.name).reject { |advisory| advisory.identifiers.intersect?(ignored) || only_for_jruby?(advisory) }
+          known = known_for[gem_entry.name]
           advisories = known.select { |advisory| advisory.vulnerable?(version) }
           next if advisories.empty?
 
@@ -32,8 +35,15 @@ module GemXray
           end
 
           requirements = requirements_on_release(gem_entry.name, gems)
-          fix = final_release(gem_entry, lowest_fix(version, known, requirements.values), known)
-          build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known, gems))
+          fix = lowest_fix(version, known, requirements.values)
+          # Without a change to the Gemfile, Bundler takes the newest version anyway.
+          unless fix && requirements.each_value.all? { |requirement| requirement.satisfied_by?(fix) }
+            all_known = known + siblings_of(gem_entry.name, locked_versions).flat_map { |name| known_for[name] }
+            common_fix = lowest_fix(version, all_known, requirements.values)
+          end
+          shared = !common_fix.nil? && common_fix != fix
+          fix = final_release(gem_entry, common_fix || fix, common_fix ? all_known : known)
+          build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known, gems, shared: shared))
             .then { |result| with_path(result, gem_entry, gems) }
         end
         warn_about(hidden)
@@ -133,10 +143,11 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}#{score}; patched versions: #{advisory.patched_versions_text}"
       end
 
-      def suggestion_for(gem_entry, fix, requirements, version, known, gems)
+      # +shared+ tells that the gem itself has a lower fix, but not those that are released with it.
+      def suggestion_for(gem_entry, fix, requirements, version, known, gems, shared: false)
         limits = fix ? lasting(requirements, released_together([gem_entry.name]), [fix], gems) : {}
         needs = fix ? needs_for(gem_entry, fix, gems) : []
-        suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
+        suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities#{' in the gems that are released with it' if shared}"
         suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
         # Bundler only takes what is there.
         return "#{suggestion}; it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes" if gemfile_parser.from_git?(gem_entry)
@@ -183,6 +194,14 @@ module GemXray
         end.reduce { |merged, requirements| merged.merge(requirements) { |_source, *both| Gem::Requirement.new(both.flat_map(&:as_list)) } }
         # The entry of "rails" matters more than the gems that it brings.
         all.partition { |source, _requirement| source.end_with?("the Gemfile") }.flatten(1).to_h
+      end
+
+      # "activerecord" and "actionpack" do not need each other, but "rails" needs both in its own version.
+      def siblings_of(gem_name, locked_versions)
+        released = released_together([gem_name])
+        locked_versions.select do |name, version|
+          name != gem_name && version.to_s == locked_versions[gem_name].to_s && released_together([name]).intersect?(released)
+        end.keys
       end
 
       # The gem, and those that require exactly their own version of it.

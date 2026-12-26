@@ -253,6 +253,45 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(suggestion.call(%(gem "rails", "6.1.3"), [">= 6.1.7"])).to eq("; what requires an older version has to change too: the entry of rails in the Gemfile (= 6.1.3)")
   end
 
+  it "suggests a version that fixes all gems that are released together" do
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          actionpack (6.1.3)
+          activerecord (6.1.3)
+          other (6.1.3)
+          rails (6.1.3)
+            actionpack (= 6.1.3)
+            activerecord (= 6.1.3)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        other
+        rails
+    LOCK
+    suggestions = lambda do |rails|
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "other"\n#{rails}\n), "Gemfile.lock" => lock }
+      { "activerecord" => ["~> 6.1.7", ">= 7.1.5"], "actionpack" => [">= 8.0.5"], "other" => [">= 9"] }.each.with_index(1) do |(name, versions), number|
+        files.merge!(advisory_db_files(gem_name: name, cve: "2020-#{number}", patched_versions: versions))
+      end
+      with_project(files) do |project_dir|
+        config = build_config(project_dir, only: ["security"], security: { advisory_db_path: File.join(project_dir, "advisory-db") })
+        allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new)
+        allow(http).to receive_messages(close: nil, failure_messages: [])
+        GemXray::Scanner.new(config).run.results.to_h { |result| [result.gem_name, result.suggestion[/to (.*?)[:;]/, 1]] }
+      end
+    end
+
+    lowest = "the lowest listed version without known vulnerabilities"
+    expect(suggestions.call(%(gem "rails", "6.1.3"))).to eq(
+      "activerecord" => "8.0.5, #{lowest} in the gems that are released with it", "actionpack" => "8.0.5, #{lowest}", "other" => "9, #{lowest}"
+    )
+    expect(suggestions.call(%(gem "rails", "~> 6.1.3"))).to include("activerecord" => "6.1.7, #{lowest}")
+  end
+
   it "leaves out limits of gems that Bundler updates as well" do
     lock = <<~LOCK
       GEM

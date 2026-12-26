@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- If the Gemfile has to change for a fix, `security` suggests a version that is safe for all gems that are released together. Before, it could suggest a version for `activerecord` that left `actionpack` vulnerable.
 - When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away.
 
 ## 0.9.0 (2026-12-27)
