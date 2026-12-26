@@ -142,6 +142,9 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan_app("Fetcher.get if Rails.env.test?\n")).to be_empty
       expect(scan_app("Fetcher.get\n", path: "app/mailers/previews/item_preview.rb")).to be_empty
       expect(scan_app("Fetcher.get\n", path: "lib/tasks/item.rb")).to be_empty
+      expect(scan_app("Fetcher.get\n", path: "app/components/item_component_spec.rb")).to be_empty
+      expect(scan_app("Fetcher.get\n", path: "app/services/seeds/items.rb")).to be_empty
+      expect(scan_app("Fetcher.get\n", path: "app/services/latest.rb").map(&:gem_name)).to eq(["fetcher"])
       expect(scan_app("puts 'Fetcher' # Fetcher\n")).to be_empty
     end
 
