@@ -13,7 +13,7 @@ amoeba
 ancestry
 attr_encrypted
 audited
-authlogic # not recognized
+authlogic
 auto_strip_attributes
 awesome_print # not recognized
 aws-actionmailer-ses
@@ -29,7 +29,7 @@ browser
 bulk_insert
 bullet
 business_time
-cancancan # not recognized
+cancancan
 canonical-rails
 carrierwave
 caxlsx_rails
@@ -51,7 +51,7 @@ devise_invitable
 devise-two-factor
 discard
 email_validator
-enumerize # not recognized
+enumerize
 field_test
 font-awesome-rails
 formtastic

@@ -67,7 +67,7 @@ mini_magick
 mjml-rails
 moneta
 mysql2
-oj # not recognized
+oj
 opal-rails
 ox
 poltergeist

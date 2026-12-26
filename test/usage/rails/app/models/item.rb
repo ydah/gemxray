@@ -37,6 +37,7 @@ class Item < ApplicationRecord
   include ImageUploader::Attachment(:image)
   belongs_to_active_hash :kind
   attribute :config, Settings.to_type
+  extend Enumerize
   enumerize :sex, in: %i[a b]
   store_attribute :s, :a, :integer
   paginates_per 5

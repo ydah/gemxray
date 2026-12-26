@@ -100,7 +100,7 @@ pastel
 paypal-checkout-sdk
 pdf-reader
 plaid
-prawn-svg # not recognized
+prawn-svg
 public_suffix
 puma_worker_killer
 rack-attack # loaded by itself

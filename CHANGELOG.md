@@ -52,7 +52,7 @@
 - by a database adapter, such as `establish_connection(adapter: "sqlite3")` or `config/docker/database.yml`, also for gems such as `activerecord-postgis-adapter` and JDBC gems such as `activerecord-jdbcsqlite3-adapter`
 - by a command in `package.json`, `Makefile`, `Justfile`, and similar files, such as `bundle exec erblint`, and `i18n-js` also by its npm package
 - by a call in a template, such as `<%= active_link_to "Home", root_path %>` or `%li= gravatar_image_tag email`
-- by a method: `has_one_time_password` for `active_model_otp`, `import` for `activerecord-import`, `amoeba` for `amoeba`, `two_factor_authenticatable` for `devise-two-factor`, `semantic_form_for` for `formtastic`, `gon` for `gon`, `median` for `active_median`, `nested_form_for` for `nested_form`, `page_entries_info` and `paginates_per` for `kaminari`, `positioned` for `positioning`, `ransack` and `sort_link` for `ransack`, `content_tag_for` and `div_for` for `record_tag_helper`, `localized` for `route_translator`, `save_and_open_page` for `launchy`, `respond_with` for `responders`, `safely` for `safely_block`, `state_machine` for `state_machines-activerecord`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `json_translate`
+- by a method: `has_one_time_password` for `active_model_otp`, `import` for `activerecord-import`, `amoeba` for `amoeba`, `two_factor_authenticatable` for `devise-two-factor`, `semantic_form_for` for `formtastic`, `gon` for `gon`, `median` for `active_median`, `nested_form_for` for `nested_form`, `MultiJson.use :oj` for `oj`, `page_entries_info` and `paginates_per` for `kaminari`, `positioned` for `positioning`, `svg IO.read(path)` for `prawn-svg`, `ransack` and `sort_link` for `ransack`, `content_tag_for` and `div_for` for `record_tag_helper`, `localized` for `route_translator`, `save_and_open_page` for `launchy`, `respond_with` for `responders`, `safely` for `safely_block`, `state_machine` for `state_machines-activerecord`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `json_translate`
 - by an RSpec matcher, such as `expect(page).to have_tag("p")` for `rspec-html-matchers`, and by other helpers in specs: `its(:name)` for `rspec-its`, `have(3).items` for `rspec-collection_matchers`, `with_them` for `rspec-parameterized`, and `mock_model` for `rspec-activemodel-mocks`
 - by the type of a spec, such as `type: :feature` for `capybara`, or by an authentication method, `XOAUTH2` for `gmail_xoauth`
 
@@ -68,7 +68,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 - gems for which another gem looks with `defined?`, such as `elasticsearch` when Searchkick is installed, and `hiredis-client` when `redis-client` is
 - gems that install another gem which your code uses. For example, code that uses `Faraday` fails without `twilio-ruby` if no other gem installs `faraday`. `unused` names the other gem, so that you can add it to the Gemfile
 - gems with a command that someone may run by hand, such as `iodine`
-- gems that add themselves to a list of another library, such as `prawn-svg`, which adds the method `svg` to Prawn
+- gems that add themselves to a list of another library, such as `prawn-svg`
 - gems with a method that can be called everywhere, such as `tp` from `table_print`
 - any gem while another gem of the Gemfile can neither be found on this machine nor be downloaded, for example without a network, because that gem may need it
 - any gem while a Git submodule of the project is not checked out, because the code in it may use the gem
