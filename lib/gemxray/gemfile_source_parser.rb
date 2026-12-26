@@ -37,11 +37,14 @@ module GemXray
 
     def parse
       lines = without_comment_blocks((@source || File.read(gemfile_path, encoding: "utf-8")).scrub).lines
+      in_literals = lines_in_literals(lines.join)
       blocks = []
       entries = []
       index = 0
 
       while index < lines.length
+        next index += 1 if in_literals.include?(index + 1)
+
         statement = statement_at(lines, index)
         if gem_statement_start?(statement.first)
           entries << parse_statement(statement.join, index + 1, blocks)
@@ -61,6 +64,16 @@ module GemXray
     # The other lines keep their numbers.
     def without_comment_blocks(source)
       source.gsub(/^=begin\b.*?^=end\b/m) { |comment| "\n" * comment.count("\n") }.sub(/^__END__\r?\n.*/m, "")
+    end
+
+    # Numbers of the lines that start within a string, a heredoc, or a list such as "%w[". An "end" there closes no block.
+    def lines_in_literals(source)
+      CodeScanner.tokens_in(source).each_with_object(Set.new) do |((line, column), type, text), numbers|
+        next unless %i[on_tstring_content on_words_sep on_ignored_sp].include?(type)
+
+        numbers << line if column.zero?
+        text.chomp.count("\n").times { |offset| numbers << (line + offset + 1) }
+      end
     end
 
     def without_comment(line)
@@ -90,7 +103,7 @@ module GemXray
         # Whatever a brace opened within the block is closed as well.
         blocks.pop while blocks.last&.values_at(0, 2) == [nil, "}"]
         blocks.pop if blocks.last&.last == "end"
-      elsif line.count("}") > line.count("{")
+      elsif closes_brace?(line)
         blocks.pop if blocks.last&.last == "}"
       elsif line.end_with?(" end")
         # The whole block is on this line.
@@ -100,6 +113,11 @@ module GemXray
         kind, names = line.match(LIMITING_BLOCK_PATTERN)&.captures
         blocks << [kind, parse_names(names.to_s), line.match?(BRACE_START) ? "}" : "end"]
       end
+    end
+
+    def closes_brace?(line)
+      code = line.gsub(/"[^"]*"|'[^']*'/, "")
+      code.count("}") > code.count("{")
     end
 
     def gem_statement_start?(line)

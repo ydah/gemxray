@@ -30,7 +30,7 @@
 - For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now, as are files that also limit the use, for example to personal or noncommercial use.
 - Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
 - `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
-- `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated.
+- `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated, and passes over the lines of strings and lists there.
 - `deprecated` finds notices below a title with a word such as "config" or a version, as in `# foo-config`, and notices such as "has been replaced by a new gem".
 - `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
 - gemxray stops asking GitHub when it answers that requests come too fast.

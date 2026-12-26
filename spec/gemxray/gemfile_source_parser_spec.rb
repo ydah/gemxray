@@ -237,6 +237,7 @@ RSpec.describe GemXray::GemfileSourceParser do
           gem "one", options
         end
         install_if(-> { x }) {
+          brace = "}"
           gem "two"
         }
         group(
@@ -253,10 +254,26 @@ RSpec.describe GemXray::GemfileSourceParser do
         end
         platforms = [:ruby]
         gem "five"
+        group :doc do
+          words = %w[
+            gem
+            end
+          ]
+          text = <<~TEXT
+            gem "inner"
+            group :none do
+          TEXT
+          text = "a
+          end"
+          gem "six", platforms: %i[
+            mri
+            jruby
+          ]
+        end
       RUBY
       with_project("Gemfile" => gemfile) do |dir|
         expect(described_class.new(File.join(dir, "Gemfile")).parse.map { |entry| [entry.name, entry.groups, entry.conditional] })
-          .to eq([["one", [:test], false], ["two", [], true], ["three", %i[lint ci], false], ["four", [:docs], false], ["five", [], false]])
+          .to eq([["one", [:test], false], ["two", [], true], ["three", %i[lint ci], false], ["four", [:docs], false], ["five", [], false], ["six", [:doc], false]])
       end
     end
   end
