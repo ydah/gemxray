@@ -5,7 +5,7 @@
 ### Before you upgrade
 
 - If you created `.gemxray.yml` with `gemxray init`, look for entries about `puma`, `bootsnap`, and `tzinfo-data` that you did not add yourself, and remove them. They hide all findings about these gems, even vulnerabilities. `init` now writes its examples as comments.
-- `scan --ci` may fail because of new `warning` findings about gems that only have JavaScript, CSS, or image files, about gems that production does not load, and about gems that another gem replaced. Correct the Gemfile, or [silence the finding](https://ydah.github.io/gemxray/reference/configuration/#silence-a-finding).
+- `scan --ci` may fail because of new `warning` findings about gems that only have JavaScript, CSS, or image files, about gems that production does not load, and about gems that another gem or a newer Rails replaced. Correct the Gemfile, or [silence the finding](https://ydah.github.io/gemxray/reference/configuration/#silence-a-finding).
 - gemxray stops at settings of the wrong kind, such as `threshold_days: two`, `security: false`, or `enabled: "no"`, and says what it expects. Write `true` or `false` without quotes.
 - More unused libraries are a `danger` instead of a `warning`. `scan --ci --fail-on danger` may fail because of them, and `clean --auto-fix` removes them. Preview the changes with `gemxray clean --auto-fix --dry-run`.
 - Some findings are `info` instead of `warning` now and no longer fail `scan --ci` by default. These are redundant gems that your project uses directly, and entries that only limit the version of another gem's dependency or point it to a fork, such as `gem "rexml", ">= 3.4.2"`.
