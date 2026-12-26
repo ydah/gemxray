@@ -114,6 +114,21 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "follows links to directories that it does not read otherwise" do
+      with_project("vendor/shared/a.rb" => "Linked", "vendor/other/b.rb" => "Other", "lib/c.rb" => "Own", "vendor/bundle/d.rb" => "Bundled") do |dir|
+        links = { "vendor/shared" => "lib/shared", "vendor/shared/." => "vendor/shared/again", "." => "all", "vendor/bundle" => "lib/gems" }
+        links.each { |target, link| File.symlink("#{dir}/#{target}", "#{dir}/#{link}") }
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(snapshot.constants).to include("Linked", "Own")
+        expect(snapshot.constants).not_to include("Other")
+        expect(snapshot.constants).not_to include("Bundled")
+        expect(snapshot.unreadable).to be_empty
+      rescue NotImplementedError, Errno::EACCES
+        skip "Windows needs a permission for links"
+      end
+    end
+
     it "extracts send(:require, ...) patterns" do
       with_project(
         "Gemfile" => 'source "https://rubygems.org"',

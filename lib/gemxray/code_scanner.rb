@@ -317,6 +317,7 @@ module GemXray
       @alias_patterns = ALIAS_PATTERNS.slice(*gem_names, *MENTION_ALIASES.values_at(*gem_names).flatten)
       @asset_gems = Set.new
       @unreadable = []
+      @followed = Set.new
     end
 
     def scan
@@ -418,9 +419,18 @@ module GemXray
 
       return source_files_in(path) unless File.symlink?(path)
 
-      # What is in the project is read where it belongs.
-      @unreadable << path unless File.realpath(path).start_with?("#{File.realpath(config.project_root)}/")
-      []
+      target = "#{File.realpath(path)}/"
+      root = "#{File.realpath(config.project_root)}/"
+      @unreadable << path unless target.start_with?(root)
+      follow?(target, root) ? source_files_in(path) : []
+    end
+
+    # Most directories of the project are read where they belong. Others, such as those in vendor, only count when code links to them.
+    def follow?(target, root)
+      return false if !target.start_with?(root) || target == root || target.include?("/vendor/bundle/")
+
+      left_out = Pathname(target.delete_prefix(root)).ascend.any? { |part| pruned?("#{config.project_root}/#{part.to_s.chomp('/')}") }
+      left_out && @followed.add?(target)
     end
 
     # Commands in directories such as bin and script often have no extension.
@@ -471,7 +481,6 @@ module GemXray
       content = read_source(path)
       return unless content
 
-      extension = File.extname(path)
       standalone = content.include?("LoadError") || content.start_with?("#!") || self.class.for_ci?(path, config.project_root)
       content = strip_comment_lines(content) if ruby_file?(path)
       {
