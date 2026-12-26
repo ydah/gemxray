@@ -2,7 +2,7 @@
 
 module GemXray
   class LicenseMatcher
-    NOISE_WORDS = %w[the license version v].freeze
+    NOISE_WORDS = %w[the license version].freeze
 
     def match?(license, allowed_list)
       return false if allowed_list.empty?
@@ -22,10 +22,10 @@ module GemXray
       fingerprint(license) == fingerprint(allowed)
     end
 
+    # The same for "Apache 2", "Apache License, Version 2.0", and "Apache-2.0", or for "3-clause BSD" and "BSD-3-Clause".
     def fingerprint(text)
-      normalized = text.downcase.gsub(/[^a-z0-9\s]/, " ")
-      words = normalized.split - NOISE_WORDS
-      words.join
+      normalized = text.downcase.gsub(/v(?=\d)|\bv\b/, " ").gsub(/(\d)\.0\b/, '\1').gsub(/[^a-z0-9]/, " ")
+      (normalized.split - NOISE_WORDS).uniq.sort
     end
   end
 end

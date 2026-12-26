@@ -233,7 +233,7 @@ bundle exec gemxray pr --only unused --severity danger
 
 Behavior:
 
-- It parses the Gemfile and fetches license metadata for each gem, first from the locally installed gemspec and then from the RubyGems API as a fallback. If neither declares a license, it recognizes the MIT, Apache-2.0, BSD, and ISC texts in the license file of the gem. It shows the version in `Gemfile.lock`, and does not look up gems from other sources on RubyGems.org.
+- It parses the Gemfile and fetches license metadata for each gem, first from the locally installed gemspec and then from the RubyGems API as a fallback. If neither declares a license, it recognizes the MIT, Apache-2.0, BSD, ISC, MPL-2.0, and WTFPL texts in the license file of the gem. It shows the version in `Gemfile.lock`, and does not look up gems from other sources on RubyGems.org.
 - With `--format terminal` (default), it prints a human-readable table with gem name, version, and license(s).
 - With `--format json` or `--format yaml`, it prints machine-readable output including source and homepage.
 - Gems with no license metadata are shown as `(unknown)`.

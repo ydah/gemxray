@@ -20,6 +20,14 @@ RSpec.describe GemXray::LicenseMatcher do
       expect(matcher.match?("Apache License, Version 2.0", ["Apache-2.0"])).to be true
     end
 
+    it "matches other ways to write the same license, but not another version" do
+      { "Apache 2" => "Apache-2.0", "Apache v2.0" => "Apache-2.0", "GPLv2" => "GPL-2.0", "3-clause BSD" => "BSD-3-Clause", "MIT License (MIT)" => "MIT" }
+        .each { |written, allowed| expect(matcher.match?(written, [allowed])).to be(true), written }
+      { "LGPL-2.1" => "LGPL-2.0", "GPL-3.0" => "GPL-2.0", "GPL-2.0-or-later" => "GPL-2.0-only", "LGPL-3.0" => "GPL-3.0", "BSD-2-Clause" => "BSD-3-Clause",
+        "Apache-2.0" => "Apache", "CC-BY-4.0" => "CC-BY-NC-4.0", "AGPL-3.0" => "GPL-3.0" }
+        .each { |written, allowed| expect(matcher.match?(written, [allowed])).to be(false), written }
+    end
+
     it "returns false when no match found" do
       expect(matcher.match?("GPL-3.0", ["MIT", "Apache-2.0"])).to be false
     end

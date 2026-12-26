@@ -23,7 +23,7 @@
 - `security` shows the CVSS score of each vulnerability, such as `CVSS 9.8 critical`, and lists the most severe ones first. JSON and YAML reports have the score as `cvss`.
 - `--format sarif` prints a report that GitHub code scanning and other tools can import.
 - `licenses --all` includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.
-- `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, and ISC. Before, gems such as `standard` counted as unknown.
+- `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, ISC, MPL-2.0, and WTFPL. Before, gems such as `standard` counted as unknown.
 - Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors.
 - `clean` names the backup file, and says to run `bundle install` if it did not do so itself.
 
@@ -84,6 +84,7 @@ Other analyzers:
 - `version` no longer reports default gems that are only for other implementations of Ruby, such as `gem "psych", platforms: :jruby`, or a `zeitwerk` entry with a version requirement.
 - `deprecated` no longer reports gems whose original author handed them over to others, such as `inherited_resources`. It shows a notice to the end of its paragraph, which often names the successor, and finds more kinds of notices, such as `### Status: UNMAINTAINED`.
 - `license` and `archive` say what you can do about a finding. If a gem has several licenses, `license` also names those that you allow.
+- `license` accepts more ways to write the name of an allowed license, such as `Apache 2` for `Apache-2.0` and `GPLv2` for `GPL-2.0`.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.
 
 ### Fixed

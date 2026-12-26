@@ -18,6 +18,8 @@ RSpec.describe GemXray::LicenseFile do
 
     expect(names.call("MIT-LICENSE" => mit)).to eq(["MIT"])
     expect(names.call("LICENSE.txt" => "Apache License\n   Version 2.0, January 2004\n")).to eq(["Apache-2.0"])
+    mpl = "Mozilla Public License, version 2.0\n1.12. \"Secondary License\"\nmeans the GNU General Public License, Version 2.0\n"
+    expect(names.call("LICENSE" => mpl)).to eq(["MPL-2.0"])
     expect(names.call("LICENCE" => bsd)).to eq(["BSD-2-Clause"])
     expect(names.call("LICENSE" => "#{bsd}Neither the name of the author\n")).to eq(["BSD-3-Clause"])
     expect(names.call("LICENSE-MIT" => mit, "LICENSE-BSD" => bsd)).to contain_exactly("MIT", "BSD-2-Clause")
@@ -26,7 +28,7 @@ RSpec.describe GemXray::LicenseFile do
   it "leaves out texts that someone has to read" do
     [
       { "README.md" => mit }, { "LICENSE" => "All rights reserved" }, { "LICENSE" => mit, "COPYING" => "See the author" },
-      { "LICENSE" => mit + bsd }, { "LICENSE" => "#{mit}or the GNU General Public License" }
+      { "LICENSE" => mit + bsd }, { "LICENSE" => "Mozilla Public License Version 1.1" }, { "LICENSE" => "#{mit}or the GNU General Public License" }
     ].each do |files|
       in_directory(files) { |dir| expect(described_class.new.licenses_in(dir)).to eq([]) }
     end

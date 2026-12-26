@@ -12,11 +12,14 @@ module GemXray
     TEXTS = {
       "MIT" => /permission is hereby granted, free of charge, to any person obtaining a copy/i,
       "Apache-2.0" => /apache license,? version 2\.0/i,
+      "WTFPL" => /do what the fuck you want to public license/i,
       "ISC" => %r{permission to use, copy, modify, and(?:/or)? distribute this software}i,
       "BSD-3-Clause" => /redistribution and use in source and binary forms.*\bneither the names?\b/i,
       "BSD-2-Clause" => /redistribution and use in source and binary forms(?!.*\bneither the names?\b)/i
     }.freeze
     RUBYGEMS_URL = "https://rubygems.org/"
+    # This text names the licenses of GNU as well.
+    MPL = /\A\W*mozilla public license,? version 2\.0\b.*\bsecondary license/i.freeze
     # Someone has to read these, because the text also depends on a version, an exception, or a choice.
     OTHER_TEXTS = /general public license|mozilla public license|advertising materials|same terms as ruby|dual[- ]licensed/i.freeze
 
@@ -60,6 +63,8 @@ module GemXray
     def identify(text)
       squeezed = text.gsub(/\s+/, " ")
       names = TEXTS.select { |_name, pattern| squeezed.match?(pattern) }.keys
+      return "MPL-2.0" if names.empty? && squeezed.match?(MPL)
+
       names.first if names.one? && !squeezed.match?(OTHER_TEXTS)
     end
 
