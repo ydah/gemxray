@@ -180,6 +180,7 @@ module GemXray
     YARD_PLUGIN_PATTERN = /--plugin[ =]([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
+    STANDALONE_PATTERN = /\A#!|LoadError|\bRUBY_VERSION\b/.freeze
     REQUIRE_PATTERN = /
       (?:
         \brequire\s*\(?\s*["']([^"']+)["']
@@ -357,7 +358,8 @@ module GemXray
       payloads.each_with_object(Set.new) { |payload, values| values.merge(payload.fetch(key)) }
     end
 
-    # Files that rescue LoadError cope with a library that is not there, and scripts may run without Bundler.
+    # Files that rescue LoadError or ask for the version of Ruby cope with a library that is not there, scripts may run without
+    # Bundler, and the templates of generators are for other files.
     def require_locations(payloads)
       payloads.reject { |payload| payload.fetch(:standalone) }.flat_map do |payload|
         payload.fetch(:requires).map { |feature| [feature, payload.fetch(:path)] }
@@ -490,7 +492,7 @@ module GemXray
       content = read_source(path)
       return unless content
 
-      standalone = content.include?("LoadError") || content.start_with?("#!") || self.class.for_ci?(path, config.project_root)
+      standalone = content.match?(STANDALONE_PATTERN) || path.match?(%r{/generators/.*/templates/}) || self.class.for_ci?(path, config.project_root)
       content = strip_comment_lines(content) if ruby_file?(path)
       {
         path: path,

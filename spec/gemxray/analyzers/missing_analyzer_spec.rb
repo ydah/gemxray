@@ -30,6 +30,12 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(result.suggestion).to include("adding gem \"csv\"")
   end
 
+  it "says that it needs a lockfile" do
+    with_project("Gemfile" => "", "lib/export.rb" => %(require "csv"\n)) do |dir|
+      expect(GemXray::Scanner.new(build_config(dir, only: ["missing"])).run.warnings).to eq(["there is no lockfile, so missing gems were not looked for"])
+    end
+  end
+
   it "recognizes features whose paths differ from the gem name" do
     files = { "lib/mail.rb" => %(require "net/smtp"\nrequire "bigdecimal/util"\n) }
 
@@ -53,6 +59,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan(code.merge("Gemfile.lock" => lockfile("csv (3.3.0)")))).to be_empty
     expect(scan(code, whitelist: ["csv"])).to be_empty
     expect(scan({ "lib/export.rb" => %(begin\n  require "csv"\nrescue LoadError\nend\n) })).to be_empty
+    expect(scan({ "lib/export.rb" => %(if RUBY_VERSION < "3.4"\n  require "csv"\nend\n) })).to be_empty
+    expect(scan({ "lib/generators/export/templates/export.rb" => %(require "csv"\n) })).to be_empty
     expect(scan({ "lib/export.rb" => %(require "observer"\n), "lib/observer.rb" => "" })).to be_empty
     expect(scan({ "lib/export.rb" => %(require_relative "csv"\n) })).to be_empty
   end
