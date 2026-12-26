@@ -127,7 +127,7 @@ module GemXray
 
     # RubyGems 3.5 nests the licenses of a published gemspec in another array.
     def normalize_licenses(licenses)
-      Array(licenses).flatten.map(&:to_s).reject(&:empty?).uniq
+      Array(licenses).flatten.map { |license| GemXray.plain(license.to_s) }.reject(&:empty?).uniq
     end
   end
 end

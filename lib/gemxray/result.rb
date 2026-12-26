@@ -7,6 +7,10 @@ module GemXray
     CLEANUP_REASON_TYPES = %i[unused redundant version_redundant].freeze
 
     Reason = Struct.new(:type, :detail, :severity, :cvss, keyword_init: true) do
+      def initialize(detail:, **others)
+        super(detail: GemXray.plain(detail), **others)
+      end
+
       def to_h
         { type: type.to_s, detail: detail, cvss: cvss }.compact
       end
@@ -45,7 +49,7 @@ module GemXray
       @locations = gemfile_line ? [Location.new(gemfile_path, gemfile_line, gemfile_end_line || gemfile_line)] : []
       @locations += untaken_lines.map { |line, end_line| Location.new(gemfile_path, line, end_line) }
       @gemfile_group = gemfile_group
-      @advice = suggestion
+      @advice = suggestion && GemXray.plain(suggestion)
       @reasons = reasons.dup
       @provided_by = provided_by
       @severity = severity || infer_severity

@@ -115,7 +115,7 @@ module GemXray
 
     # Kept off standard output so that JSON and YAML stay parseable.
     def print_warnings(report)
-      report.warnings.each { |warning| err.puts("Warning: #{warning}") }
+      report.warnings.each { |warning| err.puts("Warning: #{GemXray.plain(warning)}") }
     end
 
     def run_clean(argv)
@@ -215,7 +215,7 @@ module GemXray
           github: gemfile_parser.github_revisions[gem_entry.name]
         )
       end.sort_by(&:name)
-      [*gemfile_parser.warnings, *http.failure_messages].each { |warning| err.puts("Warning: #{warning}") }
+      [*gemfile_parser.warnings, *http.failure_messages].each { |warning| err.puts("Warning: #{GemXray.plain(warning)}") }
 
       case config.format
       when "json"

@@ -299,6 +299,14 @@ RSpec.describe GemXray::Result do
       expect(described_class.removable_together(results)).to eq(results)
     end
 
+    it "removes control characters from text that comes from elsewhere" do
+      text = "\e]0;title\a ok\n::error::x \u202Eb \xFF"
+      reason = GemXray::Result::Reason.new(type: :deprecated, detail: text, severity: :warning)
+
+      expect(reason.detail).to eq(" ]0;title  ok ::error::x  b \uFFFD")
+      expect(described_class.new(gem_name: "rack", suggestion: text).advice).to eq(reason.detail)
+    end
+
     it "keeps gems that only provide each other" do
       results = [result("a", :redundant, provided_by: "b"), result("b", :redundant, provided_by: "a")]
 

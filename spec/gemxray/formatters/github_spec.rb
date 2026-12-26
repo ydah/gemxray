@@ -30,7 +30,7 @@ RSpec.describe GemXray::Formatters::Github do
 
   it "escapes text that would break the workflow command" do
     expect(render(result(severity: :info, detail: "100%\n::error::injected"))).to end_with(
-      "::100%25%0A::error::injected%0ARemove it"
+      "::100%25 ::error::injected%0ARemove it"
     )
   end
 

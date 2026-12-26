@@ -72,6 +72,11 @@ module GemXray
     path
   end
 
+  # Text from elsewhere, such as a README, must neither control the terminal nor start a line, where GitHub Actions looks for commands.
+  def self.plain(text)
+    text.encode("utf-8", invalid: :replace, undef: :replace).scrub.gsub(/[[:cntrl:]\u2028-\u202E\u2066-\u2069]+/, " ")
+  end
+
   def self.root
     File.expand_path("..", __dir__)
   end
