@@ -88,6 +88,7 @@ Other analyzers:
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
 - `clean --auto-fix` no longer removes gems from a Gemfile that cannot be evaluated, for example because of a merge conflict. `unused` reports these gems as `warning`.
 - `clean` no longer edits `gem` lines between `=begin` and `=end`, and changes nothing if the Gemfile would no longer be valid Ruby.
+- `clean` removes entries with a line break between `gem(` and the name. Before, it skipped them.
 - `unused` reports `warning` instead of `danger` when a directory with code may not be opened.
 - A Gemfile or `.gemxray.yml` that may not be read causes an error message instead of a Ruby backtrace.
 - Ctrl-C stops gemxray without printing a Ruby backtrace, even right after the start.

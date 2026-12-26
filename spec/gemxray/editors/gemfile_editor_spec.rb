@@ -95,6 +95,16 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "removes an entry whose name is on the line after the parenthesis" do
+    with_project("Gemfile" => %(gem(\n  "alpha",\n  "~> 1.0"\n)\ngem "beta"\n)) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      result = GemXray::Result.new(gem_name: "alpha", gemfile_line: 1, gemfile_end_line: 4, reasons: [], severity: :danger)
+
+      expect(described_class.new(path).apply([result], dry_run: false, comment: false).removed).to eq(["alpha"])
+      expect(File.read(path)).to eq(%(gem "beta"\n))
+    end
+  end
+
   it "changes nothing if the result would not be valid Ruby" do
     source = %(true &&\n  gem("alpha")\ngem "beta"\n)
     with_project("Gemfile" => source) do |project_dir|

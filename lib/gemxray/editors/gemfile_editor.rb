@@ -24,7 +24,7 @@ module GemXray
         files = Hash.new { |contents, path| contents[path] = File.readlines(path, mode: "rb", encoding: "utf-8") }
         removable, skipped = results.partition do |result|
           result.locations.any? && result.locations.all? do |location|
-            gem_line?(files[path_of(location)][location.line - 1], result.gem_name)
+            declares?(files[path_of(location)][(location.line - 1)..(location.end_line - 1)], result.gem_name)
           end
         end
 
@@ -93,8 +93,9 @@ module GemXray
         File.binwrite(path, lines.join)
       end
 
-      def gem_line?(line, gem_name)
-        line && line.match?(/^\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
+      # The name can be on the line after "gem(".
+      def declares?(lines, gem_name)
+        lines.to_a.join.match?(/\A\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
       end
 
       def blank_line?(lines, number)
