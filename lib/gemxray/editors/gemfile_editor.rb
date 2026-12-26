@@ -3,6 +3,7 @@
 require "bundler"
 require "fileutils"
 require "open3"
+require "ripper"
 
 module GemXray
   module Editors
@@ -32,6 +33,7 @@ module GemXray
           remove_entry(path_of(location), files[path_of(location)], result, location, comment: comment)
         end
         edited_paths = edits.map { |_result, location| path_of(location) }.uniq
+        edited_paths.each { |path| check_syntax(path, files[path]) }
         edited_paths.each { |path| write(path, files[path], backup: backup) } unless dry_run
 
         EditResult.new(
@@ -77,6 +79,13 @@ module GemXray
         original = lines[(first - 1)..(last - 1)]
         lines[(first - 1)..(last - 1)] = replacement
         build_preview_hunk(path, result.gem_name, first, original, replacement)
+      end
+
+      # For example, "gem" can be the second line of a longer expression.
+      def check_syntax(path, lines)
+        return if Ripper.sexp(lines.join) || Ripper.sexp(File.read(path, encoding: "utf-8")).nil?
+
+        raise Error, "#{path} was not changed, because it would no longer be valid Ruby; remove the gems by hand"
       end
 
       def write(path, lines, backup:)

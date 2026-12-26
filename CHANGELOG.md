@@ -87,6 +87,7 @@ Other analyzers:
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
 - `clean --auto-fix` no longer removes gems from a Gemfile that cannot be evaluated, for example because of a merge conflict. `unused` reports these gems as `warning`.
+- `clean` no longer edits `gem` lines between `=begin` and `=end`, and changes nothing if the Gemfile would no longer be valid Ruby.
 - `unused` reports `warning` instead of `danger` when a directory with code may not be opened.
 - A Gemfile or `.gemxray.yml` that may not be read causes an error message instead of a Ruby backtrace.
 - Ctrl-C stops gemxray without printing a Ruby backtrace, even right after the start.

@@ -103,6 +103,15 @@ RSpec.describe GemXray::GemfileSourceParser do
       end
     end
 
+    it "ignores gem lines in comment blocks and after the end of the code" do
+      source = %(=begin\ngem "old"\n=end\ngem "rails"\n__END__\ngem "note"\n)
+      with_project("Gemfile" => source) do |dir|
+        entries = described_class.new(File.join(dir, "Gemfile")).parse
+
+        expect(entries.map { |entry| [entry.name, entry.line_number] }).to eq([["rails", 4]])
+      end
+    end
+
     it "handles nested blocks correctly" do
       with_project(
         "Gemfile" => <<~RUBY

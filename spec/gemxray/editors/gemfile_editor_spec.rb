@@ -95,6 +95,19 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "changes nothing if the result would not be valid Ruby" do
+    source = %(true &&\n  gem("alpha")\ngem "beta"\n)
+    with_project("Gemfile" => source) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      result = GemXray::Result.new(gem_name: "alpha", gemfile_line: 2, reasons: [], severity: :danger)
+
+      expect { described_class.new(path).apply([result], dry_run: false, comment: false) }
+        .to raise_error(GemXray::Error, /Gemfile was not changed/)
+      expect(File.read(path)).to eq(source)
+      expect(File.exist?("#{path}.bak")).to be(false)
+    end
+  end
+
   it "removes entries written with parentheses" do
     with_project("Gemfile" => %(gem("foo", "1.0")\ngem "bar"\n)) do |project_dir|
       path = File.join(project_dir, "Gemfile")

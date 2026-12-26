@@ -24,7 +24,7 @@ module GemXray
     end
 
     def parse
-      lines = File.read(gemfile_path, encoding: "utf-8").scrub.lines
+      lines = without_comment_blocks(File.read(gemfile_path, encoding: "utf-8").scrub).lines
       block_groups = []
       entries = []
       index = 0
@@ -45,6 +45,11 @@ module GemXray
     private
 
     attr_reader :gemfile_path
+
+    # The other lines keep their numbers.
+    def without_comment_blocks(source)
+      source.gsub(/^=begin\b.*?^=end\b/m) { |comment| "\n" * comment.count("\n") }.sub(/^__END__\r?\n.*/m, "")
+    end
 
     # The lines of the gem declaration that starts here, or just this line.
     def statement_at(lines, index)
