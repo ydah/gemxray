@@ -215,6 +215,44 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(suggestion.call(%(gem "store"), "< 5")).to eq("; it also needs store < 5, but 6.0.0 is locked, so limit store in the Gemfile, too")
   end
 
+  it "updates gems together that are released together" do
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          activerecord (6.1.3)
+          other (1.0.0)
+            activerecord (>= 5)
+          rails (6.1.3)
+            activerecord (= 6.1.3)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        other
+        rails
+    LOCK
+    report = lambda do |rails, *patched|
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "other"\n#{rails}\n), "Gemfile.lock" => lock }
+      patched.each.with_index(1) { |versions, number| files.merge!(advisory_db_files(gem_name: "activerecord", cve: "2020-#{number}", patched_versions: versions)) }
+      with_project(files) do |project_dir|
+        config = build_config(project_dir, only: ["security"], security: { advisory_db_path: File.join(project_dir, "advisory-db") })
+        allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new)
+        allow(http).to receive_messages(close: nil, failure_messages: [])
+        GemXray::Scanner.new(config).run
+      end
+    end
+    suggestion = ->(*args) { report.call(*args).results.first.suggestion[/vulnerabilities(.*)/, 1] }
+
+    expect(suggestion.call(%(gem "rails", "~> 6.1.3"), [">= 6.1.7"])).to eq(": bundle update --conservative rails")
+    expect(suggestion.call(%(gem "rails", "~> 6.1.3"), ["~> 6.1.7", ">= 7.0.1"], [">= 7.0.2"])).to eq(
+      "; what requires an older version has to change too: the entry of rails in the Gemfile (~> 6.1.3); " \
+      "until then, bundle update --conservative rails reduces the known vulnerabilities from 2 to 1"
+    )
+    expect(suggestion.call(%(gem "rails", "6.1.3"), [">= 6.1.7"])).to eq("; what requires an older version has to change too: the entry of rails in the Gemfile (= 6.1.3)")
+  end
+
   it "does not report patched versions" do
     with_project(
       {

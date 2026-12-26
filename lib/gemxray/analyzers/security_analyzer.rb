@@ -31,7 +31,7 @@ module GemXray
             next
           end
 
-          requirements = requirements_on(gem_entry.name, gems)
+          requirements = requirements_on_release(gem_entry.name, gems)
           fix = final_release(gem_entry, lowest_fix(version, known, requirements.values), known)
           build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known, gems))
             .then { |result| with_path(result, gem_entry, gems) }
@@ -138,7 +138,7 @@ module GemXray
         needs = fix ? needs_for(gem_entry, fix, gems) : []
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
         suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
-        return "#{suggestion}: #{update_command(gem_entry)}" if fix && limits.empty? && needs.empty?
+        return "#{suggestion}: #{update_command(gem_entry, gems)}" if fix && limits.empty? && needs.empty?
 
         [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements.values, version, known, gems)].compact.join("; ")
       end
@@ -161,11 +161,30 @@ module GemXray
         before, after = [[current], allowed].map { |versions| versions.map { |item| known.count { |advisory| advisory.vulnerable?(item) } }.min }
         return unless after && after < before
 
-        "until then, #{update_command(gem_entry)} reduces the known vulnerabilities from #{before} to #{after}"
+        "until then, #{update_command(gem_entry, gems)} reduces the known vulnerabilities from #{before} to #{after}"
       end
 
-      def update_command(gem_entry)
-        "bundle update --conservative #{gem_entry.name}"
+      def update_command(gem_entry, gems)
+        released = released_together([gem_entry.name])
+        names = released & gems.map(&:name)
+        "bundle update --conservative #{(names.any? ? names : released.last(1)).sort.join(' ')}"
+      end
+
+      # What limits the gem and those that Bundler updates with it. "rails" 6.1.3 requires "activerecord" 6.1.3, but that limits nothing.
+      def requirements_on_release(gem_name, gems)
+        released = released_together([gem_name])
+        released.map do |name|
+          requirements = requirements_on(name, gems).except(*released)
+          name == gem_name ? requirements : requirements.transform_keys { |source| source.sub(/\Athe Gemfile\z/, "the entry of #{name} in the Gemfile") }
+        end.reduce { |all, requirements| all.merge(requirements) { |_source, *both| Gem::Requirement.new(both.flat_map(&:as_list)) } }
+      end
+
+      # The gem, and those that require exactly their own version of it.
+      def released_together(names)
+        parents = names.flat_map do |name|
+          (dependency_resolver&.requirements_on(name) || {}).select { |parent, requirement| exact_version(requirement) == exact_version(gemfile_parser.resolved_version(parent)) }.keys
+        end
+        (parents - names).empty? ? names : released_together(names | parents)
       end
     end
   end

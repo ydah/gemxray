@@ -28,7 +28,7 @@ module GemXray
 
     # A single command for all gems with fixes that the Gemfile and the other gems allow.
     def update_command
-      names = results.flat_map { |result| result.advice.to_s.scan(/bundle update --conservative ([\w.-]+)/).flatten }
+      names = results.flat_map { |result| result.advice.to_s.scan(/bundle update --conservative ((?:(?!reduces )[\w.-]+ ?)+)/).flatten }.flat_map(&:split).uniq
       "bundle update --conservative #{names.sort.join(' ')}" if names.length > 1
     end
 

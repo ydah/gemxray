@@ -53,7 +53,8 @@ RSpec.describe GemXray::Formatters::Terminal do
   it "ends with one command for all gems that can be updated right away" do
     reason = GemXray::Result::Reason.new(type: :security_vulnerability, detail: "x", severity: :danger)
     advice = { "rexml" => "Update: bundle update --conservative rexml; also this", "rails" => "Update rails; what requires an older version",
-               "rack" => "Update: bundle update --conservative rack" }
+               "rack" => "Update: bundle update --conservative rack",
+               "activerecord" => "until then, bundle update --conservative rack rails reduces the known vulnerabilities from 2 to 1" }
     last_line = lambda do |*names|
       results = names.map { |name| GemXray::Result.new(gem_name: name, reasons: [reason], suggestion: advice[name]) }
       report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results)
@@ -61,6 +62,7 @@ RSpec.describe GemXray::Formatters::Terminal do
     end
 
     expect(last_line.call("rexml", "rails", "rack")).to end_with(": bundle update --conservative rack rexml")
+    expect(last_line.call("rexml", "rack", "activerecord")).to end_with(": bundle update --conservative rack rails rexml")
     expect(last_line.call("rexml", "rails")).to start_with("Total: 2")
   end
 
