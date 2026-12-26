@@ -125,6 +125,19 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "leaves out only the entries that cannot be removed safely" do
+    with_project("Gemfile" => %(gem "alpha", (v = "1.0")\ngem "beta", v\ngem "gamma"\ngem "delta"\n)) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      results = { "alpha" => 1, "gamma" => 3, "delta" => 4 }.map do |name, line|
+        GemXray::Result.new(gem_name: name, gemfile_line: line, reasons: [], severity: :danger)
+      end
+
+      expect(described_class.new(path).apply(results, dry_run: false, comment: false)).to have_attributes(removed: %w[gamma delta], skipped: ["alpha"])
+      expect(File.read(path)).to eq(%(gem "alpha", (v = "1.0")\ngem "beta", v\n))
+      expect(File.read("#{path}.bak")).to include("gamma")
+    end
+  end
+
   it "checks the other gems of an evaluated file as well" do
     with_project("app/Gemfile" => %(eval_gemfile "extra/a.rb"\n), "app/extra/a.rb" => %(gem "alpha", (@v = "1.0")\ngem "beta", @v\ngem "gamma"\n)) do |dir|
       path = "#{dir}/app/extra/a.rb"

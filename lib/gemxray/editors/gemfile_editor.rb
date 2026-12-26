@@ -18,8 +18,32 @@ module GemXray
         @gemfile_path = File.expand_path(gemfile_path)
       end
 
+      # Leaves out the entries that cannot be removed safely, unless that applies to all of them.
+      def apply(results, **options)
+        edit(results, **options)
+      rescue Error
+        safe, unsafe = results.partition { |result| safe?(result, **options) }
+        raise if safe.empty? || unsafe.empty?
+
+        edit(safe, **options).tap { |outcome| outcome.skipped.concat(unsafe.map(&:gem_name)) }
+      end
+
+      def bundle_install!
+        # Under "bundle exec", the environment points at the bundle that runs gemxray.
+        stdout, stderr, status = Bundler.with_unbundled_env do
+          Open3.capture3({ "BUNDLE_GEMFILE" => gemfile_path }, "bundle", "install", chdir: project_root)
+        end
+        return stdout if status.success?
+
+        raise Error, "bundle install failed: #{stderr.strip.empty? ? stdout.strip : stderr.strip}"
+      end
+
+      private
+
+      attr_reader :gemfile_path
+
       # An entry is either removed everywhere it is declared or left alone.
-      def apply(results, dry_run:, comment:, backup: true)
+      def edit(results, dry_run:, comment:, backup: true)
         # In text mode, Windows would change the line endings of the whole file.
         files = Hash.new { |contents, path| contents[path] = File.readlines(path, mode: "rb", encoding: "utf-8") }
         removable, skipped = results.partition do |result|
@@ -46,19 +70,12 @@ module GemXray
         )
       end
 
-      def bundle_install!
-        # Under "bundle exec", the environment points at the bundle that runs gemxray.
-        stdout, stderr, status = Bundler.with_unbundled_env do
-          Open3.capture3({ "BUNDLE_GEMFILE" => gemfile_path }, "bundle", "install", chdir: project_root)
-        end
-        return stdout if status.success?
-
-        raise Error, "bundle install failed: #{stderr.strip.empty? ? stdout.strip : stderr.strip}"
+      def safe?(result, **options)
+        edit([result], **options, dry_run: true)
+        true
+      rescue Error
+        false
       end
-
-      private
-
-      attr_reader :gemfile_path
 
       def path_of(location)
         location.path || gemfile_path

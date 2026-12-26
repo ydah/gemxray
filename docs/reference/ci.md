@@ -51,7 +51,7 @@ By default, a pull request also fails because of findings that were there before
 
 - gems that the pull request adds, removes, or declares differently, and dependencies that come or go with them
 - gems that become unused because the pull request deletes or changes the last code that uses them
-- `missing` gems that a changed file needs
+- `missing` gems that a changed file needs, or that a removed gem installed before
 - gems that you no longer need, or that are `missing`, because the pull request updates Rails or changes the version of Ruby
 
 Change two steps of the workflow above:

@@ -195,6 +195,23 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "shows gems that production lacks after another gem is gone" do
+    stub_installed_gems("clock" => { "clock.rb" => "module Clock\nend\n" }, "host" => { "host.rb" => "module Host\nend\n" })
+    locked = lambda do |*names|
+      "GEM\n  remote: https://rubygems.org/\n  specs:\n    clock (1.0.0)\n#{"    host (1.0.0)\n      clock\n" if names.any?}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  clock\n"
+    end
+    files = { "Gemfile" => %(gem "host"\ngem "clock", group: :test\n), "Gemfile.lock" => locked.call("host"), "app/models/a.rb" => "Clock.now\nHost\n" }
+    with_project(files) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile" => %(gem "clock", group: :test\n), "Gemfile.lock" => locked.call)
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq(["clock"])
+
+      commit(dir, "other.rb" => "1\n")
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq([])
+    end
+  end
+
   it "follows a link to the version of Ruby" do
     with_project(".ruby-version" => "3.4.1\n", "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/a.rb" => %(require "csv"\n)) do |dir|
       File.symlink("../.ruby-version", "#{dir}/web/.ruby-version")

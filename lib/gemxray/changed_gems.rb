@@ -59,12 +59,16 @@ module GemXray
           names[analyzer] = Scanner.new(code).names_found_by(analyzer, parser, now.parse)
         end
         needed_by = changed_code
+        # Changed gems may have brought others into production.
+        installed_before = DependencyResolver.new(before.dependency_tree).installed_by(names)
         results.select do |result|
           result.reasons.any? do |reason|
             case reason.type
             when :unused then !found[:unused].include?(result.gem_name)
             when :version_redundant then !found[:version].include?(result.gem_name)
-            when :missing then reason.detail.start_with?(*needed_by) || (result.locations.empty? && !found[:missing].include?(result.gem_name))
+            when :missing
+              reason.detail.start_with?(*needed_by) || installed_before.include?(result.gem_name) ||
+                (result.locations.empty? && !found[:missing].include?(result.gem_name))
             end
           end
         end

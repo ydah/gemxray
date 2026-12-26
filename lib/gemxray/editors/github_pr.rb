@@ -54,6 +54,7 @@ module GemXray
 
         editor = GemfileEditor.new(config.gemfile_path)
         outcome = editor.apply(results, dry_run: false, comment: comment, backup: false)
+        warnings << "#{outcome.skipped.join(', ')} could not be removed safely; remove by hand" if outcome.skipped.any?
         removed = outcome.removed
         return if removed.empty?
 

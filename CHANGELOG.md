@@ -14,7 +14,7 @@
 
 - `version` knows eight more gems whose features are part of Rails by now, such as `activerecord-trilogy-adapter`, `activerecord-explain-analyze`, `activerecord-enhancedsqlite3-adapter`, and `test_after_commit`.
 - `missing` finds code that works in development and in tests but fails in production, because the Gemfile has the gem only for these groups. For example, a model uses `HTTParty` or `has_ancestry`, but `httparty` or `ancestry` is in `group :test`. These findings are a `warning`. They need a lockfile, and projects with a gemspec are left out.
-- `scan --since origin/main` reports only findings that your changes since then can cause: about gems that you added, removed, or declared differently, gems that your code no longer uses, gems that the changed code needs but production lacks, and gems that a new version of Ruby or Rails replaces. In CI, a pull request no longer fails because of older findings.
+- `scan --since origin/main` reports only findings that your changes since then can cause: about gems that you added, removed, or declared differently, gems that your code no longer uses, gems that production now lacks, and gems that a new version of Ruby or Rails replaces. In CI, a pull request no longer fails because of older findings.
 - `deprecated` reports gems that continue under another name and names the new one, such as `factory_bot` for `factory_girl`, `sentry-ruby` for `sentry-raven`, or `datadog` for `ddtrace`.
 - A comment in the Gemfile silences a finding right where the gem is: `gem "puma" # gemxray:ignore unused -- systemd starts it`.
 - `unused` finds gems that only have JavaScript, CSS, or image files, such as `select2-rails` or `momentjs-rails`, when your project does not load any of them. These findings are a `warning`, so `clean --auto-fix` does not remove the gems. The first scan after the upgrade downloads gems that are not installed once more, because gemxray now needs their lists of files.
@@ -102,7 +102,7 @@ Other analyzers:
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
 - `clean --auto-fix` no longer removes gems from a Gemfile that cannot be evaluated, for example because of a merge conflict. `unused` reports these gems as `warning`.
-- Before `clean` writes the Gemfile or a file that it evaluates, it checks that all other gems stay as they are. Otherwise, it changes nothing.
+- Before `clean` writes the Gemfile or a file that it evaluates, it checks that all other gems stay as they are. It skips entries where that is not the case, as in `gem "a", (version = "1.0")` if the next lines use `version`.
 - `clean` skips a line that has more than the declaration of one gem. Before, it could remove the second gem of `gem "a", version; gem "b", version` as well.
 - `clean` no longer edits `gem` lines between `=begin` and `=end`, and changes nothing if the Gemfile would no longer be valid Ruby.
 - `clean` removes entries with a line break between `gem(` and the name. Before, it skipped them.
