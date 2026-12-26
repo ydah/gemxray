@@ -189,6 +189,11 @@ module GemXray
       source.is_a?(Bundler::Source::Path) && !source.is_a?(Bundler::Source::Git)
     end
 
+    def from_git?(gem_entry)
+      source = locked_specs[gem_entry.name]&.source
+      source ? source.is_a?(Bundler::Source::Git) : gem_entry.options.keys.intersect?(%i[git github gist bitbucket])
+    end
+
     # Names of declared or locked gems that RubyGems.org does not serve.
     def unpublished_gems
       locked = (locked_specs.keys - parse.map(&:name)).map { |name| GemEntry.new(name: name) }

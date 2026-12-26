@@ -253,6 +253,21 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(suggestion.call(%(gem "rails", "6.1.3"), [">= 6.1.7"])).to eq("; what requires an older version has to change too: the entry of rails in the Gemfile (= 6.1.3)")
   end
 
+  it "does not suggest an update for gems that do not come from a gem server" do
+    suggestion = lambda do |option, source|
+      lock = "#{source}  specs:\n    rack (2.0.8)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack!\n"
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "rack", #{option}\n), "Gemfile.lock" => lock }.merge(advisory_db_files(gem_name: "rack"))
+      with_project(files) do |project_dir|
+        analyzer, parser = build_security_analyzer(project_dir)
+        analyzer.analyze(parser.parse).first.suggestion[/vulnerabilities(.*)/, 1]
+      end
+    end
+
+    expect(suggestion.call('git: "https://example.test/rack.git"', "GIT\n  remote: https://example.test/rack.git\n  revision: abc123\n"))
+      .to eq("; it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes")
+    expect(suggestion.call('path: "vendor/rack"', "PATH\n  remote: vendor/rack\n")).to eq("; it is in a local directory, so change it there")
+  end
+
   it "does not report patched versions" do
     with_project(
       {

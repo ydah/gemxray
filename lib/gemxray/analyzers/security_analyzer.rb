@@ -138,6 +138,9 @@ module GemXray
         needs = fix ? needs_for(gem_entry, fix, gems) : []
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
         suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
+        # Bundler only takes what is there.
+        return "#{suggestion}; it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes" if gemfile_parser.from_git?(gem_entry)
+        return "#{suggestion}; it is in a local directory, so change it there" if gemfile_parser.local?(gem_entry)
         return "#{suggestion}: #{update_command(gem_entry, gems)}" if fix && limits.empty? && needs.empty?
 
         [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements.values, version, known, gems)].compact.join("; ")

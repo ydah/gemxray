@@ -6,6 +6,7 @@
 
 - `scan --ci` may fail because of new `warning` findings of `missing`, such as `OpenStruct.new` with Ruby 4.0. If `.gemxray.yml` sets `ruby_version`, `version` also reports locked gems that do not allow that version.
 - A gem that declares no license, but has a license file with an unusual text, may be a finding of `license` now. Read the file, and accept the gem with `overrides.<gem>.ignore: [license]` if its terms are fine.
+- When `security` finds a vulnerability, it now reads `index.rubygems.org` for its suggestion. If your network blocks that host, gemxray prints a warning, which `--strict` turns into a failure.
 
 ### Added
 
@@ -34,6 +35,7 @@
 - `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated, and passes over the lines of strings and lists there.
 - `deprecated` finds notices below a title with a word such as "config" or a version, as in `# foo-config`, and notices such as "has been replaced by a new gem".
 - `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
+- `security` no longer suggests `bundle update` for gems from Git or a local directory, because that cannot bring them to a fixed version.
 - gemxray stops asking GitHub when it answers that requests come too fast.
 
 ## 0.8.0 (2026-12-26)
