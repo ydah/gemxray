@@ -6,6 +6,8 @@ module GemXray
       HEADER = "🧹 gemxray scan results"
       SEPARATOR = "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
+      # An old version can have dozens, which would hide the other findings. The most severe ones come first.
+      SHOWN_VULNERABILITIES = 5
       COLORS = { danger: 31, warning: 33, info: 36 }.freeze
 
       def initialize(color: false)
@@ -20,10 +22,9 @@ module GemXray
         else
           report.results.each do |result|
             lines << ["#{severity_label(result.severity)} #{result.gem_name} (#{result.type_label})", *result.locations].join(" ")
-            result.reasons.each_with_index do |reason, index|
-              marker = index == result.reasons.length - 1 ? "└─" : "├─"
-              lines << "  #{marker} #{reason.detail}"
-            end
+            *others, last = details_of(result)
+            lines.concat(others.map { |detail| "  ├─ #{detail}" })
+            lines << "  └─ #{last}" if last
             lines << "  → #{result.advice}" if result.advice
             lines << ""
           end
@@ -37,6 +38,13 @@ module GemXray
       end
 
       private
+
+      def details_of(result)
+        hidden = result.reasons.select { |reason| reason.type == :security_vulnerability }.drop(SHOWN_VULNERABILITIES)
+        return result.reasons.map(&:detail) if hidden.length < 2
+
+        [*(result.reasons - hidden).map(&:detail), "#{hidden.length} more vulnerabilities (--format json lists all of them)"]
+      end
 
       def severity_label(severity)
         label = "[#{severity.to_s.upcase}]"

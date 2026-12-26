@@ -85,6 +85,7 @@ Other analyzers:
 - `version` no longer reports default gems that are only for other implementations of Ruby, such as `gem "psych", platforms: :jruby`, or a `zeitwerk` entry with a version requirement.
 - `deprecated` no longer reports gems whose original author handed them over to others, such as `inherited_resources`. It shows a notice to the end of its paragraph, which often names the successor, and finds more kinds of notices, such as `### Status: UNMAINTAINED` or "no longer under active development".
 - A gem with several findings shows the most severe one first.
+- The report in the terminal shows the five most severe vulnerabilities of a gem and the number of the others. The other formats list all of them.
 - `license` and `archive` say what you can do about a finding. If a gem has several licenses, `license` also names those that you allow.
 - `license` accepts more ways to write the name of an allowed license, such as `Apache 2` for `Apache-2.0` and `GPLv2` for `GPL-2.0`.
 - `missing` no longer reports `benchmark` for `require "benchmark/ips"`, which belongs to `benchmark-ips`.

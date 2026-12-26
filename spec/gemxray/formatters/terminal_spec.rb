@@ -37,6 +37,19 @@ RSpec.describe GemXray::Formatters::Terminal do
     expect(described_class.new.render(report).scan(/→ .*/)).to eq(["→ Update rack to 3.0.1"])
   end
 
+  it "shows only the first of many vulnerabilities" do
+    shown = lambda do |count|
+      reasons = (1..count).map { |number| GemXray::Result::Reason.new(type: :security_vulnerability, detail: "CVE-#{number}", severity: :danger) }
+      reasons << GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :warning)
+      results = [GemXray::Result.new(gem_name: "rack", reasons: reasons)]
+      report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results)
+      described_class.new.render(report).scan(/[├└]─ (.*)/).flatten
+    end
+
+    expect(shown.call(6)).to eq(%w[CVE-1 CVE-2 CVE-3 CVE-4 CVE-5 CVE-6 unused])
+    expect(shown.call(7)).to eq([*%w[CVE-1 CVE-2 CVE-3 CVE-4 CVE-5 unused], "2 more vulnerabilities (--format json lists all of them)"])
+  end
+
   it "ends with one command for all gems that can be updated right away" do
     reason = GemXray::Result::Reason.new(type: :security_vulnerability, detail: "x", severity: :danger)
     advice = { "rexml" => "Update: bundle update --conservative rexml; also this", "rails" => "Update rails; what requires an older version",
