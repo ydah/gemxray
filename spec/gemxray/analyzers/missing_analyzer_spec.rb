@@ -110,7 +110,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
         "cloud-core" => { "cloud-core.rb" => "module Cloud\nend\n" },
         "cloud-disk" => { "cloud-disk.rb" => "module Cloud\n  module Disk\n  end\nend\n" },
         "cloud-queue" => { "cloud-queue.rb" => "module Cloud\n  module Queue\n  end\nend\n" },
-        "fetcher" => { "fetcher.rb" => "module Fetcher\nend\n" }
+        "fetcher" => { "fetcher.rb" => "module Fetcher\n  class Client\n  end\nend\n" }
       )
     end
 
@@ -135,6 +135,12 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     it "distinguishes gems that share a namespace" do
       expect(scan_app("Cloud::Disk.new\nCloud.logger\n")).to be_empty
       expect(scan_app("Cloud::Disk.new\nCloud::Queue.new\n").map(&:gem_name)).to eq(["cloud-queue"])
+    end
+
+    it "names the constant that tells the most" do
+      detail = scan_app("Fetcher::Other.new\nFetcher::Client.new\n").first.reasons.first.detail
+
+      expect(detail).to start_with("app/models/item.rb uses Fetcher::Client, ")
     end
 
     it "accepts code that only runs in development or checks for the gem" do

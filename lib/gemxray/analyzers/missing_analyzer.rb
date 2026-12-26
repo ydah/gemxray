@@ -69,10 +69,13 @@ module GemXray
         # carrierwave-aws adds to classes of carrierwave.
         shared = constants_of(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name])
         namespaces.each do |namespace|
-          use = uses.fetch(namespace).find do |constant, path|
-            # Several gems share a namespace such as Aws, so the longest name decides: Aws::SQS
-            match = prefixes_of(constant).find { |prefix| own.include?(prefix) }
-            match && !shared.include?(match) && used_unconditionally?(namespace, path) && !deployed_constants(installed).include?(match)
+          # Several gems share a namespace such as Aws, so the longest name decides: Aws::SQS
+          matches = uses.fetch(namespace).filter_map do |use|
+            match = prefixes_of(use.first).find { |prefix| own.include?(prefix) }
+            [match, use] if match && !shared.include?(match)
+          end
+          _match, use = matches.sort_by.with_index { |(match, _use), index| [-match.length, index] }.find do |match, (_constant, path)|
+            used_unconditionally?(namespace, path) && !deployed_constants(installed).include?(match)
           end
           return use if use && !defined_in_project?(namespace)
         end
