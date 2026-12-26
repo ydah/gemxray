@@ -17,6 +17,11 @@ module GemXray
     # Here, "vendor" is a part of the application, such as a namespace for its suppliers.
     OWN_CODE_PATTERN = %r{(?:\A|/)(?:app|lib)/(?:.*/)?(?:vendor|tmp)\z}.freeze
     PRUNED_ROOT_DIRECTORIES = %w[coverage log public storage].freeze
+    # These hold the scripts of CI services. Other hidden directories, such as .bundle, hold the code of others.
+    CI_DIRECTORIES = %w[.buildkite .circleci .github .gitlab .semaphore].freeze
+    # Settings and fixtures with Ruby in "<%= %>". Translations are left out, because they are large and have none.
+    ERB_FILES = ["{,*/}config/**/*.{yml,yaml}", "{,*/}{spec,test}/fixtures/*.{yml,yaml}"].freeze
+    ERB_PATTERN = /<%(?!#)(.*?)%>/m.freeze
     # Starting a process only pays off when there is enough to read.
     MIN_FILES_PER_PROCESS = 500
     MAX_PROCESSES = 8
@@ -178,6 +183,9 @@ module GemXray
         send\(\s*:require\s*,\s*["']([^"']+)["']
       )
     /x.freeze
+    # "%w[jwt json].each { |name| require name }", also with the list in a constant or with "each(&method(:require))".
+    VARIABLE_REQUIRE_PATTERN = /(?<![.\w:])require[ (]+[a-z_]\w*\b(?![.(])|\bmethod\(:require\)/.freeze
+    LIST_PATTERN = /%w[\[({<]([^\])}>]*)[\])}>]|\[\s*((?:["'][^"'\n]*["']\s*,?\s*)+)\]/.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
     # such as "<%= active_link_to" and "%li= active_link_to".
@@ -311,8 +319,8 @@ module GemXray
       payloads = scan_in_processes(files)
 
       Snapshot.new(
-        requires: collect(payloads, :requires),
-        constants: collect(payloads, :constants),
+        requires: collect(payloads, :requires) | collect(payloads, :listed_requires),
+        constants: collect(payloads, :constants).merge(constants_in_erb),
         dependency_names: collect(payloads, :dependency_names),
         mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
                                                 .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files + plugins_in_files),
@@ -421,7 +429,7 @@ module GemXray
 
     def pruned?(path)
       name = File.basename(path)
-      name.start_with?(".") || path.end_with?("/vendor/bundle") ||
+      (name.start_with?(".") && !CI_DIRECTORIES.include?(name)) || path.end_with?("/vendor/bundle") ||
         (PRUNED_DIRECTORIES.include?(name) && !path.delete_prefix("#{config.project_root}/").match?(OWN_CODE_PATTERN)) ||
         (PRUNED_ROOT_DIRECTORIES.include?(name) && File.dirname(path) == config.project_root)
     end
@@ -434,6 +442,12 @@ module GemXray
 
     def gems_with_files
       GEM_FILES.select { |_name, (path, setting)| root_glob(path).any? { |file| read_source(file).to_s.match?(setting) } }.keys
+    end
+
+    def constants_in_erb
+      root_glob(ERB_FILES).reject { |path| path.include?("/config/locales/") }.flat_map do |path|
+        read_source(path).to_s.scan(ERB_PATTERN).flat_map { |(code)| code.scan(CONSTANT_PATTERN) }
+      end
     end
 
     def plugins_in_files
@@ -453,7 +467,7 @@ module GemXray
       return unless content
 
       extension = File.extname(path)
-      standalone = content.include?("LoadError") || content.start_with?("#!")
+      standalone = content.include?("LoadError") || content.start_with?("#!") || CI_DIRECTORIES.any? { |name| path.include?("/#{name}/") }
       content = strip_comment_lines(content) if ruby_file?(path)
       {
         path: path,
@@ -461,6 +475,7 @@ module GemXray
         method_names: content.scan(METHOD_PATTERN).flatten.uniq,
         matchers: ruby_file?(path) ? content.scan(MATCHER_PATTERN).flatten.uniq - STANDARD_MATCHERS : [],
         requires: extract_requires(content),
+        listed_requires: listed_requires_in(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
         mentions: mentions_in(content, path)
@@ -540,6 +555,12 @@ module GemXray
       File.read(path, encoding: "utf-8").scrub
     rescue SystemCallError
       nil
+    end
+
+    def listed_requires_in(content)
+      return [] unless content.match?(VARIABLE_REQUIRE_PATTERN)
+
+      content.scan(LIST_PATTERN).flat_map { |words, strings| words ? words.split : strings.scan(/["']([^"']+)["']/).flatten }
     end
 
     def extract_requires(content)

@@ -68,6 +68,38 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "finds libraries that are required from a list" do
+      with_project(
+        "Gemfile" => "",
+        "lib/a.rb" => "%w[jwt json].each { |name| require name }\n",
+        "lib/b.rb" => %(["rqrcode", 'net/ldap'].each do |name|\n  require(name)\nend\n),
+        "lib/c.rb" => "LIBS = %w(\n  crack\n  ox\n).freeze\nLIBS.each(&method(:require))\n",
+        "lib/d.rb" => %(NAMES = %w[rack].freeze\nparams.require :user\nrequire "set"\n# require name\n)
+      ) do |dir|
+        expect(described_class.new(build_config(dir)).scan.requires).to contain_exactly("jwt", "json", "rqrcode", "net/ldap", "crack", "ox", "set")
+      end
+    end
+
+    it "reads scripts for CI services, but does not expect the bundle there" do
+      with_project("Gemfile" => "", ".github/scripts/release.rb" => %(require "octokit"\n), ".bundle/ruby/a.rb" => %(require "rack"\n)) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(snapshot.requires).to contain_exactly("octokit")
+        expect(snapshot.required_feature(["octokit"])).to be_nil
+      end
+    end
+
+    it "finds constants in the Ruby code of settings and fixtures" do
+      with_project(
+        "Gemfile" => "",
+        "config/settings/production.yml" => "# Redis\nname: Sidekiq\nstart: <%= Chronic.parse('now') %>\nold: <%# Rack::Utils %>\n",
+        "config/locales/en.yml" => "a: <%= Ox %>\n",
+        "test/fixtures/users.yml" => "one:\n  password: <%= SCrypt::Password.create('x') %>\n"
+      ) do |dir|
+        expect(described_class.new(build_config(dir)).scan.constants).to contain_exactly("Chronic", "SCrypt::Password")
+      end
+    end
+
     it "notes directories that are only linked to the project" do
       with_project("shared/a.rb" => "", "app/Gemfile" => "", "app/lib/b.rb" => "") do |dir|
         links = [["#{dir}/shared", "#{dir}/app/shared"], ["#{dir}/app/lib", "#{dir}/app/same"]]

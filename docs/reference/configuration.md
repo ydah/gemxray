@@ -69,7 +69,7 @@ security:
 | `cache_ttl` | `86400` | Seconds to keep downloaded data in `~/.gemxray/cache`. `0` turns the cache off. gemxray looks for new vulnerabilities every hour. |
 | `version` | `1` | Version of the file format. It has no effect today. |
 
-gemxray scans the whole project except for hidden directories, `node_modules`, `vendor`, and `tmp`. In `app` and `lib`, `vendor` and `tmp` are scanned, because they belong to your code. At the top of the project, it also leaves out `coverage`, `log`, `public`, and `storage`.
+gemxray scans the whole project except for hidden directories, `node_modules`, `vendor`, and `tmp`. The directories of CI services, such as `.github`, are scanned. In `app` and `lib`, `vendor` and `tmp` are scanned, because they belong to your code. At the top of the project, it also leaves out `coverage`, `log`, `public`, and `storage`.
 
 ## Report and CI
 

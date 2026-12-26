@@ -108,6 +108,7 @@ Other analyzers:
 - `clean` removes entries with a line break between `gem(` and the name. Before, it skipped them.
 - `unused` reports `warning` instead of `danger` when a directory with code may not be opened, or is a link to a place outside of the project.
 - `unused` reads directories such as `app/controllers/vendor`. Only `vendor` and `tmp` outside of `app` and `lib` are left out.
+- `unused` finds more uses of gems: libraries that are required from a list, as in `%w[jwt ox].each { |name| require name }`, scripts in the directories of CI services such as `.github`, and Ruby code in the YAML files of `config` and of fixtures.
 - `unused` recognizes `connection.adapter :excon` for versions of Faraday that load such libraries themselves.
 - gemxray treats `gem "rack", groups: [:default, :test]` like a gem without groups.
 - `security` warns when it has to use older data because the current data cannot be downloaded.
