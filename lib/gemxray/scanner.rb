@@ -57,11 +57,10 @@ module GemXray
       http.close
     end
 
-    # Gems of another Gemfile that the code in the directory of the configuration does not use.
-    def unused_names(gemfile_path:)
-      @gemfile_parser = GemfileParser.new(gemfile_path, ruby_version: config.ruby_version)
-      gemfile_parser.expose_bundle
-      build_analyzers([:unused]).first.analyze(gemfile_parser.parse).map(&:gem_name)
+    # For code or versions that are not those of the Gemfile, such as earlier ones.
+    def names_found_by(type, gemfile_parser, gems)
+      @gemfile_parser = gemfile_parser
+      build_analyzers([type]).first.analyze(gems).map(&:gem_name)
     ensure
       http.close
     end

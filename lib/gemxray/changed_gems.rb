@@ -11,6 +11,8 @@ module GemXray
   # The gems that were added, removed, or declared differently since a Git revision, including uncommitted changes.
   # Updates to other versions do not count. Otherwise, each update would bring up findings that have been there before.
   class ChangedGems
+    COMPARED_REASONS = %i[unused version_redundant missing].freeze
+
     attr_reader :names
 
     def initialize(config, since)
@@ -21,7 +23,7 @@ module GemXray
 
     def select(results)
       others = results.reject { |result| changed?(result) }
-      results - (others - caused_by_code(others))
+      results - (others - caused_by_other_changes(others))
     end
 
     def changed?(result)
@@ -42,21 +44,37 @@ module GemXray
       raise Error, "cannot compare with #{since}: #{reason}#{hint}"
     end
 
-    # Code brings up findings as well: the last use of a gem is gone, or a new one needs a gem that is not there.
-    def caused_by_code(results)
-      unused, others = results.partition { |result| result.reasons.any? { |reason| reason.type == :unused } }
-      changed = changed_files("AM").map { |name| "#{Pathname(name).relative_path_from(Pathname(directory_in_repository))} " }
-      missing = others.select { |result| result.reasons.any? { |reason| reason.type == :missing && reason.detail.start_with?(*changed) } }
-      return missing if unused.empty?
+    # The last use of a gem is gone, a new one needs a gem that is not there, or a new version of Ruby or Rails replaces a gem.
+    def caused_by_other_changes(results)
+      return [] if results.none? { |result| result.reasons.any? { |reason| COMPARED_REASONS.include?(reason.type) } }
 
-      # All of these are unused now, so those with a use in the earlier version of the changed files have just lost it.
-      still_unused = with_earlier_files { |config| Scanner.new(config).unused_names(gemfile_path: @config.gemfile_path) }
-      missing + unused.reject { |result| still_unused.include?(result.gem_name) }
+      changed = changed_files("AM").map { |name| "#{Pathname(name).relative_path_from(Pathname(directory_in_repository))} " }
+      with_earlier_files do |earlier_config|
+        now, before = [config, earlier_config].map { |item| GemfileParser.new(item.gemfile_path, ruby_version: item.ruby_version) }
+        now.expose_bundle
+        # What is unused now, but not with the earlier version of the changed files, has just lost its last use.
+        found = Hash.new do |names, analyzer|
+          names[analyzer] = Scanner.new(earlier_config).names_found_by(analyzer, analyzer == :unused ? now : before, now.parse)
+        end
+        results.select do |result|
+          result.reasons.any? do |reason|
+            case reason.type
+            when :unused then !found[:unused].include?(result.gem_name)
+            when :version_redundant then !found[:version].include?(result.gem_name)
+            when :missing then reason.detail.start_with?(*changed) || (result.locations.empty? && minor_version(now) != minor_version(before))
+            end
+          end
+        end
+      end
+    end
+
+    def minor_version(parser)
+      parser.ruby_version[/\A\d+\.\d+/]
     end
 
     # Paths from the top of the repository.
     def changed_files(kinds)
-      stdout, = git("diff", "--name-only", "--no-renames", "--diff-filter=#{kinds}", "-z", base)
+      stdout, = git("-c", "diff.relative=false", "diff", "--name-only", "--no-renames", "--diff-filter=#{kinds}", "-z", base)
       stdout.force_encoding(Encoding::UTF_8).split("\0")
     end
 
@@ -64,9 +82,10 @@ module GemXray
       @directory_in_repository ||= git("rev-parse", "--show-prefix").first.force_encoding(Encoding::UTF_8).chomp
     end
 
-    # Copies only the files that were changed or deleted since then.
+    # Copies only the files that were changed or deleted since then, and those that tell the versions of Ruby and Rails.
     def with_earlier_files
-      names = changed_files("DMT").grep_v(/\n/)
+      version_files = [*[config.gemfile_path, config.lockfile_path].map { |path| File.basename(path) }, ".ruby-version", ".tool-versions"].map { |name| "#{directory_in_repository}#{name}" }
+      names = changed_files("DMT").grep_v(/\n/) | version_files
       stdout, = git("cat-file", "--batch", stdin_data: names.map { |name| "#{base}:#{name}\n" }.join, binmode: true)
       blobs = StringIO.new(stdout)
       Dir.mktmpdir("gemxray") do |directory|
@@ -82,7 +101,10 @@ module GemXray
         end
         root = File.join(directory, directory_in_repository).chomp("/")
         FileUtils.mkdir_p(root)
-        yield config.in_directory(root)
+        earlier_config = config.in_directory(root)
+        # The Gemfile can be new.
+        FileUtils.touch(earlier_config.gemfile_path)
+        yield earlier_config
       end
     end
 

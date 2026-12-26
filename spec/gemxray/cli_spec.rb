@@ -235,7 +235,7 @@ RSpec.describe GemXray::CLI do
 
       expect(code).to eq(1)
       expect(JSON.parse(out.string).fetch("results").map { |finding| finding.fetch("gem_name") }).to eq(%w[new unused])
-      expect(err.string).to eq("Changed since main: a, b, c, d, e, f, g, h, i, j, and 1 more. Affected by changes in the code: unused. Findings for other gems, not shown: 1\n")
+      expect(err.string).to eq("Changed since main: a, b, c, d, e, f, g, h, i, j, and 1 more. Also affected: unused. Findings for other gems, not shown: 1\n")
     end
   end
 

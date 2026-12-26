@@ -91,7 +91,7 @@ module GemXray
       names = first.empty? ? "no gems" : first.join(", ")
       names += ", and #{more.length} more" if more.any?
       caused = results.reject { |result| changed.changed?(result) }.map(&:gem_name)
-      names += ". Affected by changes in the code: #{caused.join(', ')}" if caused.any?
+      names += ". Also affected: #{caused.join(', ')}" if caused.any?
       err.puts("Changed since #{since}: #{names}. Findings for other gems, not shown: #{report.results.length - results.length}")
       report.with_results(results)
     end

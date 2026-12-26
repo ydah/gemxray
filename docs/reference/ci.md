@@ -52,6 +52,7 @@ By default, a pull request also fails because of findings that were there before
 - gems that the pull request adds, removes, or declares differently, and dependencies that come or go with them
 - gems that become unused because the pull request deletes or changes the last code that uses them
 - `missing` gems that a changed file needs
+- gems that you no longer need, or that are `missing`, because the pull request updates Rails or changes the version of Ruby
 
 Change two steps of the workflow above:
 
@@ -71,12 +72,7 @@ Change two steps of the workflow above:
 
 For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target branch before that merge. On your own machine, use the name of the branch, as in `gemxray scan --since origin/main`.
 
-`--since` does not show everything that a pull request can cause:
-
-- Updates to another version do not count, so an update by Dependabot does not fail because of older findings.
-- Findings that a new version of Ruby or Rails brings up are left out, such as gems that you no longer need with it.
-
-So keep a weekly run without `--since` to see all findings.
+Updates to another version of a gem do not count otherwise, so an update by Dependabot does not fail because of older findings. New vulnerabilities also appear without a pull request. So keep a weekly run without `--since` to see all findings.
 
 ## GitHub code scanning
 

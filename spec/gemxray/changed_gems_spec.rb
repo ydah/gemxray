@@ -151,6 +151,29 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "selects findings that a new version of Ruby or Rails causes" do
+    lock = lambda do |rails, ruby|
+      lockfile("same").sub("same (1.0)", "rails (#{rails})\n    foreigner (1.0)") + "\nRUBY VERSION\n   ruby #{ruby}p0\n"
+    end
+    with_project("app/Gemfile" => %w[rails foreigner].map { |name| "gem '#{name}'\n" }.join, "app/Gemfile.lock" => "") do |dir|
+      project = "#{dir}/app"
+      git(dir, "init", "-b", "main")
+      git(dir, "commit", "--allow-empty", "-m", "Start")
+      commit(project, "Gemfile.lock" => lock.call("4.1.0", "3.3.1"))
+      version = GemXray::Result.new(gem_name: "foreigner", reasons: [GemXray::Result::Reason.new(type: :version_redundant, detail: "since Rails 4.2", severity: :warning)])
+      bundled = GemXray::Result.new(gem_name: "csv", reasons: [GemXray::Result::Reason.new(type: :missing, detail: "a.rb requires csv", severity: :warning)])
+      selected = lambda do |rails, ruby|
+        commit(project, "Gemfile.lock" => lock.call(rails, ruby))
+        changed_since(project, "HEAD^1").select([version, bundled]).map(&:gem_name)
+      end
+
+      expect(selected.call("4.2.0", "3.3.1")).to eq(["foreigner"])
+      expect(selected.call("4.2.1", "3.3.2")).to eq([])
+      expect(selected.call("4.2.1", "3.4.0")).to eq(["csv"])
+      expect(changed_since(project, "HEAD~4").select([version])).to eq([version])
+    end
+  end
+
   it "explains that the revision is unknown" do
     with_project("Gemfile" => "") do |dir|
       git(dir, "init", "-b", "main")
