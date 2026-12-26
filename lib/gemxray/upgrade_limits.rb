@@ -22,6 +22,7 @@ module GemXray
       @http = http
       @ruby = ruby
       @rails = rails
+      @releases = {}
     end
 
     # +dependencies+ and +platforms+ are those in the lockfile.
@@ -58,6 +59,11 @@ module GemXray
     def ruby_for_rails(project_ruby)
       releases = rails_releases
       text_of(releases.max_by(&:version).ruby) if releases.any? && releases.none? { |release| allowed?(release.ruby, ruby || project_ruby) }
+    end
+
+    # The newest version that the user can mean, such as 8.0.4 for "8.0".
+    def newest_rails
+      rails_releases.map(&:version).max
     end
 
     def unknown_rails?
@@ -166,6 +172,10 @@ module GemXray
     end
 
     def releases_in_index(name)
+      @releases[name] ||= read_index(name)
+    end
+
+    def read_index(name)
       response = http.get("#{DeprecatedGemFetcher::COMPACT_INDEX}#{name}")
       return [] unless response.success?
 

@@ -257,6 +257,47 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       expect(suggestion.call(%(gem "search"))).to end_with("before the upgrade")
     end
 
+    it "follows what the new Rails needs down to the entry of the Gemfile that rules it out" do
+      lockfile = <<~LOCK
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            actionpack (7.0.8)
+              sanitizer (~> 1.0)
+            parser (1.13.0)
+            rails (7.0.8)
+              actionpack (= 7.0.8)
+            sanitizer (1.5.0)
+              parser (>= 1)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          parser
+          rails
+      LOCK
+      index = {
+        "rails" => "8.0.0 actionpack:= 8.0.0|checksum:a\n",
+        "actionpack" => "8.0.0 sanitizer:~> 1.6|checksum:b\n",
+        "sanitizer" => "1.5.0 parser:>= 1|checksum:c\n1.6.0 parser:~> 1.14|checksum:d\n1.7.0 parser:>= 1.15|checksum:e\n",
+        "parser" => "1.13.0 |checksum:f\n1.14.0 |checksum:g\n1.15.0 |checksum:h\n"
+      }.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new(index))
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      found = lambda do |parser|
+        with_project("Gemfile" => %(gem "rails"\ngem "parser", "#{parser}"\n), "Gemfile.lock" => lockfile) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["version"], rails_version: "8.0")).run.results.map { |result| [result.gem_name, result.reasons.first.detail, result.suggestion] }
+        end
+      end
+
+      expect(found.call("~> 1.13.0")).to eq(
+        [["rails", "Rails 8.0 needs sanitizer ~> 1.6, which needs parser >= 1.15, but the Gemfile requires ~> 1.13.0", "Change the limits of parser in the Gemfile as part of the upgrade"]]
+      )
+      # An older version of the sanitizer is enough for this one.
+      expect(found.call("~> 1.13, < 1.15")).to be_empty
+    end
+
     it "takes the Rails that the project keeps into account" do
       lockfile = <<~LOCK
         GEM

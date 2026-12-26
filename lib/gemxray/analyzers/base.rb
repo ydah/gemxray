@@ -12,6 +12,7 @@ module GemXray
         solid_cache solid_cable tzinfo-data
       ].freeze
       MAX_LISTED_LIMITS = 3
+      MAX_DEPTH_OF_NEEDS = 3
 
       # Reasons why the results may be incomplete.
       attr_reader :warnings
@@ -114,28 +115,62 @@ module GemXray
       def limits_text(limits)
         return if limits.empty?
 
-        listed = limits.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} (#{requirement})" }
+        in_gemfile, others = limits.partition { |source, _requirement| source.end_with?("the Gemfile") }
+        listed = (in_gemfile + others).first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} (#{requirement})" }
         listed << "#{limits.length - listed.length} more" if limits.length > listed.length
         "what requires an older version has to change too: #{listed.join(', ')}"
       end
 
-      # Bundler updates what a new version needs on its own, but not if something else rules that out, and it takes no step back.
+      # What keeps Bundler from installing the new version of a gem.
       # "it also needs ransack >= 4.0, but the Gemfile requires ~> 2.6"
-      def unmet_needs(gem_entry, version, gems, changing_anyway = [])
-        index = UpgradeLimits.new(http: http)
-        index.needs_of(gem_entry.name, version).except(*changing_anyway).filter_map do |name, needed|
-          locked = gemfile_parser.resolved_version(name)
-          next if locked.nil? || needed.satisfied_by?(Gem::Version.new(locked))
+      def unmet_needs(gem_entry, version, gems, changing = [])
+        obstacles_text(obstacles_to(gem_entry.name, version, gems, changing)).values.map { |text| "it also needs #{text}" }
+      end
 
-          versions = index.versions_meeting(name, needed)
-          text = "it also needs #{name} #{needed.as_list.grep_v(/!=/).sort.reverse.join(', ')}"
-          others = requirements_on(name, gems).except(gem_entry.name).reject { |_source, requirement| versions.any? { |item| requirement.satisfied_by?(item) } }
-          if versions.any? && others.any?
-            "#{text}, but #{others.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} requires #{requirement}" }.join(" and ")}"
-          elsif versions.any? && versions.max < Gem::Version.new(locked)
-            "#{text}, but #{locked} is locked, so limit #{name} in the Gemfile, too"
-          end
+      # Maps the gems that stand in the way to a text. The shortest way to each of them is enough.
+      def obstacles_text(obstacles)
+        obstacles.group_by { |needs, _reason| needs.last.first }.transform_values do |ways|
+          needs, reason = ways.min_by { |way, _reason| way.length }
+          "#{needs.map { |need| need.join(' ') }.join(', which needs ')}, but #{reason}"
         end
+      end
+
+      # Maps what stands in the way, as in [["rails-html-sanitizer", "~> 1.6"], ["nokogiri", ">= 1.14"]], to the reason.
+      def obstacles_to(name, version, gems, changing = [], depth: 0)
+        changing |= [name]
+        upgrade_index.needs_of(name, version).except(*changing).filter_map { |needed_name, needed| obstacle(needed_name, needed, gems, changing, depth) }.to_h
+      end
+
+      # Bundler updates what a new version needs on its own, but not if something else rules that out, and it takes no step back.
+      def obstacle(name, needed, gems, changing, depth)
+        locked = gemfile_parser.resolved_version(name)
+        return if locked.nil? || needed.satisfied_by?(Gem::Version.new(locked))
+
+        versions = upgrade_index.versions_meeting(name, needed)
+        return if versions.empty?
+
+        need = [name, needed.as_list.grep_v(/!=/).sort.reverse.join(", ")]
+        others = requirements_on(name, gems).except(*changing).reject { |_source, requirement| versions.any? { |item| requirement.satisfied_by?(item) } }
+        # Bundler may update the other gems as well, so further down only the Gemfile counts.
+        others = others.select { |source, _requirement| source.end_with?("the Gemfile") } if depth.positive?
+        return [[need], others.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} requires #{requirement}" }.join(" and ")] if others.any?
+        return [[need], "#{locked} is locked, so limit #{name} in the Gemfile, too"] if versions.max < Gem::Version.new(locked)
+
+        needs, reason = obstacle_below(name, versions.select { |item| item > Gem::Version.new(locked) }, gems, changing, depth)
+        [[need, *needs], reason] if needs
+      end
+
+      # A version without an obstacle is enough.
+      def obstacle_below(name, versions, gems, changing, depth)
+        return if depth >= MAX_DEPTH_OF_NEEDS
+
+        found = versions.reject(&:prerelease?).sort.reverse.lazy.map { |version| obstacles_to(name, version, gems, changing, depth: depth + 1).first }
+        newest = found.first
+        newest if newest && found.all?
+      end
+
+      def upgrade_index
+        @upgrade_index ||= UpgradeLimits.new(http: http)
       end
 
       def exact_version(value)

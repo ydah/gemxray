@@ -58,7 +58,7 @@ module GemXray
         tree = gemfile_parser.dependency_tree
         # One finding is enough for all gems that change together with Rails.
         locked = locked.except(*UpgradeLimits::RAILS_GEMS - ["rails"]) if locked.key?("rails")
-        [rails_without_ruby(limits, locked, declared)].compact + concurrent_filter_map(locked.to_a) do |name, version|
+        limits_of_rails(limits, locked, declared, gems) + concurrent_filter_map(locked.to_a) do |name, version|
           gem_entry = declared.fetch(name) { GemEntry.new(name: name, version: version.to_s) }
           next if skipped?(gem_entry)
 
@@ -92,18 +92,21 @@ module GemXray
         GemfileParser::DependencyEdge.new(name: edge.name, requirement: overridden(edge.name, { edge.name => edge.requirement }).values.first)
       end
 
-      def rails_without_ruby(limits, locked, declared)
-        names = UpgradeLimits::RAILS_GEMS & locked.keys
+      # What the new version of Rails itself needs.
+      def limits_of_rails(limits, locked, declared, gems)
+        names = UpgradeLimits::RAILS_GEMS & gemfile_parser.locked_versions.keys
         name = names.find { |gem_name| declared.key?(gem_name) } || names.first
-        required = limits.ruby_for_rails(gemfile_parser.ruby_version) if name && config.rails_version
         gem_entry = declared.fetch(name) { GemEntry.new(name: name) }
-        return if required.nil? || skipped?(gem_entry)
+        return [] if name.nil? || config.rails_version.nil? || skipped?(gem_entry)
 
-        build_result(
-          gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning,
-          detail: "Rails #{config.rails_version} requires Ruby #{required}, which rules out Ruby #{gemfile_parser.ruby_version}",
-          suggestion: "Update Ruby before Rails"
-        )
+        required = limits.ruby_for_rails(gemfile_parser.ruby_version)
+        ruby = ["requires Ruby #{required}, which rules out Ruby #{gemfile_parser.ruby_version}", "Update Ruby before Rails"] if required
+        target = limits.newest_rails
+        found = target && target > Gem::Version.new(locked[name]) ? names.map { |gem_name| obstacles_to(gem_name, target, gems, UpgradeLimits::RAILS_GEMS, depth: 1) }.reduce(:merge) : {}
+        others = obstacles_text(found).map { |blocker, text| ["needs #{text}", "Change the limits of #{blocker} in the Gemfile as part of the upgrade"] }
+        [ruby, *others].compact.map do |detail, suggestion|
+          build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: "Rails #{config.rails_version} #{detail}", suggestion: suggestion)
+        end
       end
 
       def blocked_result(gem_entry, version, limits, fix, notes, gems)
