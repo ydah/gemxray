@@ -111,6 +111,8 @@ Other analyzers:
 - `unused` reads directories such as `app/controllers/vendor`. Only `vendor` and `tmp` outside of `app` and `lib` are left out.
 - `unused` finds more uses of gems: libraries that are required from a list, as in `%w[jwt ox].each { |name| require name }`, or loaded with `autoload`, `load`, or `ruby -rjwt`, classes in the settings below `config`, as in `parser: RRule::Rule`, scripts in the directories of CI services such as `.github` and `.ci`, and Ruby code in the YAML files of `config` and of fixtures.
 - `unused` recognizes `connection.adapter :excon` for versions of Faraday that load such libraries themselves.
+- `missing` prints a warning when there is no lockfile. Before, it reported nothing without a word.
+- `missing` skips files that check `RUBY_VERSION`, and the templates of generators.
 - `redundant` no longer reports a gem when the other gem that installs it is limited to some platforms, or left out with `install_if`.
 - gemxray treats `gem "rack", groups: [:default, :test]` like a gem without groups.
 - `security` warns when it has to use older data because the current data cannot be downloaded.

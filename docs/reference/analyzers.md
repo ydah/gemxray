@@ -74,7 +74,7 @@ gemxray takes the Ruby version from the lockfile, `.ruby-version`, or `.tool-ver
 
 ## missing
 
-Reports a `require` that will fail. Over time, Ruby turns parts of its standard library into bundled gems, such as csv in Ruby 3.4. Under Bundler, you can only require those if the lockfile contains them.
+Reports a `require` that will fail. Over time, Ruby turns parts of its standard library into bundled gems, such as csv in Ruby 3.4. Under Bundler, you can only require those if the lockfile contains them. Files that rescue `LoadError` or check `RUBY_VERSION` are left out.
 
 ```text
 [WARNING] csv (missing)
@@ -98,7 +98,7 @@ For this, gemxray reads the Ruby files in `app` and `config/initializers`, as we
 
 **Severity.** `warning`.
 
-**What to do.** Add the gem to your Gemfile, or move it out of the group. This analyzer needs a lockfile.
+**What to do.** Add the gem to your Gemfile, or move it out of the group. This analyzer needs a lockfile, and prints a warning without one.
 
 ## security
 
