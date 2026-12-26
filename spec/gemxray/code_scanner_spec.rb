@@ -208,7 +208,7 @@ RSpec.describe GemXray::CodeScanner do
 
         expect(%w[in_autoload in_load in_variable in_string].select { |name| snapshot.require_used?(name) }).to eq(%w[in_autoload in_load in_variable])
         expect(%w[in_command in-lookup in-compose in_string].select { |name| snapshot.mentioned?(name) }).to eq(%w[in_command in-lookup in-compose])
-        expect(snapshot.required_feature(%w[in_autoload in_variable])).to be_nil
+        expect(snapshot.required_feature(%w[in_variable])).to be_nil
       end
     end
 

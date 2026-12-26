@@ -36,6 +36,17 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan(files).map(&:gem_name)).to contain_exactly("net-smtp", "bigdecimal")
   end
 
+  it "reads calls of autoload" do
+    stub_installed_gems("csv" => { "csv.rb" => "" })
+    names = ->(code, **files) { scan({ "lib/export.rb" => "#{code}\n" }.merge(files)).map(&:gem_name) }
+
+    expect(names.call(%(autoload :CSV, "csv"))).to eq(["csv"])
+    expect(names.call(%(module Export\n  autoload(:SMTP, "net/smtp") if true\nend))).to eq(["net-smtp"])
+    expect(names.call(%(autoload :CSV, "export/csv"\nautoload :Table, File.join(__dir__, "csv")))).to be_empty
+    expect(names.call(%(# autoload :CSV, "csv"\nputs 'autoload :CSV, "csv"'))).to be_empty
+    expect(names.call(%(autoload :CSV, "csv"), "lib/csv.rb" => "")).to be_empty
+  end
+
   it "leaves out features of other gems with a similar name" do
     stub_installed_gems("csv" => { "csv.rb" => "", "csv/table.rb" => "" })
 

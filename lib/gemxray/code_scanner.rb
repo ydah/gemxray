@@ -208,6 +208,8 @@ module GemXray
     # A line such as "jwt json". Most sentences have other characters as well.
     LIST_OF_NAMES_PATTERN = %r{\A[\w/.,;|\s-]+\z}.freeze
     LOAD_PATTERN = /\b(?:autoload[\s(]+[:"']\w+["']?\s*,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
+    # autoload :CSV, "csv"
+    AUTOLOAD_PATTERN = /\bautoload[ \t(]+:\w+\s*,\s*["']([^"'\n]+)["']/.freeze
     # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
     # Other commands have an option "-r" as well. They end where another command can start.
     COMMAND_REQUIRE_PATTERN = %r{(?<![\w-])(?:cp|scp|rsync|rm|grep|egrep|rg|zip|diff|chmod|chown)[ \t](?:(?!\bruby\b|\$\()[^\n;|&"'`])*|[\s"'=]-r[ "',]*([a-z][\w/-]*)}.freeze
@@ -318,8 +320,9 @@ module GemXray
         return true unless File.extname(path) == ".rb"
 
         tokens = CodeScanner.tokens(path).reject { |token| token[1] == :on_sp }
-        tokens.each_cons(4).any? do |call|
-          call[0][1..2] == [:on_ident, "require"] && call.any? { |token| token[1..2] == [:on_tstring_content, feature] }
+        tokens.each_with_index.any? do |(_position, type, text), index|
+          length = { "require" => 3, "autoload" => 6 }[text] if type == :on_ident
+          length && tokens[index + 1, length].any? { |token| token[1..2] == [:on_tstring_content, feature] }
         end
       end
 
@@ -663,7 +666,7 @@ module GemXray
     end
 
     def extract_requires(content)
-      content.scan(REQUIRE_PATTERN).map { |left, right| left || right }.compact
+      content.scan(REQUIRE_PATTERN).map { |left, right| left || right }.compact + content.scan(AUTOLOAD_PATTERN).flatten
     end
   end
 end
