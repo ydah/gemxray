@@ -253,6 +253,48 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(suggestion.call(%(gem "rails", "6.1.3"), [">= 6.1.7"])).to eq("; what requires an older version has to change too: the entry of rails in the Gemfile (= 6.1.3)")
   end
 
+  it "leaves out limits of gems that Bundler updates as well" do
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          core (1.0.0)
+          pages (1.0.0)
+            core (= 1.0.0)
+            views (= 1.0.0)
+          theme (1.0.0)
+            pages (< 2)
+          views (1.0.0)
+            core (= 1.0.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        pages
+        theme
+    LOCK
+    index = {
+      "core" => "1.0.0 |checksum:a\n2.0.0 |checksum:b\n",
+      "pages" => "1.0.0 core:= 1.0.0,views:= 1.0.0|checksum:c\n2.0.0 core:= 2.0.0,views:= 2.0.0|checksum:d\n",
+      "theme" => "1.0.0 pages:< 2|checksum:e\n1.1.0 pages:< 3|checksum:f\n",
+      "views" => "1.0.0 core:= 1.0.0|checksum:g\n2.0.0 core:= 2.0.0|checksum:h\n"
+    }.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }
+    suggestion = lambda do |theme|
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "pages"\n#{theme}\n), "Gemfile.lock" => lock }
+              .merge(advisory_db_files(gem_name: "pages", patched_versions: [">= 2.0.0"]))
+      with_project(files) do |project_dir|
+        config = build_config(project_dir, only: ["security"], security: { advisory_db_path: File.join(project_dir, "advisory-db") })
+        allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new(index))
+        allow(http).to receive_messages(close: nil, failure_messages: [])
+        GemXray::Scanner.new(config).run.results.first.suggestion[/vulnerabilities(.*)/, 1]
+      end
+    end
+
+    expect(suggestion.call(%(gem "theme"))).to eq(": bundle update --conservative pages")
+    expect(suggestion.call(%(gem "theme", "~> 1.0.0"))).to eq("; what requires an older version has to change too: the entry of theme in the Gemfile (~> 1.0.0)")
+  end
+
   it "does not suggest an update for gems that do not come from a gem server" do
     suggestion = lambda do |option, source|
       lock = "#{source}  specs:\n    rack (2.0.8)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack!\n"

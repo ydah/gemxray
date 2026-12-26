@@ -103,7 +103,7 @@ module GemXray
         ruby = ["requires Ruby #{required}, which rules out Ruby #{gemfile_parser.ruby_version}", "Update Ruby before Rails"] if required
         target = limits.newest_rails
         found = target && target > Gem::Version.new(locked[name]) ? names.map { |gem_name| obstacles_to(gem_name, target, gems, UpgradeLimits::RAILS_GEMS, depth: 1) }.reduce(:merge) : {}
-        others = obstacles_text(found).map { |blocker, text| ["needs #{text}", "Change the limits of #{blocker} in the Gemfile as part of the upgrade"] }
+        others = obstacles_text(found).values.map { |text| ["needs #{text}", "Change that limit in the Gemfile as part of the upgrade"] }
         [ruby, *others].compact.map do |detail, suggestion|
           build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: "Rails #{config.rails_version} #{detail}", suggestion: suggestion)
         end
@@ -138,7 +138,7 @@ module GemXray
       def limits_below(version, gem_entry, gems)
         return {} unless newer?(version, gem_entry)
 
-        requirements_on(gem_entry.name, gems).except(*UpgradeLimits::RAILS_GEMS).reject { |_source, requirement| requirement.satisfied_by?(version) }
+        lasting(requirements_on(gem_entry.name, gems).except(*UpgradeLimits::RAILS_GEMS), [gem_entry.name], [version], gems)
       end
 
       def newer?(version, gem_entry)

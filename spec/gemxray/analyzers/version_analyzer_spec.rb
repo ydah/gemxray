@@ -292,7 +292,7 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
 
       expect(found.call("~> 1.13.0")).to eq(
-        [["rails", "Rails 8.0 needs sanitizer ~> 1.6, which needs parser >= 1.15, but the Gemfile requires ~> 1.13.0", "Change the limits of parser in the Gemfile as part of the upgrade"]]
+        [["rails", "Rails 8.0 needs sanitizer ~> 1.6, which needs parser >= 1.15, but the Gemfile requires ~> 1.13.0", "Change that limit in the Gemfile as part of the upgrade"]]
       )
       # An older version of the sanitizer is enough for this one.
       expect(found.call("~> 1.13, < 1.15")).to be_empty

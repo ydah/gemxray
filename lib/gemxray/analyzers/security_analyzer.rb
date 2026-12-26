@@ -134,7 +134,7 @@ module GemXray
       end
 
       def suggestion_for(gem_entry, fix, requirements, version, known, gems)
-        limits = fix ? requirements.reject { |_source, requirement| requirement.satisfied_by?(fix) } : {}
+        limits = fix ? lasting(requirements, released_together([gem_entry.name]), [fix], gems) : {}
         needs = fix ? needs_for(gem_entry, fix, gems) : []
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
         suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
@@ -143,7 +143,7 @@ module GemXray
         return "#{suggestion}; it is in a local directory, so change it there" if gemfile_parser.local?(gem_entry)
         return "#{suggestion}: #{update_command(gem_entry, gems)}" if fix && limits.empty? && needs.empty?
 
-        [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements.values, version, known, gems)].compact.join("; ")
+        [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements, version, known, gems)].compact.join("; ")
       end
 
       # The gems of Rails need each other in the same version, which their limits tell already. One of them is enough for other gems.
@@ -158,8 +158,9 @@ module GemXray
       # What an update achieves that changes nothing else.
       def partial_fix(gem_entry, requirements, version, known, gems)
         current = Gem::Version.new(version)
-        allowed = known.flat_map(&:named_fixes).select do |fix|
-          fix > current && !fix.prerelease? && requirements.all? { |requirement| requirement.satisfied_by?(fix) } && needs_for(gem_entry, fix, gems).empty?
+        released = released_together([gem_entry.name])
+        allowed = known.flat_map(&:named_fixes).uniq.select do |fix|
+          fix > current && !fix.prerelease? && lasting(requirements, released, [fix], gems).empty? && needs_for(gem_entry, fix, gems).empty?
         end
         before, after = [[current], allowed].map { |versions| versions.map { |item| known.count { |advisory| advisory.vulnerable?(item) } }.min }
         return unless after && after < before
@@ -176,10 +177,12 @@ module GemXray
       # What limits the gem and those that Bundler updates with it. "rails" 6.1.3 requires "activerecord" 6.1.3, but that limits nothing.
       def requirements_on_release(gem_name, gems)
         released = released_together([gem_name])
-        released.map do |name|
+        all = released.map do |name|
           requirements = requirements_on(name, gems).except(*released)
           name == gem_name ? requirements : requirements.transform_keys { |source| source.sub(/\Athe Gemfile\z/, "the entry of #{name} in the Gemfile") }
-        end.reduce { |all, requirements| all.merge(requirements) { |_source, *both| Gem::Requirement.new(both.flat_map(&:as_list)) } }
+        end.reduce { |merged, requirements| merged.merge(requirements) { |_source, *both| Gem::Requirement.new(both.flat_map(&:as_list)) } }
+        # The entry of "rails" matters more than the gems that it brings.
+        all.partition { |source, _requirement| source.end_with?("the Gemfile") }.flatten(1).to_h
       end
 
       # The gem, and those that require exactly their own version of it.

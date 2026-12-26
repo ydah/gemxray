@@ -112,11 +112,26 @@ module GemXray
         requirements.transform_values { |requirement| override.apply_to(requirement) }
       end
 
+      # The requirements that rule all these versions out and that Bundler cannot change by updating the gem that has them.
+      # ponytail: looks at the entry of that gem in the Gemfile, but not at what limits it elsewhere.
+      def lasting(requirements, names, versions, gems)
+        requirements.reject { |_source, requirement| versions.any? { |version| requirement.satisfied_by?(version) } }.filter_map do |source, requirement|
+          gem_entry = gems.find { |entry| entry.name == source } || GemEntry.new(name: source)
+          locked = gemfile_parser.resolved_version(source)
+          next [source, requirement] if locked.nil? || !gemfile_parser.from_rubygems_org?(gem_entry)
+
+          newer = upgrade_index.versions_allowing(source, Gem::Version.new(locked), names, versions, gemfile_parser.ruby_version)
+          next [source, requirement] if newer.empty?
+
+          limit = requirements_on(source, gems).find { |origin, _limit| origin.end_with?("the Gemfile") }&.last
+          ["the entry of #{source} in the Gemfile", limit] if limit && newer.none? { |version| limit.satisfied_by?(version) }
+        end.to_h
+      end
+
       def limits_text(limits)
         return if limits.empty?
 
-        in_gemfile, others = limits.partition { |source, _requirement| source.end_with?("the Gemfile") }
-        listed = (in_gemfile + others).first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} (#{requirement})" }
+        listed = limits.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} (#{requirement})" }
         listed << "#{limits.length - listed.length} more" if limits.length > listed.length
         "what requires an older version has to change too: #{listed.join(', ')}"
       end
@@ -150,8 +165,8 @@ module GemXray
         return if versions.empty?
 
         need = [name, needed.as_list.grep_v(/!=/).sort.reverse.join(", ")]
-        others = requirements_on(name, gems).except(*changing).reject { |_source, requirement| versions.any? { |item| requirement.satisfied_by?(item) } }
-        # Bundler may update the other gems as well, so further down only the Gemfile counts.
+        others = lasting(requirements_on(name, gems).except(*changing), [name], versions, gems)
+        # The way down is only a guess at the versions that Bundler takes, so only the Gemfile counts there.
         others = others.select { |source, _requirement| source.end_with?("the Gemfile") } if depth.positive?
         return [[need], others.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} requires #{requirement}" }.join(" and ")] if others.any?
         return [[need], "#{locked} is locked, so limit #{name} in the Gemfile, too"] if versions.max < Gem::Version.new(locked)

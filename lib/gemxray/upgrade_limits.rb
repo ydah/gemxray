@@ -81,6 +81,14 @@ module GemXray
       release ? release.dependencies : {}
     end
 
+    # Newer versions that allow one of these versions of each of the names, or no longer need them.
+    def versions_allowing(name, after, names, versions, project_ruby)
+      releases_in_index(name).select do |release|
+        release.version > after && !release.version.prerelease? && allowed?(release.ruby, project_ruby) &&
+          release.dependencies.slice(*names).values.all? { |requirement| versions.any? { |version| requirement.satisfied_by?(version) } }
+      end.map(&:version)
+    end
+
     def versions_meeting(name, requirement)
       releases_in_index(name).map(&:version).select { |version| requirement.satisfied_by?(version) }
     end
