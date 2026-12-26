@@ -34,6 +34,7 @@ module GemXray
         end
         edited_paths = edits.map { |_result, location| path_of(location) }.uniq
         edited_paths.each { |path| check_syntax(path, files[path]) }
+        check_other_gems(files[gemfile_path], removable.map(&:gem_name)) if edited_paths == [gemfile_path]
         edited_paths.each { |path| write(path, files[path], backup: backup) } unless dry_run
 
         EditResult.new(
@@ -86,6 +87,19 @@ module GemXray
         return if Ripper.sexp(lines.join) || Ripper.sexp(File.read(path, encoding: "utf-8")).nil?
 
         raise Error, "#{path} was not changed, because it would no longer be valid Ruby; remove the gems by hand"
+      end
+
+      # For example, "gem 'a', (version = '1')" also sets a variable for the next lines.
+      def check_other_gems(lines, removed)
+        parser = GemfileParser.new(gemfile_path)
+        before, after = [nil, lines.join].map do |contents|
+          parser.dependencies(contents)&.reject { |dependency| removed.include?(dependency.name) }
+                &.map { |dependency| [dependency.name, dependency.requirement.to_s, dependency.groups, dependency.platforms] }
+        end
+        return if before.nil? || before == after
+
+        affected = ": #{(before - after).map(&:first).uniq.join(', ')}" if after
+        raise Error, "#{gemfile_path} was not changed, because that would affect other gems#{affected}; remove the gems by hand"
       end
 
       def write(path, lines, backup:)

@@ -105,6 +105,24 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "changes nothing if that would affect other gems" do
+    {
+      %(gem "alpha", (v = "1.0")\ngem "beta", v\n) => /affect other gems;/,
+      %(names = []\ngem "alpha", **(names << "beta") && {}\ngem "gamma"\nnames.each { |name| gem name }\n) => /affect other gems: beta;/
+    }.each do |source, message|
+      with_project("Gemfile" => source) do |project_dir|
+        path = File.join(project_dir, "Gemfile")
+        result = GemXray::Result.new(gem_name: "alpha", gemfile_line: source.lines.index { |line| line.include?("alpha") } + 1, reasons: [], severity: :danger)
+
+        [true, false].each do |dry_run|
+          expect { described_class.new(path).apply([result], dry_run: dry_run, comment: false) }.to raise_error(GemXray::Error, message)
+        end
+        expect(File.read(path)).to eq(source)
+        expect(Dir.children(project_dir)).to eq(["Gemfile"])
+      end
+    end
+  end
+
   it "changes nothing if the result would not be valid Ruby" do
     source = %(true &&\n  gem("alpha")\ngem "beta"\n)
     with_project("Gemfile" => source) do |project_dir|

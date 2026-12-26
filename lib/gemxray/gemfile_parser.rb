@@ -48,7 +48,8 @@ module GemXray
 
     # What Bundler makes of the Gemfile, or of an earlier version of it. Nil if that fails.
     def dependencies(contents = nil)
-      evaluate_gemfile(contents).dependencies
+      # The scan already showed the warnings of Bundler.
+      Bundler.ui.silence { evaluate_gemfile(contents).dependencies }
     rescue StandardError
       nil
     end
