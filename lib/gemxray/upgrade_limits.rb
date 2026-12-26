@@ -23,6 +23,7 @@ module GemXray
       @ruby = ruby
       @rails = rails
       @releases = {}
+      @requirements = {}
     end
 
     # +dependencies+ and +platforms+ are those in the lockfile.
@@ -201,8 +202,9 @@ module GemXray
       Release.new(Gem::Version.new(match[:version]), match[:platform], dependencies.transform_values { |text| requirement(text) }, requirement(conditions["ruby"]))
     end
 
+    # An index repeats the same few requirements for hundreds of versions.
     def requirement(text)
-      Gem::Requirement.new(text.to_s.empty? ? ">= 0" : text.split("&"))
+      @requirements[text] ||= Gem::Requirement.new(text.to_s.empty? ? ">= 0" : text.split("&"))
     rescue Gem::Requirement::BadRequirementError
       Gem::Requirement.default
     end

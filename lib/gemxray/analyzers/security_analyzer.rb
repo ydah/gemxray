@@ -94,9 +94,9 @@ module GemXray
 
       # A version that fixes one advisory may be affected by another. Those that need no other change come first.
       def lowest_fix(version, advisories, requirements)
-        candidates = advisories.flat_map(&:named_fixes).select { |fix| fix > Gem::Version.new(version) }
-        candidates.reject { |fix| advisories.any? { |advisory| advisory.vulnerable?(fix) } }
-                  .min_by { |fix| [requirements.count { |requirement| !requirement.satisfied_by?(fix) }.clamp(0, 1), fix.prerelease? ? 1 : 0, fix] }
+        candidates = advisories.flat_map(&:named_fixes).uniq.select { |fix| fix > Gem::Version.new(version) }
+        candidates.sort_by { |fix| [requirements.count { |requirement| !requirement.satisfied_by?(fix) }.clamp(0, 1), fix.prerelease? ? 1 : 0, fix] }
+                  .find { |fix| advisories.none? { |advisory| advisory.vulnerable?(fix) } }
       end
 
       # Advisories name the first fixed version, which may be a prerelease of a version that is out by now.

@@ -88,10 +88,9 @@ module GemXray
       end
 
       def requirement_satisfied?(requirement, version)
-        parts = requirement.to_s.split(",").map(&:strip).reject(&:empty?)
-        return false if parts.empty?
-
-        parts.all? { |part| Gem::Requirement.new(part).satisfied_by?(version) }
+        @parsed ||= {}
+        parts = @parsed[requirement] ||= requirement.to_s.split(",").map(&:strip).reject(&:empty?).map { |part| Gem::Requirement.new(part) }
+        parts.any? && parts.all? { |part| part.satisfied_by?(version) }
       end
     end
 
