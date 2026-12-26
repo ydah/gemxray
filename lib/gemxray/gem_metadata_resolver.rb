@@ -47,7 +47,7 @@ module GemXray
 
     def initialize(cache_dir: Cache.directory("gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
-                   remote_fetcher: Gem::RemoteFetcher.fetcher, unpublished: [], github_revisions: {}, http: HttpClient.new)
+                   remote_fetcher: nil, unpublished: [], github_revisions: {}, http: HttpClient.new)
       @cache_dir = cache_dir
       @spec_fetcher = spec_fetcher
       @remote_fetcher = remote_fetcher
@@ -57,6 +57,7 @@ module GemXray
       @http = http
       @profiles = {}
       @unreachable = []
+      @fetchers = Queue.new
       @spec_lookup = Mutex.new
       @gem_locks = Hash.new { |locks, gem_name| locks[gem_name] = Mutex.new }
       @gem_locks_guard = Mutex.new
@@ -328,9 +329,25 @@ module GemXray
     def download(spec, source_uri)
       # RubyGems silently downloads into the user's gem directory when the target does not exist.
       FileUtils.mkdir_p(cache_download_dir)
-      unpack_gem(spec, remote_fetcher.download(spec, source_uri, cache_download_dir))
+      unpack_gem(spec, with_fetcher { |fetcher| fetcher.download(spec, source_uri, cache_download_dir) })
     ensure
       FileUtils.rm_f(File.join(cache_download_dir, "cache", spec.file_name))
+    end
+
+    # A fetcher only has a single connection, so that threads sharing one would wait for each other.
+    def with_fetcher
+      return yield remote_fetcher if remote_fetcher
+
+      fetcher = idle_fetcher || Gem::RemoteFetcher.new(Gem.configuration[:http_proxy])
+      yield fetcher
+    ensure
+      @fetchers << fetcher if fetcher
+    end
+
+    def idle_fetcher
+      @fetchers.pop(true)
+    rescue ThreadError
+      nil
     end
 
     def exact_version?(value)

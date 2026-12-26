@@ -177,6 +177,27 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "downloads several gems at the same time, each over a connection of its own" do
+    Dir.mktmpdir("gem-metadata") do |dir|
+      paths = %w[gem_a gem_b].to_h { |name| [name, build_remote_gem(dir, name, "1.0.0").first] }
+      started = Queue.new
+      allow(Gem::RemoteFetcher).to receive(:new) do
+        instance_double(Gem::RemoteFetcher).tap do |fetcher|
+          allow(fetcher).to receive(:download) do |spec, *|
+            started << spec.name
+            sleep 0.01 until started.size == 2
+            paths.fetch(spec.name)
+          end
+        end
+      end
+      resolver = described_class.new(cache_dir: File.join(dir, "cache"))
+
+      found = Timeout.timeout(5) { paths.keys.map { |name| Thread.new { resolver.require_paths_for(name, version_requirement: "1.0.0") } }.map(&:value) }
+      expect(found).to eq([["gem_a"], ["gem_b"]])
+      expect(Gem::RemoteFetcher).to have_received(:new).twice
+    end
+  end
+
   it "downloads a gem once when several threads ask for it" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")

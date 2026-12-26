@@ -240,13 +240,13 @@ RSpec.configure do |config|
     allow(Net::HTTP).to receive(:get_response).and_raise(offline)
     # Specs provide the packages of gems without a server.
     allow(GemXray::HttpClient).to receive(:answers?).and_return(true)
-    allow(Gem::RemoteFetcher).to receive(:fetcher).and_return(
+    allow(Gem::RemoteFetcher).to receive_messages(%i[fetcher new].product([
       instance_double(Gem::RemoteFetcher).tap do |fetcher|
         failure = Gem::RemoteFetcher::FetchError.new(offline.message, "https://rubygems.org/")
         allow(fetcher).to receive(:download).and_raise(failure)
         allow(fetcher).to receive(:fetch_path).and_raise(failure)
       end
-    )
+    ]).to_h)
     allow(Gem::SpecFetcher).to receive(:fetcher).and_return(
       instance_double(Gem::SpecFetcher, spec_for_dependency: [[], [Gem::SourceFetchProblem.new(nil, offline)]])
     )
