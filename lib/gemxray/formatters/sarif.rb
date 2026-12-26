@@ -40,12 +40,16 @@ module GemXray
           runs: [{
             tool: { driver: { name: "gemxray", version: report.version, informationUri: GUIDE, rules: RULES.keys.map { |type| rule(type) } } },
             invocations: [{ executionSuccessful: true, toolExecutionNotifications: report.warnings.map { |text| notification(text) } }],
-            results: report.results.flat_map { |result| result.reasons.group_by(&:type).map { |type, reasons| finding(result, type, reasons) } }
+            results: findings(report)
           }]
         )
       end
 
       private
+
+      def findings(report)
+        report.results.flat_map { |result| result.reasons.group_by(&:type).map { |type, reasons| finding(result, type, reasons) } }
+      end
 
       def rule(type)
         analyzer, title = RULES.fetch(type)

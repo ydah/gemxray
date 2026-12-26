@@ -23,6 +23,7 @@
 - When a gem cannot be updated to a version without known vulnerabilities yet, `security` tells how many of them an update within the current limits fixes.
 - With the new setting `security.danger_cvss: 7.0`, vulnerabilities with a lower CVSS score are only a `warning`. `scan --ci --fail-on danger` then fails for serious ones only.
 - `security` shows the CVSS score of each vulnerability, such as `CVSS 9.8 critical`, and lists the most severe ones first. JSON and YAML reports have the score as `cvss`.
+- `--format gitlab` prints a Code Quality report, which GitLab shows in merge requests.
 - `--format sarif` prints a report that GitHub code scanning and other tools can import.
 - `licenses --all` includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.
 - `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, ISC, MPL-2.0, and WTFPL. Before, gems such as `standard` counted as unknown.

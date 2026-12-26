@@ -90,6 +90,23 @@ Annotations belong to a single run. To keep track of findings and dismiss them o
 
 The job also needs the permission `security-events: write`. When you dismiss a vulnerable gem, a vulnerability that is found later still opens a new alert.
 
+## GitLab
+
+`--format gitlab` prints a [Code Quality report](https://docs.gitlab.com/ci/testing/code_quality/). GitLab compares it with the report of the target branch, and shows what is new in the merge request:
+
+```yaml
+gemxray:
+  image: ruby:3.4
+  script:
+    - gem install gemxray
+    - gemxray scan --format gitlab > gl-code-quality-report.json
+  artifacts:
+    reports:
+      codequality: gl-code-quality-report.json
+```
+
+A `danger` is `critical` there, a `warning` is `major`, and an `info` is `info`. The job has to run on the target branch as well, or there is nothing to compare with. To fail the job, add `--ci --fail-on danger` to the command and `when: always` to `artifacts`.
+
 ## Other CI services
 
 Only the exit status matters, so any service works:

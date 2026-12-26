@@ -13,6 +13,7 @@ Select a format with `--format` or the `format` setting.
 | `yaml` | The same data as `json`, in YAML. |
 | `github` | Annotations in GitHub Actions. |
 | `sarif` | GitHub code scanning and other tools that import SARIF. |
+| `gitlab` | [Merge requests in GitLab](../ci/#gitlab). |
 | `overrides` | Settings that ignore the current findings. |
 
 The report goes to standard output. Warnings about the run itself, such as a failed request, go to standard error.
