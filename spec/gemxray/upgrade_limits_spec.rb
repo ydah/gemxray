@@ -61,6 +61,20 @@ RSpec.describe GemXray::UpgradeLimits do
     expect(limits_of(["ruby"], edge.call("= 8.0.1"), rails: "8.1").length).to eq(1)
   end
 
+  it "tells which Ruby a version of Rails needs" do
+    lines = "7.1.0 |checksum:a,ruby:>= 2.7.0\n8.0.1 |checksum:b,ruby:>= 3.2.0\n8.0.0 |checksum:c,ruby:>= 3.2.0\n"
+    required = lambda do |rails, project_ruby, **targets|
+      described_class.new(http: FakeHttp.new("https://index.rubygems.org/info/rails" => lines), rails: rails, **targets).ruby_for_rails(project_ruby)
+    end
+
+    expect(required.call("8.0", "3.1.6")).to eq(">= 3.2.0")
+    expect(required.call("8.0.1", "3.4.1", ruby: "3.1")).to eq(">= 3.2.0")
+    expect(required.call("8.0", "3.1.6", ruby: "3.4")).to be_nil
+    expect(required.call("8.0", "3.2.0")).to be_nil
+    expect(required.call("7.1", "3.1.6")).to be_nil
+    expect(required.call("9.0", "3.1.6")).to be_nil
+  end
+
   it "names a version that needs a newer Ruby than the project has" do
     find = ->(**targets) { described_class.new(http: http, **targets).version_for_newer_ruby("some_gem", "1.0.0", ["ruby"], "3.3") }
 

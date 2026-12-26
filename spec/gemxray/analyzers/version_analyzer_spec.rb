@@ -134,6 +134,11 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
           "Update tables to 2.0.0, the lowest version that allows Rails 8.0; update it as part of the upgrade, because it rules out your current Ruby or Rails"
         )
 
+        http.routes["https://index.rubygems.org/info/rails"] = "8.0.0 |checksum:a,ruby:>= 3.4\n"
+        rails = report.call(rails_version: "8.0").results.find { |entry| entry.gem_name == "rails" }
+        expect(rails).to have_attributes(suggestion: "Update Ruby before Rails", severity: :warning, cleanup_candidate?: false)
+        expect(rails.reasons.map(&:detail)).to eq(["Rails 8.0 requires Ruby >= 3.4, which rules out Ruby 3.3.0"])
+
         File.delete(File.join(dir, "Gemfile.lock"))
         expect(report.call(rails_version: "8.0").warnings).to eq(["there is no lockfile, so gemxray could not check which gems allow Rails 8.0"])
       end

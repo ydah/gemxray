@@ -55,7 +55,7 @@ module GemXray
         locked = gemfile_parser.locked_versions
         # One finding is enough for all gems that change together with Rails.
         locked = locked.except(*UpgradeLimits::RAILS_GEMS - ["rails"]) if locked.key?("rails")
-        concurrent_filter_map(locked.to_a) do |name, version|
+        [rails_without_ruby(limits, locked, declared)].compact + concurrent_filter_map(locked.to_a) do |name, version|
           gem_entry = declared.fetch(name) { GemEntry.new(name: name, version: version.to_s) }
           next if skipped?(gem_entry)
 
@@ -73,6 +73,19 @@ module GemXray
           end
           blocked_result(gem_entry, version, found, fix, order, gems)
         end
+      end
+
+      def rails_without_ruby(limits, locked, declared)
+        name = %w[rails railties].find { |gem_name| locked.key?(gem_name) }
+        required = limits.ruby_for_rails(gemfile_parser.ruby_version) if name && config.rails_version
+        gem_entry = declared.fetch(name) { GemEntry.new(name: name) }
+        return if required.nil? || skipped?(gem_entry)
+
+        build_result(
+          gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning,
+          detail: "Rails #{config.rails_version} requires Ruby #{required}, which rules out Ruby #{gemfile_parser.ruby_version}",
+          suggestion: "Update Ruby before Rails"
+        )
       end
 
       def blocked_result(gem_entry, version, limits, fix, order, gems)

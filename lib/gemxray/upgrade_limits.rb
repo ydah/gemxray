@@ -43,6 +43,13 @@ module GemXray
       builds.select { |candidate| candidate > current }.min || sources.select { |candidate| candidate >= current }.min || ((builds | sources).max if older)
     end
 
+    # What Ruby that version of Rails needs, unless the project has it.
+    def ruby_for_rails(project_ruby)
+      target = Gem::Requirement.new(rails.count(".") == 1 ? "~> #{rails}.0" : rails)
+      releases = releases_in_index("rails").select { |release| target.satisfied_by?(release.version) }
+      text_of(releases.max_by(&:version).ruby) if releases.any? && releases.none? { |release| allowed?(release.ruby, ruby || project_ruby) }
+    end
+
     def allows?(name, version, platforms)
       releases = allowing_rails(name, releases_in_index(name))
       [platforms, ["ruby"]].any? { |wanted| versions_for(releases, wanted, ruby).include?(version) }
