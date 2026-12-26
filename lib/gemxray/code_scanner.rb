@@ -6,19 +6,21 @@ require "set"
 
 module GemXray
   class CodeScanner
-    SCAN_EXTENSIONS = %w[
-      .rb .erb .haml .slim .rake .thor .gemspec .ru .jbuilder .jb .builder .arb .axlsx .prawn .rabl
+    RUBY_EXTENSIONS = %w[
+      .rb .rake .thor .gemspec .ru .jbuilder .jb .builder .arb .axlsx .prawn .rabl .ruby .cap .god .eye .pill
     ].to_set.freeze
-    RUBY_EXTENSIONS = (SCAN_EXTENSIONS - %w[.erb .haml .slim]).freeze
+    SCAN_EXTENSIONS = (RUBY_EXTENSIONS | %w[.erb .haml .slim .erubi .herb .inky .mjml .rhtml]).freeze
     # A Gemfile below the top belongs to another bundle, so it is not on this list.
-    RUBY_FILE_NAMES = %w[Capfile Dangerfile Fastfile Guardfile Rakefile Steepfile Thorfile].freeze
+    RUBY_FILE_NAMES = %w[
+      Appfile Capfile Dangerfile Fastfile Guardfile Matchfile Podfile Rakefile Schemafile Steepfile Thorfile
+    ].freeze
     # Hidden directories are left out as well. The second list only applies to the top of the project.
     PRUNED_DIRECTORIES = %w[node_modules vendor tmp].freeze
     # Here, "vendor" is a part of the application, such as a namespace for its suppliers.
     OWN_CODE_PATTERN = %r{(?:\A|/)(?:app|lib)/(?:.*/)?(?:vendor|tmp)\z}.freeze
     PRUNED_ROOT_DIRECTORIES = %w[coverage log public storage].freeze
     # These hold the scripts of CI services. Other hidden directories, such as .bundle, hold the code of others.
-    CI_DIRECTORIES = %w[.buildkite .circleci .github .gitlab .semaphore].freeze
+    CI_DIRECTORIES = %w[.buildkite .ci .circleci .github .gitlab .semaphore].freeze
     # Settings and fixtures with Ruby in "<%= %>". Translations are left out, because they are large and have none.
     ERB_FILES = ["{,*/}config/**/*.{yml,yaml}", "{,*/}{spec,test}/fixtures/**/*.{yml,yaml}"].freeze
     ERB_PATTERN = /<%(?!#)(.*?)%>/m.freeze

@@ -114,6 +114,16 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "reads Ruby in files with other names" do
+      files = {
+        "lib/capistrano/tasks/a.cap" => "InCap", "app/views/a.html.ruby" => "InRuby", "app/views/a.mjml" => "<%= InMjml %>",
+        "app/views/a.html.herb" => "<%= InHerb %>", "Schemafile" => "InSchemafile", "fastlane/Matchfile" => "InMatchfile", ".ci/a.rb" => "InCi"
+      }
+      with_project(files) do |dir|
+        expect(described_class.new(build_config(dir)).scan.constants).to include(*%w[InCap InRuby InMjml InHerb InSchemafile InMatchfile InCi])
+      end
+    end
+
     it "follows links to directories that it does not read otherwise" do
       with_project("vendor/shared/a.rb" => "Linked", "vendor/other/b.rb" => "Other", "lib/c.rb" => "Own", "vendor/bundle/d.rb" => "Bundled") do |dir|
         links = { "vendor/shared" => "lib/shared", "vendor/shared/." => "vendor/shared/again", "." => "all", "vendor/bundle" => "lib/gems" }
