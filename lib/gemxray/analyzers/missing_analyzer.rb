@@ -88,6 +88,13 @@ module GemXray
         @gemspec = files.one? && own.one? ? Gemspec.new(files.first, dependency_resolver.installed_by(own)) : nil
       end
 
+      # "components/billing/lib/billing.rb" belongs to components/billing/billing.gemspec, if the Gemfile uses that.
+      def gemspec_of_component(location)
+        directory = location[%r{\A(.+?)/(?:#{SHIPPED_PATHS.join('|')})}, 1]
+        files = directory ? Dir.glob("#{directory}/*.gemspec", base: config.project_root) : []
+        files.first if files.one? && gemfile_parser.local?(GemEntry.new(name: File.basename(files.first, ".gemspec")))
+      end
+
       def shipped?(path)
         path.delete_prefix("#{config.project_root}/").start_with?(*SHIPPED_PATHS)
       end
@@ -282,7 +289,11 @@ module GemXray
         location = path.delete_prefix("#{config.project_root}/")
         detail = "#{location} #{problem} and #{lacking}"
         suggestion = "Consider adding gem \"#{name}\" to Gemfile"
-        suggestion = "Consider adding the dependency \"#{name}\" to #{gemspec.file}, because those who install your gem need it, too" if gemspec && shipped?(path)
+        if gemspec && shipped?(path)
+          suggestion = "Consider adding the dependency \"#{name}\" to #{gemspec.file}, because those who install your gem need it, too"
+        elsif (file = gemspec_of_component(location))
+          suggestion = "Consider adding the dependency \"#{name}\" to #{file}"
+        end
         Result.new(
           gem_name: name,
           suggestion: suggestion,

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` requires and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them. The suggestion names the gemspec now.
+- If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` requires and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them. The suggestion names the gemspec now, also that of a gem in the project that the Gemfile uses with `path:`.
 - If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs. The findings are a `warning`, so `scan --ci` may fail because of them.
 - `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.
 - `unused` reports gems with a Railtie, such as `typhoeus`, in projects without Rails if nothing uses them. Unless there is a reason to doubt that, they are a `danger`, so `clean --auto-fix` removes them.

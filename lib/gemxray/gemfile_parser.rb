@@ -191,9 +191,8 @@ module GemXray
 
     # The gems whose gemspecs are next to the Gemfile.
     def own_gems
-      locked_specs.keys.select do |name|
-        local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, File.dirname(gemfile_path)) == File.dirname(File.expand_path(gemfile_path))
-      end
+      root = File.dirname(File.expand_path(gemfile_path))
+      locked_specs.keys.select { |name| local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, root) == root }
     end
 
     def from_git?(gem_entry)

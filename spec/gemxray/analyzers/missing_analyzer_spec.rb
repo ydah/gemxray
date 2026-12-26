@@ -90,6 +90,19 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile')
   end
 
+  it "names the gemspec of a component that the Gemfile uses" do
+    lock = "PATH\n  remote: parts/bill\n  specs:\n    bill (1.0.0)\n\n#{lockfile}  bill!\n"
+    suggestion = lambda do |directory|
+      files = { "Gemfile" => %(gem "bill", path: "parts/bill"\ngem "rack"\n), "Gemfile.lock" => lock, "#{directory}/lib/code.rb" => %(require "csv"\n) }
+      gemspecs = %w[bill other].to_h { |name| ["parts/#{name}/#{name}.gemspec", %(Gem::Specification.new { |spec| spec.name = "#{name}"; spec.version = "1.0.0" }\n)] }
+      scan(files.merge(gemspecs)).first.suggestion
+    end
+
+    expect(suggestion.call("parts/bill")).to eq('Consider adding the dependency "csv" to parts/bill/bill.gemspec')
+    expect(suggestion.call("parts/other")).to eq('Consider adding gem "csv" to Gemfile')
+    expect(suggestion.call("app")).to eq('Consider adding gem "csv" to Gemfile')
+  end
+
   it "leaves out features of other gems with a similar name" do
     stub_installed_gems("csv" => { "csv.rb" => "", "csv/table.rb" => "" })
 
