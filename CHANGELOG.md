@@ -33,6 +33,7 @@
 ### Faster
 
 - With RubyGems 3.5 or later, `license`, `licenses`, and `deprecated` look up gems that are not installed several times as fast. For these gems, `licenses` now shows the homepage of the version you use, not that of the latest one.
+- Reading the code of the gems, which happens in the first scan and after updates, takes about a third less computing time.
 - The first scan downloads several gems at the same time. With about 100 gems that are not installed, it takes about 10 seconds instead of 16.
 - Scans after the first one take between a third and two thirds less time. gemxray remembers what it found in the code of your gems and reads a gem again only after its files changed. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
 

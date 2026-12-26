@@ -16,6 +16,8 @@ module GemXray
     # A method outside of any module, such as "def tp", can be called everywhere.
     EXTENSION_PATTERN = /\bActiveSupport\.on_load\b|<\s*(?:::)?ActiveModel::(?:Each)?Validator\b|\b(?!singleton_class)\w*(?:class|klass)\.prepend\b|
                          \ndef[ ](?!self\.)[a-z]/x.freeze
+    # Whatever matches the pattern contains one of these. Few files do, and looking for them is much faster.
+    EXTENSION_HINTS = ["\ndef ", "ActiveSupport.on_load", "Validator", "lass.prepend"].freeze
     EXTENDED_PATTERN = /(?<![$:\w])(?:::)?([A-Z][\w:]*)\.(?:singleton_class\.)?(?:(?:public_)?send\(?\s*:)?(?:include|prepend|extend|class_eval)\b(?!\?)|
                         \bclass\s*<<\s*(?:::)?([A-Z][\w:]*)/x.freeze
     # Calls such as Host.register(Plugin), settings such as Tool.command = "path", and lists such as Host.extensions << Plugin.
@@ -220,7 +222,7 @@ module GemXray
     def extends_others?(contents, shared, constants)
       constants.any? { |name| name.start_with?(*RAILS_NAMESPACES) } ||
         shared.any? { |name| constants.none? { |constant| constant.start_with?("#{name}::") } } ||
-        contents.any? { |content| content.match?(EXTENSION_PATTERN) } ||
+        contents.any? { |content| EXTENSION_HINTS.any? { |hint| content.include?(hint) } && content.match?(EXTENSION_PATTERN) } ||
         # Many gems notice forks through Process, which nobody relies on.
         (contents.flat_map { |content| content.scan(EXTENDED_PATTERN).flatten.compact } - constants - %w[Process]).any? ||
         registers_elsewhere?(contents, constants)
@@ -252,8 +254,9 @@ module GemXray
     # A gem that adds itself to the registry of another library is used under the name it registers.
     # Telling I18n or Hanami where the files of the gem are does not mean that they are used.
     def registers_elsewhere?(contents, constants)
-      own = constants.flat_map { |name| [name, name.split("::").last] } + contents.flat_map { |content| content.scan(ASSIGNED_CONSTANT_PATTERN).flatten }
-      contents.any? { |content| (content.scan(REGISTRATION_PATTERN).flatten.compact - own - %w[I18n Hanami::Assets]).any? }
+      others = contents.flat_map { |content| content.scan(REGISTRATION_PATTERN).flatten.compact }.uniq -
+               constants.flat_map { |name| [name, name.split("::").last] } - %w[I18n Hanami::Assets]
+      others.any? && (others - contents.flat_map { |content| content.scan(ASSIGNED_CONSTANT_PATTERN).flatten }).any?
     end
 
     def installed_spec_for(gem_name, version_requirement)
