@@ -11,6 +11,8 @@ module GemXray
 
     # +dependencies+ maps names to requirements.
     Release = Struct.new(:version, :platform, :dependencies, :ruby)
+    # What a gem requires, what that rules out, and whether that is too old for the gem.
+    Limit = Struct.new(:requirement, :target, :too_old)
 
     def initialize(http:, ruby: nil, rails: nil)
       @http = http
@@ -18,19 +20,20 @@ module GemXray
       @rails = rails
     end
 
-    # Pairs of what the gem requires and what that rules out. +dependencies+ and +platforms+ are those in the lockfile.
+    # +dependencies+ and +platforms+ are those in the lockfile.
     def limits_of(name, version, dependencies, platforms, published:)
       limits = []
       requirement = ruby_requirement(name, version, platforms) if ruby && published
-      limits << ["Ruby #{text_of(requirement)}", "Ruby #{ruby}"] if requirement
+      limits << Limit.new("Ruby #{text_of(requirement)}", "Ruby #{ruby}", below?(requirement, ruby)) if requirement
       limit = dependencies.find { |dependency| limits_rails?(name, dependency.name, dependency.requirement) }
-      limits << ["#{limit.name} #{text_of(limit.requirement)}", "Rails #{rails}"] if limit
+      limits << Limit.new("#{limit.name} #{text_of(limit.requirement)}", "Rails #{rails}", below?(limit.requirement, rails)) if limit
       limits
     end
 
-    # The lowest version after the locked one that allows all of it, the locked one if only its source does, or an older one.
+    # The lowest version after the locked one that allows all of it, or the locked one if only its source does.
+    # Many old versions name no upper limit, but do not work with a new Ruby or Rails either. So +older+ is for a step back.
     # Without the index of the gem, nothing is known about its versions.
-    def allowing_version(name, version, platforms, project_ruby)
+    def allowing_version(name, version, platforms, project_ruby, older: false)
       current = Gem::Version.new(version)
       releases = releases_in_index(name)
       return :unknown if releases.empty?
@@ -40,7 +43,7 @@ module GemXray
       end
       newer = allowed.select { |release| release.version > current }
       source = for_platforms(allowed, ["ruby"]).select { |release| release.version == current }
-      [for_platforms(newer, platforms), source, newer].find(&:any?)&.map(&:version)&.min || allowed.map(&:version).max
+      [for_platforms(newer, platforms), source, newer].find(&:any?)&.map(&:version)&.min || (allowed.map(&:version).max if older)
     end
 
     private
@@ -74,6 +77,10 @@ module GemXray
 
     def limits_rails?(name, dependency, requirement)
       !rails.nil? && RAILS_GEMS.include?(dependency) && !RAILS_GEMS.include?(name) && !allowed?(requirement, rails)
+    end
+
+    def below?(requirement, target)
+      requirement.requirements.any? { |operator, version| !operator.start_with?("<", "!") && Gem::Version.new(target) < version }
     end
 
     # "8.0" stands for all of its releases.

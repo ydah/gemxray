@@ -60,23 +60,26 @@ module GemXray
           found = limits.limits_of(name, version, tree.fetch(name, []), platforms.fetch(name), published: published)
           next if found.empty?
 
-          fix = published ? limits.allowing_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version) : :unknown
+          fix = :unknown
+          if published
+            fix = limits.allowing_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version, older: found.all?(&:too_old))
+          end
           blocked_result(gem_entry, version, found, fix, gems)
         end
       end
 
       def blocked_result(gem_entry, version, limits, fix, gems)
-        targets = limits.map(&:last).join(" and ")
+        targets = limits.map(&:target).join(" and ")
         name = gem_entry.name
         suggestion =
           case fix
           when :unknown then "Check whether a newer version of #{name} allows #{targets}"
-          when nil then "No published version of #{name} allows #{targets}, so ask its maintainers or look for a replacement"
+          when nil then "No newer version of #{name} allows #{targets}, so ask its maintainers or look for a replacement"
           when version then "Only the source of #{name} #{version} allows #{targets}; run `bundle lock --add-platform ruby` to compile it"
           when ...version then "Only older versions of #{name} allow #{targets}, and #{fix} is the newest of them"
           else "Update #{name} to #{fix}, the lowest version that allows #{targets}"
           end
-        first, *rest = limits.map { |requirement, target| "#{name} #{version} requires #{requirement}, which rules out #{target}" }
+        first, *rest = limits.map { |limit| "#{name} #{version} requires #{limit.requirement}, which rules out #{limit.target}" }
         result = build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: first, suggestion: suggestion)
         rest.each { |detail| result.add_reason(type: :upgrade_blocked, severity: :warning, detail: detail) }
         with_path(result, gem_entry, gems)

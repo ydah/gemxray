@@ -2,27 +2,37 @@
 
 ## Unreleased
 
+### Before you upgrade
+
+- `scan --ci` may fail because of new `warning` findings of `missing`, such as `OpenStruct.new` with Ruby 4.0. If `.gemxray.yml` sets `ruby_version`, `version` also reports locked gems that do not allow that version.
+- A gem that declares no license, but has a license file with an unusual text, may be a finding of `license` now. Read the file, and accept the gem with `overrides.<gem>.ignore: [license]` if its terms are fine.
+
+### Added
+
+- `--rails VERSION` and the setting `rails_version` check against another Rails version. Run `gemxray scan --only version --rails 8.0` before an upgrade to see which gems it makes unnecessary.
+- With `--rails` or `--ruby`, `version` also reports the locked gems that do not allow that version, and names the lowest version that does. These findings have the new type `upgrade_blocked`.
+- `missing` also reports code that uses a library which Ruby no longer includes without requiring it, such as `OpenStruct.new` with Ruby 4.0 or `CSV.parse` with Ruby 3.4. Run `gemxray scan --only missing --ruby 4.0` to see such code before you upgrade.
+- gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
+- `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1.
+- `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
+
+### Fixed
+
 - `unused` no longer reports gems in use as a `danger` in these cases, where `clean --auto-fix` removed them:
   - The project lies in a directory of installed gems, such as one that `bundle open` shows.
   - A command such as `ruby -rjwt` follows another one that has its own option `-r`, as in `git diff $(ruby -rjwt list.rb)`, or a line that ends with the name of such a command, as in `apt-get install zip`.
   - The code requires names from a list in one of these forms: `puts require name`, `not require name`, `require feature_for name`, `require @name`, `self.require name`, or `send(:require, name)`.
   - The names are in a form such as `"jwt json".split`, `%w/jwt json/`, or `<<~NAMES.split`, or the code has `require %(jwt)`.
   - The only use is in a line of a longer string that starts with `#`, as in `# Made by #{Prawn::VERSION}` in a template for generated files.
-- `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
-- gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
-- `missing` also reports code that uses a library which Ruby no longer includes without requiring it, such as `OpenStruct.new` with Ruby 4.0 or `CSV.parse` with Ruby 3.4. Run `gemxray scan --only missing --ruby 4.0` to see such code before you upgrade. `scan --ci` may fail because of these new `warning` findings.
-- `--rails VERSION` and the setting `rails_version` check against another Rails version. Run `gemxray scan --only version --rails 8.0` before an upgrade to see which gems it makes unnecessary.
-- With `--rails` or `--ruby`, `version` also reports the locked gems that do not allow that version, and names the lowest version that does. These findings have the new type `upgrade_blocked`. If `.gemxray.yml` sets `ruby_version`, every scan checks this.
-- `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
-- `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1.
-- Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
+- With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
 - `license` tells versions such as `CDDL-1.0` and `CDDL-1.1`, or `MPL-1.0` and `MPL-1.1`, apart. Before, it accepted one if the other was allowed. It also accepts `LGPL3` for `LGPL-3.0`.
 - For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now, as are files that also limit commercial use.
-- `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
-- gemxray stops asking GitHub when it answers that requests come too fast.
-- With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
+- Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
+- `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
 - `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated.
 - `deprecated` finds notices below a title with a word such as "config" or a version, as in `# foo-config`, and notices such as "has been replaced by a new gem".
+- `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
+- gemxray stops asking GitHub when it answers that requests come too fast.
 
 ## 0.8.0 (2026-12-26)
 
