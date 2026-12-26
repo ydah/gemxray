@@ -101,7 +101,9 @@ RSpec.describe GemXray::CodeScanner do
       [
         "%w[jwt].each { |name| require feature_for name }", "%w[jwt].reject { |name| not require name }", "%w[jwt].each { |name| puts require name }",
         "def initialize; @name = 'jwt'; end\nrequire @name", "%w!jwt!.each { |name| Object.send(:require, name) }", "%W[jwt].each { |name| self.require name }",
-        "NAMES = %w[jwt]\nrequire case x when 1 then NAMES[0] end", "autoload(\n  :JWT , 'jwt')"
+        "NAMES = %w[jwt]\nrequire case x when 1 then NAMES[0] end", "autoload(\n  :JWT , 'jwt')",
+        "require %(jwt)", "require :jwt.to_s", "require \\\n  'jwt'", "%w/ox jwt/.each { |name| require name }", "'ox, jwt'.split(', ').each { |name| require name }",
+        "[:jwt].each { |name| require [name].join }", "<<~NAMES.split.each { |name| require name }\n  ox\n  jwt\nNAMES"
       ].each { |code| expect(seen.call(code)).to be(true), code }
       expect(seen.call(%(LABELS = %w[jwt]\nraise "we require a value"))).to be(false)
     end

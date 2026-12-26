@@ -6,6 +6,7 @@
   - The project lies in a directory of installed gems, such as one that `bundle open` shows.
   - A command such as `ruby -rjwt` follows another one that has its own option `-r`, as in `git diff $(ruby -rjwt list.rb)`, or a line that ends with the name of such a command, as in `apt-get install zip`.
   - The code requires names from a list in one of these forms: `puts require name`, `not require name`, `require feature_for name`, `require @name`, `self.require name`, or `send(:require, name)`.
+  - The names are in a form such as `"jwt json".split`, `%w/jwt json/`, or `<<~NAMES.split`, or the code has `require %(jwt)`.
 - `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
 - gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
 - `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.

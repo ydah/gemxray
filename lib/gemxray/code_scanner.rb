@@ -198,11 +198,16 @@ module GemXray
         (?<![.\w:"'\#])(?<![\w\#][ ]) |
         (?<=then[ ]|do[ ]|begin[ ]|else[ ]|and[ ]|or[ ]|not[ ]|return[ ]|yield[ ]|if[ ]|unless[ ]|while[ ]|until[ ]|ensure[ ]|rescue[ ]|\bKernel\.|\bself\.)
       )
-      require[ \t(]+(?:[@A-Za-z_]|"\#\{) |
+      require[ \t(]+(?:[@A-Za-z_\[:%\\]|"\#\{) |
       (?<=\w[ ])require[ \t(]+(?:[@A-Za-z_][\w.:]*+(?![ ]+(?!(?:if|unless|rescue|end|and|or|while|until|do)\b)[a-z])|"\#\{) |
       \(:require[,)]
     /x.freeze
-    NAME_PATTERN = /%[wiWI][\[({<|!]([^\])}>|!]*)[\])}>|!]|["']([a-z][\w\/.-]*)["']|(?<![\w:]):(?!require\b)([a-z]\w*)|\b([a-z]\w*):(?!:)/.freeze
+    NAME_PATTERN = %r{
+      %[wiqWIQ]?[\[(\{<|!]([^\])\}>|!]*)[\])\}>|!] | %[wiWI]/([^/]*)/ | ["']([a-z][\w/.-]*)["'] | ["']([a-z][\w/.,;\s-]*)["']\.split\b |
+      (?<![\w:]):(?!require\b)([a-z]\w*) | \b([a-z]\w*):(?!:)
+    }x.freeze
+    # Lines that only have names, as in "<<~NAMES.split".
+    LINE_OF_NAMES_PATTERN = %r{^[ \t]*([a-z][\w/.-]*(?:[ \t,]+[a-z][\w/.-]*)*)[ \t]*$}.freeze
     LOAD_PATTERN = /\b(?:autoload[\s(]+[:"']\w+["']?\s*,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
     # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
     # Other commands have an option "-r" as well. They end where another command can start.
@@ -618,7 +623,8 @@ module GemXray
       loaded = content.match?(/load[ (]/) ? content.scan(LOAD_PATTERN).flatten.map { |path| path.delete_suffix(".rb") } : []
       return loaded unless content.include?("require") && content.match?(VARIABLE_REQUIRE_PATTERN)
 
-      loaded + content.scan(NAME_PATTERN).flat_map { |words, *names| words ? words.split : names.compact }
+      names = content.scan(NAME_PATTERN) + (content.match?(/<<[~-]?["']?[A-Z]/) ? content.scan(LINE_OF_NAMES_PATTERN) : [])
+      loaded + names.flatten.compact.flat_map { |text| text.scan(/[^\s,;]+/) }
     end
 
     def extract_requires(content)
