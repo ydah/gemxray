@@ -229,6 +229,14 @@ RSpec.describe GemXray::GemfileSourceParser do
       end
     end
 
+    it "reads the gems after a merge conflict with a quote" do
+      gemfile = %(gem "one"\n<<<<<<< HEAD\ngem "two", "1"\n=======\ngem "two", "2"\n>>>>>>> x's branch\ngroup :test do\n  gem "three"\nend\n)
+      with_project("Gemfile" => gemfile) do |dir|
+        expect(described_class.new(File.join(dir, "Gemfile")).parse.map { |entry| [entry.name, entry.groups] })
+          .to eq([["one", []], ["two", []], ["two", []], ["three", [:test]]])
+      end
+    end
+
     it "finds the end of blocks that contain braces or have their names on several lines" do
       gemfile = <<~RUBY
         group :test do

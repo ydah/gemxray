@@ -67,8 +67,12 @@ module GemXray
     end
 
     # Numbers of the lines that start within a string, a heredoc, or a list such as "%w[". An "end" there closes no block.
+    # In invalid code, such as a merge conflict, a single quote would hide all lines after it.
     def lines_in_literals(source)
-      CodeScanner.tokens_in(source).each_with_object(Set.new) do |((line, column), type, text), numbers|
+      tokens = CodeScanner.tokens_in(source)
+      return Set.new if tokens.empty? || Ripper.sexp(source).nil?
+
+      tokens.each_with_object(Set.new) do |((line, column), type, text), numbers|
         next unless %i[on_tstring_content on_words_sep on_ignored_sp].include?(type)
 
         numbers << line if column.zero?
