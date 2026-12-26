@@ -178,6 +178,47 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "suggests to remove a gem that the new Rails makes unnecessary and that has no version for it" do
+      lockfile = lambda do |extra|
+        <<~LOCK
+          GEM
+            remote: https://rubygems.org/
+            specs:
+              activemodel (7.0.8)
+              activerecord (7.0.8)
+                activemodel (= 7.0.8)
+              composite_primary_keys (14.0.10)
+                activerecord (~> 7.0.2)
+          #{extra}
+          PLATFORMS
+            ruby
+
+          DEPENDENCIES
+            activerecord
+            composite_primary_keys
+
+          RUBY VERSION
+             ruby 3.1.6
+        LOCK
+      end
+      index = {
+        "composite_primary_keys" => "14.0.10 activerecord:~> 7.0.2|checksum:a\n", "rails" => "8.0.0 |checksum:b,ruby:>= 3.2.0\n"
+      }.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new(index))
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      found = lambda do |extra|
+        with_project("Gemfile" => %(gem "activerecord"\ngem "composite_primary_keys"\n), "Gemfile.lock" => lockfile.call(extra)) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["version"], rails_version: "8.0")).run.results.to_h { |result| [result.gem_name, result.suggestion] }
+        end
+      end
+
+      expect(found.call("")).to eq(
+        "activerecord" => "Update Ruby before Rails",
+        "composite_primary_keys" => "No newer version of composite_primary_keys allows Rails 8.0, so remove it as part of the upgrade, and use what comes with Rails 8.0"
+      )
+      expect(found.call("    keys (1.0.0)\n      composite_primary_keys\n")["composite_primary_keys"]).to include("ask its maintainers")
+    end
+
     it "takes the Rails that the project keeps into account" do
       lockfile = <<~LOCK
         GEM

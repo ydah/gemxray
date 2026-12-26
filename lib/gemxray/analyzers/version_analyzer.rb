@@ -32,13 +32,13 @@ module GemXray
             detail: "since Rails #{change.since}, #{change.reason}"
           )
         end
-        config.ruby_version || config.rails_version ? unnecessary + blocking_upgrade(gems) : unnecessary
+        config.ruby_version || config.rails_version ? unnecessary + blocking_upgrade(gems, unnecessary.map(&:gem_name)) : unnecessary
       end
 
       private
 
       # Gems whose locked version does not allow the version of Ruby or Rails that the user asks about.
-      def blocking_upgrade(gems)
+      def blocking_upgrade(gems, unnecessary)
         if (problem = gemfile_parser.lockfile_problem(gems))
           warnings << "#{problem}, so gemxray could not check which gems allow #{asked}"
           return []
@@ -68,6 +68,8 @@ module GemXray
 
           fix = UpgradeLimits::Fix.new(gemfile_parser.local?(gem_entry) ? :local : :unknown)
           fix = fix_for(name, version, platforms.fetch(name), found, wanted, limits) if published
+          # Without the entry, the gem is gone, unless another gem requires it.
+          fix = UpgradeLimits::Fix.new(:unnecessary) if fix.kind == :none && unnecessary.include?(name) && tree.values.flatten.none? { |edge| edge.name == name }
           if fix.kind == :update
             order = current.allows?(name, fix.version, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
           end
@@ -91,7 +93,8 @@ module GemXray
       end
 
       def rails_without_ruby(limits, locked, declared)
-        name = UpgradeLimits::RAILS_GEMS.find { |gem_name| locked.key?(gem_name) }
+        names = UpgradeLimits::RAILS_GEMS & locked.keys
+        name = names.find { |gem_name| declared.key?(gem_name) } || names.first
         required = limits.ruby_for_rails(gemfile_parser.ruby_version) if name && config.rails_version
         gem_entry = declared.fetch(name) { GemEntry.new(name: name) }
         return if required.nil? || skipped?(gem_entry)
@@ -117,6 +120,7 @@ module GemXray
           when :windows
             "Run `bundle lock --add-platform #{UpgradeLimits::WINDOWS.last}`, because Ruby 3.1 and later need other builds on Windows#{", and update #{name} to #{fix.version}" if fix.version > Gem::Version.new(version)}"
           when :newer_rails then "#{name} #{fix.version} allows #{targets}, but not your version of Rails, so update Rails as well"
+          when :unnecessary then "No newer version of #{name} allows #{asked}, so remove it as part of the upgrade, and use what comes with #{asked}"
           when :older then "Only older versions of #{name} allow #{targets}, and #{fix.version} is the newest of them"
           else "Update #{name} to #{fix.version}, the lowest version that allows #{targets}"
           end
