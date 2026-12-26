@@ -71,12 +71,16 @@ module GemXray
         end
       end
 
-      # A parent in :test does not provide the gem when only the default group is installed.
+      # A parent in :test does not provide the gem when only the default group is installed. The same goes for platforms.
       def installed_with?(parent, gem_entry)
-        return false if parent.name == gem_entry.name
-        return true if parent.groups.empty?
+        return false if parent.name == gem_entry.name || parent.options[:left_out]
 
-        gem_entry.groups.any? && (gem_entry.groups - parent.groups).empty?
+        within?(gem_entry.groups, parent.groups) && within?(Array(gem_entry.options[:platforms]), Array(parent.options[:platforms]))
+      end
+
+      # An empty list means no restriction.
+      def within?(items, others)
+        others.empty? || (items.any? && (items - others).empty?)
       end
 
       def compatible_dependency?(gem_entry, edge)

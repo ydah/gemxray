@@ -24,6 +24,36 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     end
   end
 
+  it "needs a parent that is installed wherever the gem is" do
+    lockfile = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          rack (3.1.8)
+          rackup (2.2.1)
+            rack (>= 3)
+
+      DEPENDENCIES
+        rack
+        rackup
+    LOCK
+    redundant = lambda do |gem, parent|
+      with_project("Gemfile" => %(gem "rack"#{gem}\ngem "rackup"#{parent}\n), "Gemfile.lock" => lockfile) do |project_dir|
+        parser = GemXray::GemfileParser.new(File.join(project_dir, "Gemfile"))
+        described_class.new(
+          config: build_config(project_dir), gemfile_parser: parser, dependency_resolver: GemXray::DependencyResolver.new(parser.dependency_tree)
+        ).analyze(parser.parse).map(&:gem_name)
+      end
+    end
+
+    expect(redundant.call("", "")).to eq(["rack"])
+    expect(redundant.call("", ", platforms: :jruby")).to be_empty
+    expect(redundant.call("", ", install_if: false")).to be_empty
+    expect(redundant.call(", platforms: :jruby", "")).to eq(["rack"])
+    expect(redundant.call(", platforms: :jruby", ", platforms: [:jruby, :windows]")).to eq(["rack"])
+    expect(redundant.call(", platforms: [:jruby, :windows]", ", platforms: :jruby")).to be_empty
+  end
+
   it "skips redundant findings when the pinned version is incompatible with the parent dependency" do
     with_project(incompatible_redundant_project_files) do |project_dir|
       parser = GemXray::GemfileParser.new(File.join(project_dir, "Gemfile"))

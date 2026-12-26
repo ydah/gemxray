@@ -96,10 +96,11 @@ RSpec.describe GemXray::CodeScanner do
       with_project(
         "Gemfile" => "",
         "config/settings/production.yml" => "# Redis\nname: Sidekiq\nparser: RRule::Rule\nstart: <%= Chronic.parse('now') %>\nold: <%# Rack::Utils %>\n",
+        "config/a.json" => %({"parser": "Crack::JSON", "title": "Rack::Utils is great"}), "config/b/c.toml" => %(parsers = ["Ox::Doc", "Jwt"]\n),
         "config/locales/en.yml" => "a: <%= Ox %>\n",
         "test/fixtures/admin/users.yml" => "one:\n  password: <%= SCrypt::Password.create('x') %>\n"
       ) do |dir|
-        expect(described_class.new(build_config(dir)).scan.constants).to contain_exactly("Chronic", "RRule::Rule", "SCrypt::Password")
+        expect(described_class.new(build_config(dir)).scan.constants).to contain_exactly("Chronic", "Crack::JSON", "Ox::Doc", "RRule::Rule", "SCrypt::Password")
       end
     end
 

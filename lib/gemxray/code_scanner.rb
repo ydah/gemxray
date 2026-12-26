@@ -22,10 +22,10 @@ module GemXray
     # These hold the scripts of CI services. Other hidden directories, such as .bundle, hold the code of others.
     CI_DIRECTORIES = %w[.buildkite .ci .circleci .github .gitlab .semaphore].freeze
     # Settings and fixtures with Ruby in "<%= %>". Translations are left out, because they are large and have none.
-    ERB_FILES = ["{,*/}config/**/*.{yml,yaml}", "{,*/}{spec,test}/fixtures/**/*.{yml,yaml}"].freeze
+    ERB_FILES = ["{,*/}config/**/*.{yml,yaml,json,toml}", "{,*/}{spec,test}/fixtures/**/*.{yml,yaml}"].freeze
     ERB_PATTERN = /<%(?!#)(.*?)%>/m.freeze
     # A class as the value of a setting: "parser: RRule::Rule". A single word may just as well be a title.
-    CLASS_VALUE_PATTERN = /(?::|-) +["']?([A-Z]\w*(?:::[A-Z]\w*)+)["']?[ \t]*$/.freeze
+    CLASS_VALUE_PATTERN = /[:=\[,-] *["']?([A-Z]\w*(?:::[A-Z]\w*)+)["']?[ \t]*(?:[,}\]]|$)/.freeze
     # Starting a process only pays off when there is enough to read.
     MIN_FILES_PER_PROCESS = 500
     MAX_PROCESSES = 8

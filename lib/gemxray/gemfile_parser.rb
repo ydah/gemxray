@@ -306,10 +306,15 @@ module GemXray
         end_line: declaration.end_line,
         source_line: declaration.source_line,
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
-        options: declaration.options.merge(platforms: dependency.platforms),
+        options: { **declaration.options, platforms: dependency.platforms, **(left_out?(dependency) ? { left_out: true } : {}) },
         gemfile_path: path,
         untaken_lines: untaken.map { |other| [other.line_number, other.end_line] }
       )
+    end
+
+    # By "install_if". Platforms may leave out a gem as well, but they are compared on their own.
+    def left_out?(dependency)
+      dependency.platforms.empty? && !dependency.should_include?
     end
 
     # Differs from the Gemfile when that calls eval_gemfile. Old versions of Bundler do not tell.
