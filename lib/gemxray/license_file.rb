@@ -17,11 +17,17 @@ module GemXray
       "BSD-3-Clause" => /redistribution and use in source and binary forms.*\bneither the names?\b/i,
       "BSD-2-Clause" => /redistribution and use in source and binary forms(?!.*\bneither the names?\b)/i
     }.freeze
+    # Many licenses only add a condition to one of these texts. Real files differ from the standard text by a few words,
+    # such as the name of the author, and other licenses by nine or more.
+    COMPARED_TEXTS = %w[MIT ISC BSD-3-Clause BSD-2-Clause].freeze
+    START_OF_TEXT = /permission is hereby granted, free|permission to use, copy, modify|redistribution and use in source/i.freeze
+    MAX_DIFFERENT_WORDS = 8
     RUBYGEMS_URL = "https://rubygems.org/"
     # This text names the licenses of GNU as well.
     MPL = /\A\W*mozilla public license,? version 2\.0\b.*\bsecondary license/i.freeze
     # Someone has to read these, because the text also depends on a version, an exception, or a choice.
-    OTHER_TEXTS = /general public license|mozilla public license|advertising materials|same terms as ruby|dual[- ]licensed/i.freeze
+    OTHER_TEXTS = /general\ public\ license|mozilla\ public\ license|advertising\ materials|same\ terms\ as\ ruby|dual[-\ ]licensed|
+                   functional\ source\ license|business\ source\ license|commons\ clause|solderpad/ix.freeze
 
     def initialize(cache_dir: Cache.directory("licenses"), http: HttpClient.new)
       @cache_dir = cache_dir
@@ -65,7 +71,25 @@ module GemXray
       names = TEXTS.select { |_name, pattern| squeezed.match?(pattern) }.keys
       return "MPL-2.0" if names.empty? && squeezed.match?(MPL)
 
-      names.first if names.one? && !squeezed.match?(OTHER_TEXTS)
+      names.first if names.one? && !squeezed.match?(OTHER_TEXTS) && standard?(names.first, squeezed)
+    end
+
+    # A file can have the same text several times, with another copyright each.
+    def standard?(name, text)
+      return true unless COMPARED_TEXTS.include?(name)
+
+      standard = File.read(File.join(GemXray.root, "data", "licenses", "#{name}.txt"), encoding: "utf-8").gsub(/\s+/, " ")
+      expected, *actual = [standard, text].flat_map { |content| words_of_texts_in(content) }
+      actual.all? { |words| different_words(expected, words) <= MAX_DIFFERENT_WORDS && different_words(words, expected) <= MAX_DIFFERENT_WORDS }
+    end
+
+    # The title and the copyright come before the start of the text.
+    def words_of_texts_in(content)
+      content.scan(/#{START_OF_TEXT}.*?(?=#{START_OF_TEXT}|\z)/).map { |text| text.downcase.scan(/[a-z0-9]+/).tally }
+    end
+
+    def different_words(words, others)
+      words.sum { |word, count| [count - others.fetch(word, 0), 0].max }
     end
 
     # A published version never changes, so its license files are kept. The rename marks them as complete.

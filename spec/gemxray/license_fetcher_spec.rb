@@ -95,7 +95,7 @@ RSpec.describe GemXray::LicenseFetcher do
       expect(fetch.call).to have_attributes(licenses: ["Ruby"], source: :github)
       File.write(gemspec, "")
       expect(fetch.call.licenses).to eq([])
-      File.write(File.join(dir, "LICENSE"), "Permission is hereby granted, free of charge, to any person obtaining a copy")
+      FileUtils.cp(File.join(GemXray.root, "data", "licenses", "MIT.txt"), File.join(dir, "LICENSE"))
       expect(fetch.call).to have_attributes(licenses: ["MIT"], source: :license_file)
       allow(source).to receive(:package).and_raise(SocketError)
       expect(fetch.call).to have_attributes(licenses: [], source: :unknown)

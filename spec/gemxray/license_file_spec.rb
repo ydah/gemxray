@@ -3,8 +3,12 @@
 require "rubygems/package"
 
 RSpec.describe GemXray::LicenseFile do
-  let(:mit) { "Copyright (c) 2026\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software\n" }
-  let(:bsd) { "Redistribution and use in source and binary forms,\nwith or without modification, are permitted\n" }
+  let(:mit) { standard_text("MIT") }
+  let(:bsd) { standard_text("BSD-2-Clause") }
+
+  def standard_text(name)
+    File.read(File.join(GemXray.root, "data", "licenses", "#{name}.txt"))
+  end
 
   def in_directory(files)
     Dir.mktmpdir do |dir|
@@ -21,14 +25,21 @@ RSpec.describe GemXray::LicenseFile do
     mpl = "Mozilla Public License, version 2.0\n1.12. \"Secondary License\"\nmeans the GNU General Public License, Version 2.0\n"
     expect(names.call("LICENSE" => mpl)).to eq(["MPL-2.0"])
     expect(names.call("LICENCE" => bsd)).to eq(["BSD-2-Clause"])
-    expect(names.call("LICENSE" => "#{bsd}Neither the name of the author\n")).to eq(["BSD-3-Clause"])
+    expect(names.call("LICENCE" => bsd[/^Redistribution.*/m])).to eq(["BSD-2-Clause"])
+    expect(names.call("LICENSE" => standard_text("BSD-3-Clause"))).to eq(["BSD-3-Clause"])
+    expect(names.call("LICENSE" => standard_text("ISC"))).to eq(["ISC"])
+    expect(names.call("LICENSE" => "The MIT License\n\n#{mit}\nCopyright (c) 2011 Someone Else\n\n#{mit[/^Permission.*/m]}")).to eq(["MIT"])
     expect(names.call("LICENSE-MIT" => mit, "LICENSE-BSD" => bsd)).to contain_exactly("MIT", "BSD-2-Clause")
   end
 
   it "leaves out texts that someone has to read" do
     [
       { "README.md" => mit }, { "LICENSE" => "All rights reserved" }, { "LICENSE" => mit, "COPYING" => "See the author" },
-      { "LICENSE" => mit + bsd }, { "LICENSE" => "Mozilla Public License Version 1.1" }, { "LICENSE" => "#{mit}or the GNU General Public License" }
+      { "LICENSE" => mit + bsd }, { "LICENSE" => "Mozilla Public License Version 1.1" }, { "LICENSE" => "#{mit}or the GNU General Public License" },
+      { "LICENSE" => mit.sub("THE SOFTWARE IS", "The Software shall be used for Good, not Evil.\n\n\\0") },
+      { "LICENSE" => "#{mit[/^Permission.*/m]}No one may sell this software or use it in a product that competes with ours.\n" },
+      { "LICENSE" => "Commons Clause License Condition v1.0\n\nApache License, Version 2.0" },
+      { "LICENSE" => "#{standard_text('BSD-3-Clause')}Redistributions must be accompanied by the complete source code of the software.\n" }
     ].each do |files|
       in_directory(files) { |dir| expect(described_class.new.licenses_in(dir)).to eq([]) }
     end
