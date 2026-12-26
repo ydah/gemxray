@@ -23,6 +23,7 @@
   - A command such as `ruby -rjwt` follows another one that has its own option `-r`, as in `git diff $(ruby -rjwt list.rb)`, or a line that ends with the name of such a command, as in `apt-get install zip`.
   - The code requires names from a list in one of these forms: `puts require name`, `not require name`, `require feature_for name`, `require @name`, `self.require name`, or `send(:require, name)`.
   - The names are in a form such as `"jwt json".split`, `%w/jwt json/`, or `<<~NAMES.split`, or the code has `require %(jwt)`.
+  - The code requires names from a list, and has text such as `"%w["`, a comment block with a word such as "don't", or `?"` before it.
   - The only use is in a line of a longer string that starts with `#`, as in `# Made by #{Prawn::VERSION}` in a template for generated files.
 - With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
 - `license` tells versions such as `CDDL-1.0` and `CDDL-1.1`, or `MPL-1.0` and `MPL-1.1`, apart. Before, it accepted one if the other was allowed. It also accepts `LGPL3` for `LGPL-3.0`.

@@ -205,10 +205,8 @@ module GemXray
       \(:require[,)]
     /x.freeze
     NAME_PATTERN = %r{%[wi][\[(\{<|]([^\])\}>|]*)[\])\}>|]|["']([a-z][\w/.-]*)["']|(?<![\w:]):(?!require\b)([a-z]\w*)|\b([a-z]\w*):(?!:)}.freeze
-    # These also match text such as "100%!" up to a later bracket. So they only add names to those of the pattern above.
-    OTHER_NAMES_PATTERN = %r{%[qWIQ]?[\[(\{<|!]([^\])\}>|!]*)[\])\}>|!]|%[wi]!([^!]*)!|%[wiWI]/([^/]*)/|["']([a-z][\w/.,;\s-]*)["']\.split\b}.freeze
-    # Lines that only have names, as in "<<~NAMES.split".
-    LINE_OF_NAMES_PATTERN = %r{^[ \t]*([a-z][\w/.-]*(?:[ \t,]+[a-z][\w/.-]*)*)[ \t]*$}.freeze
+    # "jwt json", also as the lines of a heredoc. A sentence has other characters as well.
+    LIST_OF_NAMES_PATTERN = %r{\A\s*[a-z][\w/.-]*(?:[\s,;]+[a-z][\w/.-]*)*[\s,;]*\z}.freeze
     LOAD_PATTERN = /\b(?:autoload[\s(]+[:"']\w+["']?\s*,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
     # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
     # Other commands have an option "-r" as well. They end where another command can start.
@@ -243,9 +241,13 @@ module GemXray
       CI_DIRECTORIES.intersect?(path.delete_prefix("#{project_root}/").split("/"))
     end
 
-    # Ruby cannot run a file with an unknown encoding in its magic comment, so there is nothing to find in it.
     def self.tokens(path)
-      Ripper.lex(File.read(path, encoding: "utf-8").scrub)
+      tokens_in(File.read(path, encoding: "utf-8").scrub)
+    end
+
+    # Ruby cannot run a file with an unknown encoding in its magic comment, so there is nothing to find in it.
+    def self.tokens_in(content)
+      Ripper.lex(content)
     rescue ArgumentError
       []
     end
@@ -640,8 +642,24 @@ module GemXray
       loaded = content.match?(/load[ (]/) ? content.scan(LOAD_PATTERN).flatten.map { |path| path.delete_suffix(".rb") } : []
       return loaded unless content.include?("require") && content.match?(VARIABLE_REQUIRE_PATTERN)
 
-      names = content.scan(NAME_PATTERN) + content.scan(OTHER_NAMES_PATTERN) + (content.match?(/<<[~-]?["']?[A-Z]/) ? content.scan(LINE_OF_NAMES_PATTERN) : [])
-      loaded + names.flatten.compact.flat_map { |text| text.scan(/[^\s,;]+/) }
+      loaded + names_in(content) + names_in_literals(content)
+    end
+
+    def names_in(content)
+      content.scan(NAME_PATTERN).flatten.compact.flat_map(&:split)
+    end
+
+    # The pattern alone takes the quote in "it's" and the bracket in "%w[" for the start of a list, and misses the names after it.
+    def names_in_literals(content)
+      previous = nil
+      self.class.tokens_in(content).flat_map do |_position, type, text|
+        symbol = previous == :on_symbeg
+        previous = type
+        next [text.chomp(":")] - ["require"] if symbol || type == :on_label
+        next [] unless type == :on_tstring_content
+
+        text.match?(LIST_OF_NAMES_PATTERN) ? text.scan(/[^\s,;]+/) : names_in(text)
+      end
     end
 
     def extract_requires(content)
