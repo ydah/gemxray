@@ -85,7 +85,7 @@ Other analyzers:
 - Without a working network, scans finish within about half a minute. Before, they could take hours behind a firewall that does not answer, and Ctrl-C did not always stop them on Ruby 4.0. gemxray now gives up on a server after a few failures in a row.
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
-- Ctrl-C stops gemxray without printing a Ruby backtrace.
+- Ctrl-C stops gemxray without printing a Ruby backtrace, even right after the start.
 - A setting without a value, such as `enabled:` in the section `security`, keeps its default. Before, this turned off the analyzer.
 - gemxray warns about unknown settings in `overrides.<gem>`, and suggests the right name for a misspelled setting: `unknown setting in .gemxray.yml: whitlist (did you mean whitelist?)`.
 - Findings have a line number, and `clean` and `pr` can remove the gem, when its entry uses a variable from the Gemfile, such as `gem "rack", rack_version`. If a gem was declared more than once, they removed only the other entries before.

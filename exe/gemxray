@@ -4,6 +4,9 @@
 # Without a locale, as in many containers, Ruby would read files as US-ASCII.
 Encoding.default_external = Encoding::UTF_8
 
+# Ctrl-C would print a backtrace or even get lost while the code is being loaded.
+handler = trap("INT") { exit!(130) }
 require_relative "../lib/gemxray"
+trap("INT", handler)
 
 exit GemXray::CLI.start(ARGV)
