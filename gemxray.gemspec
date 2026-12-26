@@ -10,13 +10,15 @@ Gem::Specification.new do |spec|
 
   spec.summary = "CLI to analyze Gemfile dependency health."
   spec.description = "gemxray scans Gemfile, code references, and Gemfile.lock to find unused, redundant, version-redundant, non-compliant, archived, unmaintained, deprecated, or vulnerable gems."
-  spec.homepage = "https://github.com/ydah/gemxray"
+  spec.homepage = "https://ydah.github.io/gemxray/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.1.0"
 
   spec.metadata["allowed_push_host"] = "https://rubygems.org"
   spec.metadata["homepage_uri"] = spec.homepage
-  spec.metadata["source_code_uri"] = spec.homepage
+  spec.metadata["source_code_uri"] = "https://github.com/ydah/gemxray"
+  spec.metadata["changelog_uri"] = "https://github.com/ydah/gemxray/blob/main/CHANGELOG.md"
+  spec.metadata["bug_tracker_uri"] = "https://github.com/ydah/gemxray/issues"
 
   gemspec = File.basename(__FILE__)
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
