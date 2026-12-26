@@ -70,7 +70,7 @@ Reports an entry that your Ruby or Rails version makes unnecessary:
 
 **What to do.** For a default gem, remove the entry unless you want a newer release than the one in Ruby. For a Rails feature, move your code to the built-in one first.
 
-gemxray takes the Ruby version from the lockfile, `.ruby-version`, or `.tool-versions`. Use `--ruby` to [check another version](../commands/#before-a-ruby-upgrade).
+gemxray takes the Ruby version from the lockfile, `.ruby-version`, or `.tool-versions`, and the Rails version from the lockfile or the Gemfile. Use `--ruby` or `--rails` to [check another version](../commands/#before-a-ruby-or-rails-upgrade).
 
 ## missing
 

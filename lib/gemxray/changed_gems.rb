@@ -51,7 +51,8 @@ module GemXray
 
       with_earlier_files do |earlier_config|
         now, before = [config, earlier_config].map do |item|
-          GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version, lockfile_path: item.lockfile_path)
+          GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version, rails_version: config.rails_version,
+                                                 lockfile_path: item.lockfile_path)
         end
         now.expose_bundle
         found_before = Hash.new do |names, analyzer|

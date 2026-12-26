@@ -11,6 +11,7 @@
 - `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
 - gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
 - `missing` also reports code that uses a library which Ruby no longer includes without requiring it, such as `OpenStruct.new` with Ruby 4.0 or `CSV.parse` with Ruby 3.4. Run `gemxray scan --only missing --ruby 4.0` to see such code before you upgrade. `scan --ci` may fail because of these new `warning` findings.
+- `--rails VERSION` and the setting `rails_version` check against another Rails version. Run `gemxray scan --only version --rails 8.0` before an upgrade to see which gems it makes unnecessary.
 - `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
 - `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1.
 - Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.

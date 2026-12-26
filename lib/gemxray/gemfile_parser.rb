@@ -22,10 +22,11 @@ module GemXray
     end
 
     # An earlier lockfile can be elsewhere, together with the file that tells the version of Ruby.
-    def initialize(gemfile_path, ruby_version: nil, lockfile_path: nil)
+    def initialize(gemfile_path, ruby_version: nil, rails_version: nil, lockfile_path: nil)
       @gemfile_path = File.expand_path(gemfile_path)
       @lockfile_path = lockfile_path || self.class.lockfile_path_for(@gemfile_path)
       @ruby_version = ruby_version
+      @rails_version = rails_version
       @warnings = []
     end
 
@@ -96,6 +97,8 @@ module GemXray
     end
 
     def rails_version(entries = parse)
+      return @rails_version if @rails_version
+
       parser = lockfile_parser
       if parser
         rails_spec = parser.specs.find { |spec| spec.name == "rails" } || parser.specs.find { |spec| spec.name == "railties" }

@@ -59,6 +59,7 @@ security:
 | --- | --- | --- |
 | `gemfile_path` | `Gemfile` or `gems.rb` | Gemfile to analyze. |
 | `ruby_version` | detected | Ruby version to check against, such as `"3.4"`. |
+| `rails_version` | detected | Rails version to check against, such as `"8.0"`. |
 | `only` | all | Analyzers to run. |
 | `except` | `[]` | Analyzers to leave out. |
 | `severity` | `info` | Lowest severity to report. `clean` and `pr` also ignore anything below it. |

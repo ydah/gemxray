@@ -22,7 +22,7 @@ module GemXray
     def initialize(config, cleanup_only: false)
       @config = config
       @cleanup_only = cleanup_only
-      @gemfile_parser = GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version)
+      @gemfile_parser = GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version, rails_version: config.rails_version)
       @http = HttpClient.new(cache_ttl: config.cache_ttl)
     end
 

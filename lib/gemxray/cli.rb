@@ -337,6 +337,9 @@ module GemXray
       parser.on("--ruby VERSION", "check against this Ruby version, for example before an upgrade") do |value|
         options[:ruby_version] = value
       end
+      parser.on("--rails VERSION", "check against this Rails version, for example before an upgrade") do |value|
+        options[:rails_version] = value
+      end
       parser.on("--severity LEVEL", %w[info warning danger], "minimum severity to report (info, warning, danger)") do |value|
         options[:severity] = value
       end

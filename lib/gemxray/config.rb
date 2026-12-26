@@ -12,6 +12,7 @@ module GemXray
       only: nil,
       except: [],
       ruby_version: nil,
+      rails_version: nil,
       severity: "info",
       auto_fix: false,
       dry_run: false,
@@ -104,7 +105,7 @@ module GemXray
       #  bundle_install: true
     YAML
 
-    attr_reader :warnings, :config_path, :cache_ttl, :gemfile_path, :format, :only, :except, :ruby_version, :severity_threshold, :whitelist,
+    attr_reader :warnings, :config_path, :cache_ttl, :gemfile_path, :format, :only, :except, :ruby_version, :rails_version, :severity_threshold, :whitelist,
                 :scan_dirs, :overrides, :redundant_depth, :github, :ci_fail_threshold,
                 :license, :archive, :security, :deprecated, :unmaintained
 
@@ -216,7 +217,8 @@ module GemXray
       @format = options.fetch(:format).to_s
       @only = normalize_analyzers(options[:only])
       @except = normalize_analyzers(options[:except]) || []
-      @ruby_version = normalize_ruby_version(options[:ruby_version])
+      @ruby_version = normalize_version(options[:ruby_version], "Ruby", "3.4")
+      @rails_version = normalize_version(options[:rails_version], "Rails", "8.0")
       @severity_threshold = normalize_severity(options.fetch(:severity), "severity")
       @ci_fail_threshold = normalize_severity(options.fetch(:ci_fail_on), "ci_fail_on")
       @whitelist = Array(options[:whitelist]).map(&:to_s).uniq
@@ -446,10 +448,10 @@ module GemXray
       ENV.values_at(*names).find { |token| !token.to_s.empty? }
     end
 
-    def normalize_ruby_version(value)
+    def normalize_version(value, name, example)
       return if value.nil?
 
-      value.to_s[/\A\d+\.\d+(?:\.\d+)?\z/] || raise(Error, "invalid Ruby version: #{value} (expected something like 3.4)")
+      value.to_s[/\A\d+\.\d+(?:\.\d+)?\z/] || raise(Error, "invalid #{name} version: #{value} (expected something like #{example})")
     end
 
     def normalize_analyzers(value)

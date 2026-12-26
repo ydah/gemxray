@@ -147,12 +147,13 @@ Prints the list of commands. `--help` and `-h` do the same.
 | `--except LIST` | Run all analyzers but these. |
 | `--severity LEVEL` | Leave out findings below `info`, `warning`, or `danger`. |
 | `--ruby VERSION` | Check against this Ruby version instead of the one that the project uses. |
+| `--rails VERSION` | Check against this Rails version instead of the one that the project uses. |
 | `--no-cache` | Ignore cached responses and vulnerability data. |
 | `-h`, `--help` | Print the options of the command. |
 
 `clean` and `pr` also accept `--format`, `--ci`, `--fail-on`, and `--strict`, but these have no effect there.
 
-### Before a Ruby upgrade
+### Before a Ruby or Rails upgrade
 
 `--ruby` answers what a new Ruby version changes for your Gemfile:
 
@@ -161,6 +162,12 @@ $ gemxray scan --only version,missing --ruby 4.1
 ```
 
 `missing` lists the gems to add before you upgrade. `version` lists entries that the new version makes unnecessary.
+
+`--rails` does the same for gems whose features a new Rails version has built in:
+
+```console
+$ gemxray scan --only version --rails 8.0
+```
 
 ## Exit status
 

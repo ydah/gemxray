@@ -77,6 +77,15 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "checks against another version of Rails before an upgrade" do
+      with_project("Gemfile" => %(gem "rails", "7.0.8"\ngem "activerecord-cte"\n)) do |dir|
+        report = ->(**options) { GemXray::Scanner.new(build_config(dir, only: ["version"], ruby_version: "3.4", **options)).run }
+
+        expect(report.call.results).to be_empty
+        expect(report.call(rails_version: "8.0")).to have_attributes(rails_version: "8.0", results: [have_attributes(gem_name: "activerecord-cte")])
+      end
+    end
+
     it "accepts a pinned version of a gem that Rails depends on" do
       names = lambda do |gemfile|
         with_project("Gemfile" => %(gem "rails", "8.0.0"\n#{gemfile})) do |dir|

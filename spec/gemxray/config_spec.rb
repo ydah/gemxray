@@ -372,9 +372,11 @@ RSpec.describe GemXray::Config do
       end
     end
 
-    it "rejects a Ruby version that it cannot compare" do
+    it "rejects a version that it cannot compare" do
       expect(described_class.load(ruby_version: 3.4).ruby_version).to eq("3.4")
       expect { described_class.load(ruby_version: "latest") }.to raise_error(GemXray::Error, /invalid Ruby version: latest/)
+      expect(described_class.load(rails_version: 8.0).rails_version).to eq("8.0")
+      expect { described_class.load(rails_version: "edge") }.to raise_error(GemXray::Error, /invalid Rails version: edge/)
     end
   end
 
