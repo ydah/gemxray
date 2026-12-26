@@ -15,7 +15,7 @@ module GemXray
     # An entry in the Gemfile or in a file that it evaluates. A gem can be declared more than once.
     Location = Struct.new(:path, :line, :end_line) do
       def to_s
-        "#{(path || 'Gemfile').delete_prefix("#{Dir.pwd}/")}:#{line}"
+        "#{GemXray.display_path(path || 'Gemfile')}:#{line}"
       end
     end
 

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "pathname"
 require "time"
 
 module GemXray
@@ -61,6 +62,14 @@ module GemXray
   def self.suggestion(word, dictionary, prefix = "")
     similar = DidYouMean::SpellChecker.new(dictionary: dictionary).correct(word).first if defined?(DidYouMean)
     similar ? " (did you mean #{prefix}#{similar}?)" : ""
+  end
+
+  # As short as possible: "../Gemfile" in a subdirectory of the project.
+  def self.display_path(path)
+    [Pathname(path).relative_path_from(Pathname.pwd).to_s, path].min_by(&:length)
+  rescue ArgumentError
+    # Another drive on Windows, or a path that is relative already.
+    path
   end
 
   def self.root

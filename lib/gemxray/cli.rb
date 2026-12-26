@@ -139,7 +139,7 @@ module GemXray
 
     # The backup comes first, because "bundle install" can fail.
     def finish_clean(editor, outcome, config)
-      out.puts("Backup: #{outcome.edited_paths.map { |path| "#{path.delete_prefix("#{Dir.pwd}/")}.bak" }.join(', ')}")
+      out.puts("Backup: #{outcome.edited_paths.map { |path| "#{GemXray.display_path(path)}.bak" }.join(', ')}")
       if config.bundle_install?
         out.puts(editor.bundle_install!)
       elsif File.exist?(config.lockfile_path)

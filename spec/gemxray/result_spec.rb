@@ -1,6 +1,15 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::Result do
+  it "names the Gemfile with the shortest path" do
+    with_project("Gemfile" => "", "app/models/a.rb" => "", "api/Gemfile" => "") do |dir|
+      location = ->(path) { described_class::Location.new(path && File.join(File.realpath(dir), path), 3).to_s }
+
+      Dir.chdir(dir) { expect([location.call("api/Gemfile"), location.call(nil)]).to eq(["api/Gemfile:3", "Gemfile:3"]) }
+      Dir.chdir("#{dir}/app/models") { expect(location.call("Gemfile")).to eq("../../Gemfile:3") }
+    end
+  end
+
   def build_result(**overrides)
     defaults = {
       gem_name: "foo",
