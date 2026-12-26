@@ -232,14 +232,14 @@ module GemXray
 
     def run_init(argv)
       options = { force: false }
-      OptionParser.new do |parser|
+      parse(argv) do |parser|
         parser.banner = "Usage: gemxray init [--force]"
         parser.on("--force", "overwrite an existing config file") { options[:force] = true }
         parser.on("-h", "--help", "show help") do
           out.puts(parser)
           raise HelpRequested
         end
-      end.parse!(argv)
+      end
 
       path = File.expand_path(Config::DEFAULT_CONFIG_PATH)
       if File.exist?(path) && !options[:force]
@@ -254,13 +254,13 @@ module GemXray
     def parse_scan_options(argv)
       options = {}
 
-      OptionParser.new do |parser|
+      parse(argv) do |parser|
         parser.banner = "Usage: gemxray scan [options]"
         common_options(parser, options)
         parser.on("--since REF", "report only findings about gems or code that changed since this Git revision") do |value|
           options[:since] = value
         end
-      end.parse!(argv)
+      end
 
       options
     end
@@ -268,14 +268,14 @@ module GemXray
     def parse_clean_options(argv)
       options = {}
 
-      OptionParser.new do |parser|
+      parse(argv) do |parser|
         parser.banner = "Usage: gemxray clean [options]"
         common_options(parser, options)
         parser.on("--auto-fix", "remove only danger level gems without prompting") { options[:auto_fix] = true }
         parser.on("--dry-run", "show targets without writing Gemfile") { options[:dry_run] = true }
         parser.on("--comment", "leave a comment in place of the removed gem line") { options[:comment] = true }
         parser.on("--[no-]bundle", "run bundle install after editing") { |value| options[:bundle_install] = value }
-      end.parse!(argv)
+      end
 
       options
     end
@@ -283,7 +283,7 @@ module GemXray
     def parse_pr_options(argv)
       options = {}
 
-      OptionParser.new do |parser|
+      parse(argv) do |parser|
         parser.banner = "Usage: gemxray pr [options]"
         common_options(parser, options)
         parser.on("--[no-]bundle", "run bundle install before committing (default: yes)") do |value|
@@ -291,7 +291,7 @@ module GemXray
         end
         parser.on("--comment", "leave comments in Gemfile instead of deleting lines") { options[:comment] = true }
         parser.on("--per-gem", "create one PR per gem") { options[:per_gem] = true }
-      end.parse!(argv)
+      end
 
       options
     end
@@ -299,7 +299,7 @@ module GemXray
     def parse_list_licenses_options(argv)
       options = {}
 
-      OptionParser.new do |parser|
+      parse(argv) do |parser|
         parser.banner = "Usage: gemxray licenses [options]"
         parser.on("-a", "--all", "include the gems that others depend on") { options[:all] = true }
         parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format (terminal, json, yaml)") { |value| options[:format] = value }
@@ -310,9 +310,20 @@ module GemXray
           out.puts(parser)
           raise HelpRequested
         end
-      end.parse!(argv)
+      end
 
       options
+    end
+
+    def parse(argv, &)
+      parser = OptionParser.new(&)
+      parser.parse!(argv)
+      return if argv.empty?
+
+      raise Error, "unexpected argument: #{argv.first}#{' (use --gemfile to name another Gemfile)' if File.file?(argv.first)}"
+    rescue OptionParser::InvalidArgument => e
+      # The help line of the option lists the values.
+      raise Error, [e.message, *parser.to_a.grep(/#{e.args.first[/\A(--[\w-]+|-\w)/]}\b/)].join("\n")
     end
 
     def common_options(parser, options)
@@ -326,10 +337,10 @@ module GemXray
       parser.on("--ruby VERSION", "check against this Ruby version, for example before an upgrade") do |value|
         options[:ruby_version] = value
       end
-      parser.on("--severity LEVEL", %w[info warning danger], "minimum severity to report") do |value|
+      parser.on("--severity LEVEL", %w[info warning danger], "minimum severity to report (info, warning, danger)") do |value|
         options[:severity] = value
       end
-      parser.on("--fail-on LEVEL", %w[info warning danger], "minimum reported severity that makes --ci exit 1") do |value|
+      parser.on("--fail-on LEVEL", %w[info warning danger], "minimum reported severity that makes --ci exit 1 (info, warning, danger)") do |value|
         options[:ci_fail_on] = value
       end
       parser.on("--ci", "exit with status 1 when findings at or above fail-on level are found") { options[:ci] = true }

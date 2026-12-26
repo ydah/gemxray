@@ -130,13 +130,13 @@ RSpec.describe GemXray::Config do
     it "raises on unknown severity" do
       expect {
         described_class.load(gemfile_path: "/tmp/Gemfile", severity: "critical")
-      }.to raise_error(GemXray::Error, /unknown severity/)
+      }.to raise_error(GemXray::Error, "unknown value for severity: critical (available: info, warning, danger)")
     end
 
     it "raises on unknown ci fail severity" do
       expect {
         described_class.load(gemfile_path: "/tmp/Gemfile", ci_fail_on: "critical")
-      }.to raise_error(GemXray::Error, /unknown severity/)
+      }.to raise_error(GemXray::Error, /unknown value for ci_fail_on: critical/)
     end
   end
 

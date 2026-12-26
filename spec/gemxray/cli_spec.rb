@@ -459,6 +459,24 @@ RSpec.describe GemXray::CLI do
     expect(err.string).to include("unknown command: sacn")
   end
 
+  it "rejects unexpected arguments and lists the values of an option" do
+    with_project("Gemfile" => "") do |project_dir|
+      gemfile = File.join(project_dir, "Gemfile")
+      {
+        ["scan", "typo"] => /unexpected argument: typo$/,
+        ["scan", gemfile] => /unexpected argument: .*Gemfile \(use --gemfile to name another Gemfile\)/,
+        ["licenses", "--gemfile", gemfile, "typo"] => /unexpected argument: typo$/,
+        ["scan", "--severity=high"] => /invalid argument: --severity=high\n.*\(info, warning, danger\)/,
+        ["scan", "-f", "jsn"] => /invalid argument: -f jsn\n.*\(terminal, json,/
+      }.each do |argv, message|
+        err = StringIO.new
+
+        expect(described_class.start(argv, out: StringIO.new, err: err, stdin: StringIO.new)).to eq(1)
+        expect(err.string).to match(message)
+      end
+    end
+  end
+
   it "explains that the Gemfile is missing" do
     err = StringIO.new
     code = described_class.start(["scan", "--gemfile", "/nonexistent/Gemfile"], out: StringIO.new, err: err, stdin: StringIO.new)

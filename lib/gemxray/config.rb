@@ -145,7 +145,7 @@ module GemXray
 
       options
     rescue Psych::Exception => e
-      raise Error, "#{path} is not valid YAML: #{e.message}"
+      raise Error, "#{path} is not valid YAML: #{e.message.delete_prefix('(<unknown>): ')}"
     end
 
     # The defaults tell which settings are sections, numbers, or switches.
@@ -217,8 +217,8 @@ module GemXray
       @only = normalize_analyzers(options[:only])
       @except = normalize_analyzers(options[:except]) || []
       @ruby_version = normalize_ruby_version(options[:ruby_version])
-      @severity_threshold = normalize_severity(options.fetch(:severity))
-      @ci_fail_threshold = normalize_severity(options.fetch(:ci_fail_on))
+      @severity_threshold = normalize_severity(options.fetch(:severity), "severity")
+      @ci_fail_threshold = normalize_severity(options.fetch(:ci_fail_on), "ci_fail_on")
       @whitelist = Array(options[:whitelist]).map(&:to_s).uniq
       @scan_dirs = Array(options[:scan_dirs]).map(&:to_s).uniq
       @overrides = validate_overrides(options.fetch(:overrides))
@@ -291,7 +291,7 @@ module GemXray
       severity = override && override[:severity]
       return nil if severity.nil? || severity.to_s == "ignore"
 
-      normalize_severity(severity)
+      normalize_severity(severity, "overrides.#{gem_name}.severity", "ignore")
     end
 
     # A copy that also leaves out the findings of the given analyzers: { "puma" => [:unused] }
@@ -450,11 +450,11 @@ module GemXray
       items&.map { |item| item.to_s.strip }&.reject(&:empty?)&.map(&:to_sym)
     end
 
-    def normalize_severity(value)
+    def normalize_severity(value, setting, *others)
       key = value.to_s.strip.downcase.to_sym
       return key if SEVERITY_ORDER.key?(key)
 
-      raise Error, "unknown severity: #{value}"
+      raise Error, "unknown value for #{setting}: #{value} (available: #{[*SEVERITY_ORDER.keys.reverse, *others].join(', ')})"
     end
 
     def truthy?(value)

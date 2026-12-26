@@ -111,6 +111,8 @@ Other analyzers:
 - `unused` recognizes `connection.adapter :excon` for versions of Faraday that load such libraries themselves.
 - gemxray treats `gem "rack", groups: [:default, :test]` like a gem without groups.
 - `security` warns when it has to use older data because the current data cannot be downloaded.
+- Unexpected arguments cause an error, as in `gemxray scan api/Gemfile`. Before, gemxray ignored them and checked the Gemfile of the current directory. Use `--gemfile api/Gemfile`.
+- Errors about a wrong value of an option or a severity list the values that you can use.
 - When the Gemfile cannot be evaluated, the warning names the line and the reason, as in `Gemfile:3: syntax error, unexpected <<`. Before, it showed the first line of the Gemfile for syntax errors.
 - A Gemfile or `.gemxray.yml` that may not be read causes an error message instead of a Ruby backtrace.
 - Ctrl-C stops gemxray without printing a Ruby backtrace, even right after the start.
