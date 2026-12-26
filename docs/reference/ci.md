@@ -45,6 +45,33 @@ jobs:
 
 Set `ruby-version` to the version of your project, or leave it out if you have a `.ruby-version` file.
 
+## Check only what a pull request changes
+
+By default, a pull request also fails because of findings that were there before. With `--since`, gemxray reports only gems that the pull request adds, removes, or declares differently, and dependencies that come or go with them. Change two steps of the workflow above:
+
+{% raw %}
+```yaml
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+```
+
+```yaml
+      - run: gemxray scan --since "HEAD^1" --format github --ci --fail-on danger
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+```
+{% endraw %}
+
+For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target branch before that merge. On your own machine, use the name of the branch, as in `gemxray scan --since origin/main`.
+
+`--since` does not show everything that a pull request can cause:
+
+- Updates to another version do not count, so an update by Dependabot does not fail because of older findings.
+- A gem becomes unused when a pull request deletes the last code that uses it. gemxray does not report it, because its entry did not change.
+
+So keep a weekly run without `--since` to see all findings.
+
 ## GitHub code scanning
 
 Annotations belong to a single run. To keep track of findings and dismiss them one by one, upload them to [code scanning](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning). Replace the last step of the workflow above with these:
@@ -76,7 +103,7 @@ Status 1 means that there are findings, or that the command failed. See [Exit st
 
 ## Introduce it step by step
 
-An existing project often starts with many findings. To avoid a red build on day one, you can [ignore the current findings](../output/#overrides) and fail the build only for new ones.
+An existing project often starts with many findings. To avoid a red build on day one, you can [ignore the current findings](../output/#overrides) and fail the build only for new ones. Or [check only what a pull request changes](#check-only-what-a-pull-request-changes).
 
 To work through the findings instead:
 

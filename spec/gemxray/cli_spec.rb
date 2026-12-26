@@ -219,6 +219,25 @@ RSpec.describe GemXray::CLI do
     expect(err.string).to eq("")
   end
 
+  it "reports only gems that changed since a revision" do
+    result = ->(name) { GemXray::Result.new(gem_name: name, gemfile_line: 1, reasons: [], severity: :danger) }
+    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: [result.call("old"), result.call("new")])
+    allow(GemXray::Scanner).to receive(:new).and_return(instance_double(GemXray::Scanner, run: report))
+    names = ["new", *("a".."j")]
+    allow(GemXray::ChangedGems).to receive(:new).with(anything, "main")
+                                                .and_return(instance_double(GemXray::ChangedGems, names: names, select: [report.results.last]))
+
+    with_project("Gemfile" => "") do |dir|
+      out = StringIO.new
+      err = StringIO.new
+      code = described_class.start(["scan", "--since", "main", "--ci", "--format", "json", "--gemfile", File.join(dir, "Gemfile")], out: out, err: err)
+
+      expect(code).to eq(1)
+      expect(JSON.parse(out.string).fetch("results").map { |finding| finding.fetch("gem_name") }).to eq(["new"])
+      expect(err.string).to eq("Changed since main: a, b, c, d, e, f, g, h, i, j, and 1 more. Findings for other gems, not shown: 1\n")
+    end
+  end
+
   it "names the backup and the next step after a cleanup" do
     project = { "Gemfile" => %(gem "alpha"\n), "Gemfile.lock" => "GEM\n  specs:\n    alpha (1.0.0)\n\nDEPENDENCIES\n  alpha\n", "app.rb" => "puts 1\n" }
     stub_installed_gems("alpha" => { "alpha.rb" => "module Alpha\nend\n" })

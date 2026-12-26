@@ -19,12 +19,13 @@ module GemXray
     )
     NAME_PATTERN = /\A\s*gem[\s(]\s*["']([\w.-]+)["']/.freeze
 
-    def initialize(gemfile_path)
+    def initialize(gemfile_path, source: nil)
       @gemfile_path = gemfile_path
+      @source = source
     end
 
     def parse
-      lines = without_comment_blocks(File.read(gemfile_path, encoding: "utf-8").scrub).lines
+      lines = without_comment_blocks((@source || File.read(gemfile_path, encoding: "utf-8")).scrub).lines
       block_groups = []
       entries = []
       index = 0

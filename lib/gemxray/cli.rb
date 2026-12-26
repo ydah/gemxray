@@ -72,13 +72,26 @@ module GemXray
     end
 
     def run_scan(argv)
-      config = Config.load(parse_scan_options(argv))
+      options = parse_scan_options(argv)
+      since = options.delete(:since)
+      config = Config.load(options)
+      changed = ChangedGems.new(config, since) if since
       report = scan(config)
+      report = only_changed(report, changed, since) if changed
       formatter = formatter_for(config)
       out.puts(formatter.render(report))
       print_warnings(report)
       write_job_summary(formatter, report)
       config.ci_failure?(report.results, warnings: report.warnings) ? 1 : 0
+    end
+
+    def only_changed(report, changed, since)
+      results = changed.select(report.results)
+      first, more = changed.names.sort.partition.with_index { |_name, index| index < 10 }
+      names = first.empty? ? "no gems" : first.join(", ")
+      names += ", and #{more.length} more" if more.any?
+      err.puts("Changed since #{since}: #{names}. Findings for other gems, not shown: #{report.results.length - results.length}")
+      report.with_results(results)
     end
 
     def write_job_summary(formatter, report)
@@ -239,6 +252,9 @@ module GemXray
       OptionParser.new do |parser|
         parser.banner = "Usage: gemxray scan [options]"
         common_options(parser, options)
+        parser.on("--since REF", "report only gems that were added, removed, or declared differently since this Git revision") do |value|
+          options[:since] = value
+        end
       end.parse!(argv)
 
       options

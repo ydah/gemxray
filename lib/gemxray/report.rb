@@ -13,6 +13,10 @@ module GemXray
       @warnings = warnings
     end
 
+    def with_results(results)
+      Report.new(version:, ruby_version:, rails_version:, scanned_at:, results:, warnings:)
+    end
+
     def summary
       {
         total: results.length,

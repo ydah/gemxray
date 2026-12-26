@@ -13,6 +13,7 @@
 ### Added
 
 - `missing` finds code that works in development and in tests but fails in production, because the Gemfile has the gem only for these groups. For example, a model uses `HTTParty`, but `httparty` is in `group :test`. These findings are a `warning`. They need a lockfile, and projects with a gemspec are left out.
+- `scan --since origin/main` reports only gems that were added, removed, or declared differently since then. In CI, a pull request no longer fails because of older findings.
 - A comment in the Gemfile silences a finding right where the gem is: `gem "puma" # gemxray:ignore unused -- systemd starts it`.
 - `unused` finds gems that only have JavaScript, CSS, or image files, such as `select2-rails` or `momentjs-rails`, when your project does not load any of them. These findings are a `warning`, so `clean --auto-fix` does not remove the gems. The first scan after the upgrade downloads gems that are not installed once more, because gemxray now needs their lists of files.
 - Reports in the terminal and on the summary page of GitHub Actions end with a single `bundle update` command for all vulnerable gems that can be updated right away.

@@ -119,7 +119,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 
 | Command | Purpose | Useful options |
 | --- | --- | --- |
-| `scan` | Analyze the Gemfile and print findings. | `--format`, `--only`, `--severity`, `--ci`, `--fail-on`, `--strict`, `--gemfile`, `--config` |
+| `scan` | Analyze the Gemfile and print findings. | `--format`, `--only`, `--severity`, `--ci`, `--fail-on`, `--strict`, `--since`, `--gemfile`, `--config` |
 | `clean` | Remove selected gems from `Gemfile`. | `--dry-run`, `--auto-fix`, `--comment`, `--[no-]bundle` |
 | `pr` | Create a branch, commit the cleanup, and open a GitHub PR. | `--per-gem`, `--[no-]bundle`, `--comment` |
 | `licenses` | List licenses for all gems in the Gemfile. | `--all`, `--format`, `--gemfile`, `--config`, `--no-cache` |
