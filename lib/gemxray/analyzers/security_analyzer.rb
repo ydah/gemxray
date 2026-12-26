@@ -33,7 +33,7 @@ module GemXray
 
           requirements = requirements_on(gem_entry.name, gems)
           fix = final_release(gem_entry, lowest_fix(version, known, requirements.values), known)
-          build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known))
+          build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known, gems))
             .then { |result| with_path(result, gem_entry, gems) }
         end
         warn_about(hidden)
@@ -133,20 +133,30 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}#{score}; patched versions: #{advisory.patched_versions_text}"
       end
 
-      def suggestion_for(gem_entry, fix, requirements, version, known)
+      def suggestion_for(gem_entry, fix, requirements, version, known, gems)
         limits = fix ? requirements.reject { |_source, requirement| requirement.satisfied_by?(fix) } : {}
+        needs = fix ? needs_for(gem_entry, fix, gems) : []
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities"
         suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
-        return "#{suggestion}: #{update_command(gem_entry)}" if fix && limits.empty?
+        return "#{suggestion}: #{update_command(gem_entry)}" if fix && limits.empty? && needs.empty?
 
-        [suggestion, limits_text(limits), partial_fix(gem_entry, requirements.values, version, known)].compact.join("; ")
+        [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements.values, version, known, gems)].compact.join("; ")
+      end
+
+      # The gems of Rails need each other in the same version, which their limits tell already. One of them is enough for other gems.
+      def needs_for(gem_entry, version, gems)
+        return [] unless gemfile_parser.from_rubygems_org?(gem_entry)
+
+        rails = UpgradeLimits::RAILS_GEMS
+        unmet_needs(gem_entry, version, gems, rails.include?(gem_entry.name) ? rails : [])
+          .uniq { |text| text[/needs (\S+)/, 1].then { |name| rails.include?(name) ? "rails" : name } }
       end
 
       # What an update achieves that changes nothing else.
-      def partial_fix(gem_entry, requirements, version, known)
+      def partial_fix(gem_entry, requirements, version, known, gems)
         current = Gem::Version.new(version)
         allowed = known.flat_map(&:named_fixes).select do |fix|
-          fix > current && !fix.prerelease? && requirements.all? { |requirement| requirement.satisfied_by?(fix) }
+          fix > current && !fix.prerelease? && requirements.all? { |requirement| requirement.satisfied_by?(fix) } && needs_for(gem_entry, fix, gems).empty?
         end
         before, after = [[current], allowed].map { |versions| versions.map { |item| known.count { |advisory| advisory.vulnerable?(item) } }.min }
         return unless after && after < before

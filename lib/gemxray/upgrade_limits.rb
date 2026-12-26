@@ -69,16 +69,14 @@ module GemXray
       [platforms, ["ruby"]].any? { |wanted| versions_for(releases, wanted, ruby).include?(version) }
     end
 
-    # What that version needs, apart from Rails.
+    # The dependencies of that version.
     def needs_of(name, version)
       release = releases_in_index(name).select { |candidate| candidate.version == version }.min_by { |candidate| candidate.platform.to_s }
-      release ? release.dependencies.except(*RAILS_GEMS) : {}
+      release ? release.dependencies : {}
     end
 
-    # Whether a single version of the gem can meet both requirements. Without its index, nobody knows.
-    def compatible?(name, *requirements)
-      releases = releases_in_index(name)
-      releases.empty? || releases.any? { |release| requirements.all? { |requirement| requirement.satisfied_by?(release.version) } }
+    def versions_meeting(name, requirement)
+      releases_in_index(name).map(&:version).select { |version| requirement.satisfied_by?(version) }
     end
 
     private

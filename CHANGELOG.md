@@ -14,7 +14,7 @@
 - `missing` also reports code that uses a library which Ruby no longer includes without requiring it, such as `OpenStruct.new` with Ruby 4.0 or `CSV.parse` with Ruby 3.4. Run `gemxray scan --only missing --ruby 4.0` to see such code before you upgrade.
 - `gemxray help scan` lists the options of a command, as `gemxray scan --help` does.
 - gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
-- `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1.
+- `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1, and tells if the fixed version needs a version of another gem that `bundle update` cannot reach.
 - `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
 
 ### Fixed

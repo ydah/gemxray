@@ -119,6 +119,25 @@ module GemXray
         "what requires an older version has to change too: #{listed.join(', ')}"
       end
 
+      # Bundler updates what a new version needs on its own, but not if something else rules that out, and it takes no step back.
+      # "it also needs ransack >= 4.0, but the Gemfile requires ~> 2.6"
+      def unmet_needs(gem_entry, version, gems, changing_anyway = [])
+        index = UpgradeLimits.new(http: http)
+        index.needs_of(gem_entry.name, version).except(*changing_anyway).filter_map do |name, needed|
+          locked = gemfile_parser.resolved_version(name)
+          next if locked.nil? || needed.satisfied_by?(Gem::Version.new(locked))
+
+          versions = index.versions_meeting(name, needed)
+          text = "it also needs #{name} #{needed.as_list.grep_v(/!=/).sort.reverse.join(', ')}"
+          others = requirements_on(name, gems).except(gem_entry.name).reject { |_source, requirement| versions.any? { |item| requirement.satisfied_by?(item) } }
+          if versions.any? && others.any?
+            "#{text}, but #{others.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} requires #{requirement}" }.join(" and ")}"
+          elsif versions.any? && versions.max < Gem::Version.new(locked)
+            "#{text}, but #{locked} is locked, so limit #{name} in the Gemfile, too"
+          end
+        end
+      end
+
       def exact_version(value)
         operator, version = Gem::Requirement.new(value.to_s).requirements.first
         version if operator == "="

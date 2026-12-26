@@ -196,6 +196,25 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "tells what keeps Bundler from reaching the fixed version" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    jobs (1.0.0)\n    store (6.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  jobs\n  store\n"
+    suggestion = lambda do |store, needed|
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "jobs"\n#{store}\n), "Gemfile.lock" => lock }
+              .merge(advisory_db_files(gem_name: "jobs", patched_versions: [">= 1.1.0"]))
+      index = { "jobs" => "1.0.0 |checksum:a\n1.1.0 store:#{needed}|checksum:b\n", "store" => "4.0.0 |checksum:c\n6.0.0 |checksum:d\n7.0.0 |checksum:e\n" }
+      with_project(files) do |project_dir|
+        http = FakeHttp.new(index.transform_keys { |name| "https://index.rubygems.org/info/#{name}" })
+        analyzer, parser = build_security_analyzer(project_dir, http: http)
+        analyzer.analyze(parser.parse).first.suggestion[/vulnerabilities(.*)/, 1]
+      end
+    end
+
+    expect(suggestion.call(%(gem "store"), ">= 7&!= 7.0.1")).to eq(": bundle update --conservative jobs")
+    expect(suggestion.call(%(gem "store", "~> 6.0"), ">= 7&!= 7.0.1")).to eq("; it also needs store >= 7, but the Gemfile requires ~> 6.0")
+    # Bundler takes no step back on its own.
+    expect(suggestion.call(%(gem "store"), "< 5")).to eq("; it also needs store < 5, but 6.0.0 is locked, so limit store in the Gemfile, too")
+  end
+
   it "does not report patched versions" do
     with_project(
       {

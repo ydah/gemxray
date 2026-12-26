@@ -73,7 +73,7 @@ module GemXray
           if fix.kind == :update
             order = current.allows?(name, fix.version, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
           end
-          blocked_result(gem_entry, version, found, fix, [order, *unmet_needs(fix.version, gem_entry, gems, limits)], gems)
+          blocked_result(gem_entry, version, found, fix, [order, *(unmet_needs(gem_entry, fix.version, gems, UpgradeLimits::RAILS_GEMS) if newer?(fix.version, gem_entry))], gems)
         end
       end
 
@@ -136,16 +136,6 @@ module GemXray
         return {} unless newer?(version, gem_entry)
 
         requirements_on(gem_entry.name, gems).except(*UpgradeLimits::RAILS_GEMS).reject { |_source, requirement| requirement.satisfied_by?(version) }
-      end
-
-      # "It also needs ransack >= 4.0, but the Gemfile requires ~> 2.6"
-      def unmet_needs(version, gem_entry, gems, limits)
-        return [] unless newer?(version, gem_entry)
-
-        limits.needs_of(gem_entry.name, version).filter_map do |name, needed|
-          others = requirements_on(name, gems).except(gem_entry.name).reject { |_source, requirement| limits.compatible?(name, needed, requirement) }
-          "it also needs #{name} #{needed}, but #{others.map { |source, requirement| "#{source} requires #{requirement}" }.first(MAX_LISTED_LIMITS).join(" and ")}" if others.any?
-        end
       end
 
       def newer?(version, gem_entry)
