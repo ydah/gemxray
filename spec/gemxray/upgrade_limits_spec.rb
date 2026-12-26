@@ -21,8 +21,8 @@ RSpec.describe GemXray::UpgradeLimits do
     described_class.new(http: http, **targets).limits_of(name, "1.0.0", dependencies, platforms, published: published)
   end
 
-  def next_version(platforms = ["ruby"], **targets)
-    described_class.new(http: http, **targets).next_version("some_gem", "1.0.0", platforms, "3.3").to_s
+  def allowing_version(platforms = ["ruby"], version: "1.0.0", **targets)
+    described_class.new(http: http, **targets).allowing_version("some_gem", version, platforms, "3.3").to_s
   end
 
   it "finds what the locked builds of a gem rule out" do
@@ -43,14 +43,18 @@ RSpec.describe GemXray::UpgradeLimits do
     expect(limits_of(["ruby"], edge.call(">= 7.0.4"), rails: "7.0.3").length).to eq(1)
   end
 
+  it "finds the newest older version if no other one allows it" do
+    expect(allowing_version(version: "1.3.0", ruby: "3.3")).to eq("1.1.0")
+  end
+
   it "finds the lowest version that allows the upgrade" do
-    expect(next_version(rails: "8.0")).to eq("1.1.0")
+    expect(allowing_version(rails: "8.0")).to eq("1.1.0")
     # 1.2.0 needs a newer Ruby than the project has.
-    expect(next_version(rails: "8.1")).to eq("")
-    expect(next_version(rails: "8.1", ruby: "3.4")).to eq("1.2.0")
-    expect(next_version(%w[x86_64-linux], ruby: "4.0")).to eq("1.3.0")
+    expect(described_class.new(http: http, rails: "8.1").allowing_version("some_gem", "1.0.0", ["ruby"], "3.3")).to be_nil
+    expect(allowing_version(rails: "8.1", ruby: "3.4")).to eq("1.2.0")
+    expect(allowing_version(%w[x86_64-linux], ruby: "4.0")).to eq("1.3.0")
     # Only the source of the locked version allows this one.
-    expect(next_version(%w[x86_64-linux], ruby: "4.1")).to eq("1.0.0")
-    expect(described_class.new(http: FakeHttp.new, rails: "8.0").next_version("some_gem", "1.0.0", ["ruby"], "3.3")).to eq(:unknown)
+    expect(allowing_version(%w[x86_64-linux], ruby: "4.1")).to eq("1.0.0")
+    expect(described_class.new(http: FakeHttp.new, rails: "8.0").allowing_version("some_gem", "1.0.0", ["ruby"], "3.3")).to eq(:unknown)
   end
 end

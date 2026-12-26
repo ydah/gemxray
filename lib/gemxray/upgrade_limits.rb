@@ -28,9 +28,9 @@ module GemXray
       limits
     end
 
-    # The lowest version after the locked one that allows all of it, or the locked one if only its source does.
+    # The lowest version after the locked one that allows all of it, the locked one if only its source does, or an older one.
     # Without the index of the gem, nothing is known about its versions.
-    def next_version(name, version, platforms, project_ruby)
+    def allowing_version(name, version, platforms, project_ruby)
       current = Gem::Version.new(version)
       releases = releases_in_index(name)
       return :unknown if releases.empty?
@@ -40,7 +40,7 @@ module GemXray
       end
       newer = allowed.select { |release| release.version > current }
       source = for_platforms(allowed, ["ruby"]).select { |release| release.version == current }
-      [for_platforms(newer, platforms), source, newer].find(&:any?)&.map(&:version)&.min
+      [for_platforms(newer, platforms), source, newer].find(&:any?)&.map(&:version)&.min || allowed.map(&:version).max
     end
 
     private

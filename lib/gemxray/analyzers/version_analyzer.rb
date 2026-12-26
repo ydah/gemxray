@@ -49,7 +49,10 @@ module GemXray
         tree = gemfile_parser.dependency_tree
         platforms = gemfile_parser.locked_platforms
         declared = gems.to_h { |gem_entry| [gem_entry.name, gem_entry] }
-        concurrent_filter_map(gemfile_parser.locked_versions.to_a) do |name, version|
+        locked = gemfile_parser.locked_versions
+        # One finding is enough for all gems that change together with Rails.
+        locked = locked.except(*UpgradeLimits::RAILS_GEMS - ["rails"]) if locked.key?("rails")
+        concurrent_filter_map(locked.to_a) do |name, version|
           gem_entry = declared.fetch(name) { GemEntry.new(name: name, version: version.to_s) }
           next if skipped?(gem_entry)
 
@@ -57,7 +60,7 @@ module GemXray
           found = limits.limits_of(name, version, tree.fetch(name, []), platforms.fetch(name), published: published)
           next if found.empty?
 
-          fix = published ? limits.next_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version) : :unknown
+          fix = published ? limits.allowing_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version) : :unknown
           blocked_result(gem_entry, version, found, fix, gems)
         end
       end
@@ -68,8 +71,9 @@ module GemXray
         suggestion =
           case fix
           when :unknown then "Check whether a newer version of #{name} allows #{targets}"
-          when nil then "No published version of #{name} allows #{targets} yet, so ask its maintainers or look for a replacement"
+          when nil then "No published version of #{name} allows #{targets}, so ask its maintainers or look for a replacement"
           when version then "Only the source of #{name} #{version} allows #{targets}; run `bundle lock --add-platform ruby` to compile it"
+          when ...version then "Only older versions of #{name} allow #{targets}, and #{fix} is the newest of them"
           else "Update #{name} to #{fix}, the lowest version that allows #{targets}"
           end
         first, *rest = limits.map { |requirement, target| "#{name} #{version} requires #{requirement}, which rules out #{target}" }
