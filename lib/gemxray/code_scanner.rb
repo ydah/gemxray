@@ -343,6 +343,8 @@ module GemXray
 
     # The extension is checked first because it saves asking the file system about most entries.
     def source_files_in(directory)
+      # Without this permission, the names of the files are known, but not their contents.
+      @unreadable << directory unless File.executable?(directory)
       Dir.children(directory).sort.flat_map do |name|
         path = "#{directory}/#{name}"
         extension = File.extname(name)

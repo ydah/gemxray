@@ -56,6 +56,12 @@ module GemXray
       end
     end
 
+    # False with a syntax error, a merge conflict, or a missing environment variable, for example.
+    def evaluated?
+      parse
+      !@unevaluated
+    end
+
     def insecure_sources
       files = [gemfile_path, lockfile_path].select { |path| File.file?(path) }
       addresses = files.flat_map { |path| File.read(path, encoding: "utf-8").scrub.scan(INSECURE_SOURCE_PATTERN).flatten }
@@ -230,6 +236,7 @@ module GemXray
       own_names = dsl.gemspecs.map(&:name)
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
     rescue StandardError => e
+      @unevaluated = true
       warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{first_line(e.message)}"
       []
     end

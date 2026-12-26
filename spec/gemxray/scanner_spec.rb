@@ -172,6 +172,19 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "is not certain about gems in a Gemfile that cannot be evaluated" do
+      stub_installed_gems("alpha" => { "alpha.rb" => "module Alpha\nend\n" })
+      severity = lambda do |gemfile|
+        with_project("Gemfile" => gemfile, "app.rb" => "puts 1\n") do |dir|
+          described_class.new(build_config(dir, only: ["unused"])).run.results.find { |result| result.gem_name == "alpha" }.severity
+        end
+      end
+
+      expect(severity.call(%(gem "alpha"\n))).to eq(:danger)
+      expect(severity.call(%(<<<<<<< HEAD\ngem "alpha"\n=======\ngem "beta"\n>>>>>>> main\n))).to eq(:warning)
+      expect(severity.call(%(gem "alpha"\ngem "beta", ENV.fetch("GEMXRAY_NOPE")\n))).to eq(:warning)
+    end
+
     it "only runs removal analyzers for a cleanup" do
       with_project(sample_project_files) do |dir|
         report = described_class.new(build_config(dir), cleanup_only: true).run

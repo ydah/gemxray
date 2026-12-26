@@ -129,6 +129,8 @@ module GemXray
       end
 
       def missing_code
+        return "the Gemfile could not be evaluated" unless gemfile_parser.evaluated?
+
         # Gemfiles in a directory of their own, such as gemfiles, belong to code that is elsewhere.
         return "there is no Ruby code in the directory of the Gemfile" if (code_snapshot.files - [config.gemfile_path]).empty?
 
