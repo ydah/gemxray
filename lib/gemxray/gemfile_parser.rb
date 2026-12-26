@@ -46,8 +46,8 @@ module GemXray
       end
     end
 
-    # What Bundler makes of the Gemfile, or of an earlier version of it. Nil if that fails.
-    def dependencies(contents = nil)
+    # What Bundler makes of the Gemfile, with other contents for some paths, such as those of an earlier version. Nil if that fails.
+    def dependencies(contents = {})
       # The scan already showed the warnings of Bundler.
       Bundler.ui.silence { evaluate_gemfile(contents).dependencies }
     rescue StandardError
@@ -250,8 +250,16 @@ module GemXray
     end
 
     # Relative paths, as in File.read(".ruby-version"), depend on the directory. That is not always the one of the Gemfile.
-    def evaluate_gemfile(contents = nil)
-      evaluation = -> { Bundler::Dsl.new.tap { |dsl| printing_to_stderr { dsl.eval_gemfile(gemfile_path, contents) } } }
+    def evaluate_gemfile(contents = {})
+      evaluation = lambda do
+        dsl = Bundler::Dsl.new
+        # The Gemfile calls this as well, with a path that is relative to its own.
+        dsl.define_singleton_method(:eval_gemfile) do |path, content = nil|
+          super(path, content || contents[File.expand_path(path, *@gemfile&.dirname&.to_s)])
+        end
+        printing_to_stderr { dsl.eval_gemfile(gemfile_path) }
+        dsl
+      end
       begin
         evaluation.call
       rescue StandardError

@@ -90,8 +90,9 @@ module GemXray
       parser = GemfileParser.new(config.gemfile_path)
       files = [config.gemfile_path, *parser.parse.filter_map(&:gemfile_path)].uniq
       now = declarations(files.map { |path| File.read(path, encoding: "utf-8") })
-      before = declarations(files.map { |path| earlier(path) })
-      differences(now, before) | differences(*[nil, earlier(config.gemfile_path)].map { |contents| evaluated(parser, contents) })
+      earlier_files = files.to_h { |path| [path, earlier(path)] }
+      before = declarations(earlier_files.values)
+      differences(now, before) | differences(*[{}, earlier_files].map { |contents| evaluated(parser, contents) })
     end
 
     def differences(now, before)

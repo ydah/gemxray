@@ -185,7 +185,7 @@ module GemXray
     /x.freeze
     # "%w[jwt json].each { |name| require name }", also with the list in a constant or with "each(&method(:require))".
     VARIABLE_REQUIRE_PATTERN = /(?<![.\w:])require[ (]+[a-z_]\w*\b(?![.(])|\bmethod\(:require\)/.freeze
-    LIST_PATTERN = /%w[\[({<]([^\])}>]*)[\])}>]|\[\s*((?:["'][^"'\n]*["']\s*,?\s*)+)\]/.freeze
+    LIST_PATTERN = /%w[\[({<]([^\])}>]*)[\])}>]|\[\s*((?:["'][^"'\n]*["']\s*(?:,\s*)?)+)\]/.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
     # such as "<%= active_link_to" and "%li= active_link_to".

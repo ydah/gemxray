@@ -34,7 +34,7 @@ module GemXray
         end
         edited_paths = edits.map { |_result, location| path_of(location) }.uniq
         edited_paths.each { |path| check_syntax(path, files[path]) }
-        check_other_gems(files[gemfile_path], removable.map(&:gem_name)) if edited_paths == [gemfile_path]
+        check_other_gems(files.slice(*edited_paths).transform_values(&:join), removable.map(&:gem_name)) if removable.any?
         edited_paths.each { |path| write(path, files[path], backup: backup) } unless dry_run
 
         EditResult.new(
@@ -90,16 +90,16 @@ module GemXray
       end
 
       # For example, "gem 'a', (version = '1')" also sets a variable for the next lines.
-      def check_other_gems(lines, removed)
+      def check_other_gems(edited, removed)
         parser = GemfileParser.new(gemfile_path)
-        before, after = [nil, lines.join].map do |contents|
+        before, after = [{}, edited].map do |contents|
           parser.dependencies(contents)&.reject { |dependency| removed.include?(dependency.name) }
                 &.map { |dependency| [dependency.name, dependency.requirement.to_s, dependency.groups, dependency.platforms] }
         end
         return if before.nil? || before == after
 
         affected = ": #{(before - after).map(&:first).uniq.join(', ')}" if after
-        raise Error, "#{gemfile_path} was not changed, because that would affect other gems#{affected}; remove the gems by hand"
+        raise Error, "#{edited.keys.join(' and ')} was not changed, because that would affect other gems#{affected}; remove the gems by hand"
       end
 
       def write(path, lines, backup:)

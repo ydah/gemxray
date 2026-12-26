@@ -72,6 +72,16 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "finds changes to an evaluated file that affect gems elsewhere" do
+    with_project("Gemfile" => "eval_gemfile 'versions.rb'\ngem 'a', @a\ngem 'b'\n", "versions.rb" => "@a = '1.0'\ngem 'c'\n") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "versions.rb" => "@a = '2.0'\ngem 'c'\n")
+
+      expect(changed_since(dir, "HEAD^1").names).to eq(["a"])
+    end
+  end
+
   it "compares the lines when an earlier Gemfile cannot be evaluated" do
     with_project("Gemfile" => "unknown_method\ngem 'a'\n") do |dir|
       git(dir, "init", "-b", "main")

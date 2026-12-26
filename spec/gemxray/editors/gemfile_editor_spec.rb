@@ -123,6 +123,20 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "checks the other gems of an evaluated file as well" do
+    with_project("app/Gemfile" => %(eval_gemfile "extra/a.rb"\n), "app/extra/a.rb" => %(gem "alpha", (@v = "1.0")\ngem "beta", @v\ngem "gamma"\n)) do |dir|
+      path = "#{dir}/app/extra/a.rb"
+      remove = lambda do |name, line|
+        result = GemXray::Result.new(gem_name: name, gemfile_line: line, gemfile_path: path, reasons: [], severity: :danger)
+        described_class.new("#{dir}/app/Gemfile").apply([result], dry_run: false, comment: false, backup: false).removed
+      end
+
+      expect { remove.call("alpha", 1) }.to raise_error(GemXray::Error, /a\.rb was not changed, because that would affect other gems: beta;/)
+      expect(remove.call("gamma", 3)).to eq(["gamma"])
+      expect(File.read(path)).to eq(%(gem "alpha", (@v = "1.0")\ngem "beta", @v\n))
+    end
+  end
+
   it "changes nothing if the result would not be valid Ruby" do
     source = %(true &&\n  gem("alpha")\ngem "beta"\n)
     with_project("Gemfile" => source) do |project_dir|
