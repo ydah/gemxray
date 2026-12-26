@@ -32,7 +32,7 @@ gemxray warns about a setting that it does not know, so watch for typing errors 
 | Skip one gem in every analyzer | `whitelist: [<gem>]` |
 | Turn off an analyzer | `except: [<analyzer>]` |
 
-A comment in the Gemfile keeps the reason next to the gem and disappears together with it. Write it on the line of the gem, with the names of one or more [analyzers](../analyzers/). You can add a reason after `--`:
+A comment in the Gemfile keeps the reason next to the gem and disappears together with it. Write it on the line of the gem, with the names of one or more [analyzers](../analyzers/). You can add a reason after `--`. A comment without effect, such as one above the gem or in a loop over names, causes a warning:
 
 ```ruby
 gem "puma" # gemxray:ignore unused -- systemd starts it

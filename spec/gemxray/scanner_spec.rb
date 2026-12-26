@@ -149,8 +149,27 @@ RSpec.describe GemXray::Scanner do
 
       expect(scan.call(gemfile)).to contain_exactly("gamma", "delta", "epsilon")
       expect(scan.call(gemfile, overrides: { gamma: { ignore: ["unused"] }, alpha: { ignore: ["license"] } })).to contain_exactly("delta", "epsilon")
-      expect { scan.call(%(gem "alpha" # gemxray:ignore\n)) }.to raise_error(GemXray::Error, /gemxray:ignore for alpha needs the names of analyzers/)
+      expect { scan.call(%(gem "alpha" # gemxray:ignore\n)) }.to raise_error(GemXray::Error, /Gemfile:1: gemxray:ignore needs the names of analyzers/)
       expect { scan.call(%(gem "alpha" # gemxray:ignore unsed\n)) }.to raise_error(GemXray::Error, /unknown analyzer: unsed/)
+    end
+
+    it "warns about comments in the Gemfile that have no effect" do
+      gemfile = <<~RUBY
+        # gemxray:ignore unused
+        gem "alpha"
+        # gem "beta" # gemxray:ignore unused
+        %w[gamma delta].each do |name|
+          gem name # gemxray: ignore unused
+        end
+        gem "epsilon" # gemxray: ignore unused
+        eval_gemfile "extra.rb"
+      RUBY
+      with_project("Gemfile" => gemfile, "extra.rb" => %(gem "zeta" # gemxray:ignore unused\n), "app.rb" => "puts 1\n") do |dir|
+        report = described_class.new(build_config(dir, only: ["unused"])).run
+
+        expect(report.results.map(&:gem_name)).to contain_exactly("alpha", "gamma", "delta")
+        expect(report.warnings.grep(/no effect/).map { |warning| warning[/\A\S+/] }).to eq(["Gemfile:1:", "Gemfile:5:"])
+      end
     end
 
     it "only runs removal analyzers for a cleanup" do

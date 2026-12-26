@@ -9,7 +9,8 @@ module GemXray
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
     PUBLIC_MIRRORS = %w[gem.coop beta.gem.coop/cooldown].freeze
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
-    IGNORE_PATTERN = /\#\s*gemxray:ignore\b[ \t]*((?:\w+(?:[ \t]*,[ \t]*\w+)*)?)/.freeze
+    # Not in a line that is commented out as a whole.
+    IGNORE_PATTERN = /\A\s*(?!\#(?!\s*gemxray:)).*?\#\s*gemxray:[ \t]*ignore\b[ \t]*((?:\w+(?:[ \t]*,[ \t]*\w+)*)?)/.freeze
     # Unencrypted addresses of gem servers and Git repositories, in a Gemfile or a lockfile.
     INSECURE_SOURCE_PATTERN = %r{^(?!\s*\#).*?(?:\b(?:source|git)\b[\s(:=>]+|^\s+remote:\s)["']?((?:http|git)://[^"'\s]+)}.freeze
 
@@ -47,10 +48,12 @@ module GemXray
 
     # Analyzers named in comments such as "# gemxray:ignore unused, redundant -- systemd starts it", for each gem.
     def ignored_analyzers
-      parse.select(&:line_range).group_by(&:name).filter_map do |name, entries|
-        ignored = entries.flat_map { |entry| analyzers_ignored_in(entry) }
-        [name, ignored] if ignored.any?
-      end.to_h
+      files = [gemfile_path, *parse.filter_map(&:gemfile_path)].uniq
+      files.flat_map { |path| ignore_comments_in(path) }.each_with_object({}) do |(path, number, names), ignored|
+        gem_names = parse.select { |entry| (entry.gemfile_path || gemfile_path) == path && entry.line_range&.cover?(number) }.map(&:name).uniq
+        warn_about_comment(path, number) if gem_names.empty?
+        gem_names.each { |gem_name| ignored[gem_name] = ignored.fetch(gem_name, []) | names }
+      end
     end
 
     def insecure_sources
@@ -151,15 +154,22 @@ module GemXray
 
     private
 
-    def analyzers_ignored_in(gem_entry)
-      lines = File.readlines(gem_entry.gemfile_path || gemfile_path, encoding: "utf-8").map(&:scrub)
-      gem_entry.line_range.flat_map do |number|
-        names = lines[number - 1].to_s[IGNORE_PATTERN, 1]
-        next [] unless names
-        raise Error, "gemxray:ignore for #{gem_entry.name} needs the names of analyzers, such as \"# gemxray:ignore unused\"" if names.empty?
+    def ignore_comments_in(path)
+      File.readlines(path, encoding: "utf-8").each_with_index.filter_map do |line, index|
+        names = line.scrub[IGNORE_PATTERN, 1]
+        next unless names
+        raise Error, "#{location(path, index + 1)}: gemxray:ignore needs the names of analyzers, such as \"# gemxray:ignore unused\"" if names.empty?
 
-        names.split(",").map { |analyzer| analyzer.strip.to_sym }
+        [path, index + 1, names.split(",").map { |name| name.strip.to_sym }]
       end
+    end
+
+    def warn_about_comment(path, number)
+      warnings << "#{location(path, number)}: gemxray:ignore has no effect; write it on the line of a single gem, or use overrides in .gemxray.yml"
+    end
+
+    def location(path, number)
+      "#{path.delete_prefix("#{File.dirname(gemfile_path)}/")}:#{number}"
     end
 
     def expose_source_gems
