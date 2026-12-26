@@ -79,8 +79,8 @@ They also inspect gems from public GitHub repositories that are not installed, a
 - gems that add themselves to a list of another library, such as `prawn-svg`
 - gems with a method that can be called everywhere, such as `tp` from `table_print`
 - any gem while another gem of the Gemfile can neither be found on this machine nor be downloaded, for example without a network, because that gem may need it
-- gems that a dependency of another gem requires without declaring it, such as `connection_pool` with Rails 6.1
-- gems that extend classes of Ruby, such as `titleize`, in more cases
+- gems that a dependency of another gem requires without declaring it
+- gems that extend classes of Ruby, such as `andand`, in more cases
 - any gem while a Git submodule of the project is not checked out, because the code in it may use the gem
 - any gem while a part of the code cannot be read, for example because a directory in `scan_dirs` does not exist
 
@@ -103,7 +103,6 @@ Other analyzers:
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
 - `clean --auto-fix` no longer removes gems from a Gemfile that cannot be evaluated, for example because of a merge conflict. `unused` reports these gems as `warning`.
 - Before `clean` writes the Gemfile or a file that it evaluates, it checks that all other gems stay as they are. It skips entries where that is not the case, as in `gem "a", (version = "1.0")` if the next lines use `version`.
-- `clean` skips a line that has more than the declaration of one gem. Before, it could remove the second gem of `gem "a", version; gem "b", version` as well.
 - `clean` no longer edits `gem` lines between `=begin` and `=end`, and changes nothing if the Gemfile would no longer be valid Ruby.
 - `clean` removes entries with a line break between `gem(` and the name. Before, it skipped them.
 - `unused` reports `warning` instead of `danger` when a directory with code may not be opened, or is a link to a place outside of the project.
