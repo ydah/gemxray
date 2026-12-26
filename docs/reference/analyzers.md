@@ -137,7 +137,7 @@ By default, only the gems in the Gemfile are checked. Set `license.dependencies`
   → Replace the gem, add the license to license.allowed, or accept it for this gem only with overrides.some_gem.ignore: [license]
 ```
 
-Names are compared loosely, so "The MIT License" matches `MIT`, and "Apache 2" matches `Apache-2.0`. A gem with several licenses must have all of them on the list. If the gemspec of a gem declares no license, gemxray reads the license file in the gem and recognizes the texts of MIT, Apache-2.0, BSD, ISC, MPL-2.0, and WTFPL. Gems from a `path:` in the project are skipped. For a gem from GitHub, gemxray reads the gemspec at the locked commit.
+Names are compared loosely, so "The MIT License" matches `MIT`, and "Apache 2" matches `Apache-2.0`. A gem with several licenses must have all of them on the list. For an SPDX expression such as `MIT OR GPL-3.0`, one of them is enough. If the gemspec of a gem declares no license, gemxray reads the license file in the gem and recognizes the texts of MIT, Apache-2.0, BSD, ISC, MPL-2.0, and WTFPL. Gems from a `path:` in the project are skipped. For a gem from GitHub, gemxray reads the gemspec at the locked commit.
 
 **Severity.** `danger` for a license that is not on the list. `warning` for an unknown license, or `danger` when `license.deny_unknown` is `true`.
 

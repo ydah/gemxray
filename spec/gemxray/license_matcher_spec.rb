@@ -28,6 +28,27 @@ RSpec.describe GemXray::LicenseMatcher do
         .each { |written, allowed| expect(matcher.match?(written, [allowed])).to be(false), written }
     end
 
+    it "understands SPDX expressions" do
+      permitted = ->(license, *allowed) { matcher.match?(license, allowed) }
+
+      expect(permitted.call("MIT OR GPL-3.0", "MIT")).to be(true)
+      expect(permitted.call("MIT AND GPL-3.0", "MIT")).to be(false)
+      expect(permitted.call("MIT AND GPL-3.0", "MIT", "GPL-3.0")).to be(true)
+      expect(permitted.call("((MIT OR GPL-3.0) AND (Ruby OR ISC))", "MIT", "Ruby")).to be(true)
+      expect(permitted.call("(MIT OR GPL-3.0) AND Ruby", "MIT")).to be(false)
+      expect(permitted.call("GPL-2.0-or-later", "GPL-2.0", "MIT")).to be(false)
+      expect(permitted.call("GPL-2.0 WITH Classpath-exception-2.0", "GPL-2.0")).to be(false)
+      expect(permitted.call("\0", "MIT")).to be(false)
+    end
+
+    it "knows other names of the same license" do
+      {
+        "MPL-2.0" => "Mozilla Public License 2.0", "BSD-3-Clause" => "New BSD", "BSD-2-Clause" => "Simplified BSD License",
+        "GPL-2.0" => "GPL-2.0-only", "GPL-2.0-or-later" => "GPL-2.0+", "LGPL-2.1" => "GNU Lesser General Public License v2.1", "MIT" => "Expat"
+      }.each { |allowed, license| expect(matcher.match?(license, [allowed])).to be(true), license }
+      expect(matcher.match?("GNU Lesser General Public License v3.0", ["GPL-3.0"])).to be(false)
+    end
+
     it "returns false when no match found" do
       expect(matcher.match?("GPL-3.0", ["MIT", "Apache-2.0"])).to be false
     end
