@@ -18,6 +18,15 @@ RSpec.describe GemXray::RepositoryFinder do
     expect(find(http: http)).to eq("owner/repo.rb")
   end
 
+  it "tells GitHub repositories from other addresses" do
+    found = ->(url) { find(http: FakeHttp.new(api_url => { "source_code_uri" => url })) }
+
+    expect(found.call("git@github.com:foo/bar.git")).to eq("foo/bar")
+    expect(found.call("https://www.github.com/foo/bar")).to eq("foo/bar")
+    expect(found.call("https://gist.github.com/foo/123abc")).to be_nil
+    expect(found.call("https://mygithub.com/foo/bar")).to be_nil
+  end
+
   it "does not look up gems from other sources on RubyGems.org" do
     http = FakeHttp.new(api_url => { "source_code_uri" => "https://github.com/someone/else" })
 

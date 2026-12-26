@@ -5,7 +5,7 @@ require "time"
 module GemXray
   class RepositoryFinder
     RUBYGEMS_API = "https://rubygems.org/api/v1/gems/"
-    GITHUB_URL_PATTERN = %r{github\.com[/:]([^/\s]+/[^/?#\s]+)}.freeze
+    GITHUB_URL_PATTERN = %r{(?<![\w-])(?<!gist\.)github\.com[/:]([^/\s]+/[^/?#\s]+)}.freeze
     OWNER_REPO_PATTERN = %r{\A[^/\s:]+/[^/\s]+\z}.freeze
     URL_FIELDS = %w[source_code_uri homepage_uri changelog_uri bug_tracker_uri documentation_uri].freeze
 

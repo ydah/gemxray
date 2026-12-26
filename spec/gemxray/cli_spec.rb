@@ -407,7 +407,8 @@ RSpec.describe GemXray::CLI do
       gemfile = File.join(project_dir, "Gemfile")
       described_class.start(["clean", "--gemfile", gemfile], out: out, err: StringIO.new, stdin: StringIO.new("y\ny\n"))
 
-      expect(out.string).to include("rack (redundant)\n  - already installed as a dependency of sinatra\n" \
+      expect(out.string).to match(%r{\[2/2\] rack \(redundant\) \S*Gemfile:3$})
+      expect(out.string).to include("  - already installed as a dependency of sinatra\n" \
                                     "  - your project uses it directly, so this may be intentional\nRemove rack")
       expect(out.string).to include("Kept: rack (sinatra, which brings it in, is being removed)")
       expect(File.read(gemfile)).to eq(%(source "https://rubygems.org"\ngem "rack"\n))
@@ -450,6 +451,23 @@ RSpec.describe GemXray::CLI do
       expect(described_class.start(["scan", "--gemfile", gemfile, "--only", "unsued"], out: out, err: err)).to eq(1)
       expect(err.string).to include("unknown analyzer: unsued (available: unused, redundant")
     end
+  end
+
+  it "asks about each gem until the answer is about all that follow" do
+    left = lambda do |answers|
+      with_project("Gemfile" => %w[chronic crack rrule].map { |name| "gem \"#{name}\"\n" }.join, "a.rb" => "1") do |project_dir|
+        gemfile = File.join(project_dir, "Gemfile")
+        stub_installed_gems(%w[chronic crack rrule].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
+        described_class.start(["clean", "--only", "unused", "--gemfile", gemfile], out: StringIO.new, err: StringIO.new, stdin: StringIO.new(answers))
+        File.read(gemfile).scan(/gem "(\w+)"/).flatten
+      end
+    end
+
+    expect(left.call("y\nn\nyes\n")).to eq(["crack"])
+    expect(left.call("n\na\n")).to eq(["chronic"])
+    expect(left.call("y\nq\n")).to eq(%w[crack rrule])
+    expect(left.call("y\n")).to eq(%w[crack rrule])
+    expect(left.call("\nno\nx\n")).to eq(%w[chronic crack rrule])
   end
 
   it "rejects unknown commands instead of scanning" do

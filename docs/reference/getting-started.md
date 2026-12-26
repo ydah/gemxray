@@ -64,12 +64,12 @@ Preview the cleanup first. Nothing is written yet, whatever you answer.
 $ gemxray clean --dry-run
 ```
 
-Then run it for real. gemxray asks about each gem, and only `y` or `yes` removes it.
+Then run it for real. gemxray asks about each gem. Answer `y` to remove it, `a` to remove it and all that follow, or `q` to stop. Any other answer keeps the gem.
 
 ```text
-rrule (unused)
+[1/3] rrule (unused) Gemfile:12
   - no require or constant reference was found in the scanned code
-Remove rrule (danger)? [y/N]:
+Remove rrule (danger)? [y/N/a/q]:
 ```
 
 The previous Gemfile stays next to the new one as `Gemfile.bak`.

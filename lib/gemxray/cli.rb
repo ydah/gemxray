@@ -376,11 +376,19 @@ module GemXray
     end
 
     def interactive_selection(results)
-      results.filter_map do |result|
-        out.puts("#{result.gem_name} (#{result.type_label})", result.reasons.map { |reason| "  - #{reason.detail}" })
-        out.print("Remove #{result.gem_name} (#{result.severity})? [y/N]: ")
-        answer = stdin.gets.to_s.strip.downcase
-        result if answer == "y" || answer == "yes"
+      out.puts("y: remove, a: remove this gem and all that follow, q: keep this gem and all that follow, anything else: keep") if results.length > 1
+      results.each_with_index.with_object([]) do |(result, index), selected|
+        heading = "[#{index + 1}/#{results.length}] #{result.gem_name} (#{result.type_label})"
+        out.puts([heading, *result.locations].join(" "), result.reasons.map { |reason| "  - #{reason.detail}" })
+        out.print("Remove #{result.gem_name} (#{result.severity})? [y/N/a/q]: ")
+        case stdin.gets&.strip&.downcase
+        when "y", "yes" then selected << result
+        when "a", "all" then return selected + results.drop(index)
+        when "q", "quit" then return selected
+        when nil
+          out.puts
+          return selected
+        end
       end
     end
 

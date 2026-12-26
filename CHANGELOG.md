@@ -19,6 +19,7 @@
 - A comment in the Gemfile silences a finding right where the gem is: `gem "puma" # gemxray:ignore unused -- systemd starts it`.
 - `unused` finds gems that only have JavaScript, CSS, or image files, such as `select2-rails` or `momentjs-rails`, when your project does not load any of them. These findings are a `warning`, so `clean --auto-fix` does not remove the gems. The first scan after the upgrade downloads gems that are not installed once more, because gemxray now needs their lists of files.
 - Reports in the terminal and on the summary page of GitHub Actions end with a single `bundle update` command for all vulnerable gems that can be updated right away.
+- `clean` accepts two more answers when it asks about a gem: `a` removes it and all that follow, and `q` keeps them. It also shows the line in the Gemfile and how many questions are left.
 - `security` warns about gem sources and Git repositories with an `http://` or `git://` address, because gems can be replaced on the way.
 - When a gem cannot be updated to a version without known vulnerabilities yet, `security` tells how many of them an update within the current limits fixes.
 - With the new setting `security.danger_cvss: 7.0`, vulnerabilities with a lower CVSS score are only a `warning`. `scan --ci --fail-on danger` then fails for serious ones only.

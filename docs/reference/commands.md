@@ -52,7 +52,7 @@ All [shared options](#shared-options) work too.
 
 What to expect:
 
-- gemxray asks about each gem. Any answer other than `y` or `yes` keeps it.
+- gemxray asks about each gem. `y` removes it. `a` removes it and all gems that follow, without more questions. `q` keeps it and all gems that follow, but still removes those that you chose before. Any other answer keeps the gem.
 - The original file is saved as `Gemfile.bak`.
 - Without `--bundle`, the lockfile stays as it is. Run `bundle install` before you commit.
 - An entry that spans several lines is removed as a whole. A `group` or similar block that becomes empty goes with it.

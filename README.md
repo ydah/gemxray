@@ -180,7 +180,7 @@ bundle exec gemxray scan --only unused --severity warning
 
 Behavior:
 
-- Without `--auto-fix`, it shows the findings of each cleanup candidate and prompts once: `Remove <gem> (<severity>)? [y/N]:`.
+- Without `--auto-fix`, it shows the findings of each cleanup candidate and prompts once: `Remove <gem> (<severity>)? [y/N/a/q]:`. `a` removes this gem and all that follow, and `q` keeps them.
 - A redundant gem is kept when the gem that brings it in is removed in the same run. `pr` follows the same rule.
 - A `group`, `platforms`, `source`, or similar block that becomes empty is removed as well.
 - Entries in files that the Gemfile loads with `eval_gemfile` are edited as well, unless the file is outside of the project.
