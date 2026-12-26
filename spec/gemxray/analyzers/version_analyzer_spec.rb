@@ -178,6 +178,36 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "takes the Rails that the project keeps into account" do
+      lockfile = <<~LOCK
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            activerecord (7.0.8)
+            tables (1.0.0)
+              activerecord (< 8)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          tables
+
+        RUBY VERSION
+           ruby 3.3.0
+      LOCK
+      index = "1.0.0 activerecord:< 8|checksum:a,ruby:< 3.4\n2.0.0 activerecord:>= 8|checksum:b,ruby:>= 3.0\n"
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new("https://index.rubygems.org/info/tables" => index))
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      with_project("Gemfile" => %(gem "tables"\n), "Gemfile.lock" => lockfile) do |dir|
+        suggestion = ->(**options) { GemXray::Scanner.new(build_config(dir, only: ["version"], **options)).run.results.first.suggestion }
+
+        expect(suggestion.call(rails_version: "8.0")).to end_with("; update it as part of the upgrade, because it rules out your current Ruby or Rails")
+        expect(suggestion.call(ruby_version: "3.4")).to eq("tables 2.0.0 allows Ruby 3.4, but not your version of Rails, so update Rails as well")
+        expect(suggestion.call(ruby_version: "3.4", rails_version: "7.0")).to start_with("No newer version of tables allows Ruby 3.4 and Rails 7.0,")
+      end
+    end
+
     it "accepts a pinned version of a gem that Rails depends on" do
       names = lambda do |gemfile|
         with_project("Gemfile" => %(gem "rails", "8.0.0"\n#{gemfile})) do |dir|

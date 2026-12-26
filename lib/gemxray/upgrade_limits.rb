@@ -7,13 +7,15 @@ module GemXray
     RAILS_GEMS = %w[
       rails railties actioncable actionmailbox actionmailer actionpack actiontext actionview activejob activemodel activerecord activestorage activesupport
     ].freeze
+    # Since Ruby 3.1, RubyInstaller builds for the second one.
+    WINDOWS = %w[x64-mingw32 x64-mingw-ucrt].freeze
     INDEX_LINE = /\A(?<version>[^\s-]+)(?:-(?<platform>\S+))? (?<dependencies>[^|]*)\|(?<conditions>.*)/.freeze
 
     # +dependencies+ maps names to requirements.
     Release = Struct.new(:version, :platform, :dependencies, :ruby)
     # What a gem requires, what that rules out, and whether that is too old for the gem.
     Limit = Struct.new(:requirement, :target, :too_old)
-    # +kind+ is :update, :source, :older, :newer_ruby, :none, or :unknown.
+    # +kind+ is :update, :source, :newest_source, :windows, :older, :newer_ruby, :none, or :unknown.
     Fix = Struct.new(:kind, :version, :needed_ruby)
 
     def initialize(http:, ruby: nil, rails: nil)
@@ -44,6 +46,9 @@ module GemXray
       update = builds.select { |candidate| candidate > current }.min
       return Fix.new(:update, update) if update
 
+      windows = versions_for_windows(releases, platforms, ruby || project_ruby).select { |candidate| candidate >= current }.min
+      return Fix.new(:windows, windows) if windows
+
       fix_with_source(sources.select { |candidate| candidate >= current }, index) ||
         (Fix.new(:older, (builds | sources).max) if older && (builds | sources).any?) ||
         fix_with_newer_ruby(releases.select { |release| release.version > current }, platforms, project_ruby) || Fix.new(:none)
@@ -68,19 +73,23 @@ module GemXray
 
     attr_reader :http, :ruby, :rails
 
-    # A gem without builds for single platforms needs no compiler. Otherwise, only the newest source may cope with a new Ruby.
+    def versions_for_windows(releases, platforms, target)
+      return [] unless platforms.include?(WINDOWS.first) && Gem::Version.new(target) >= Gem::Version.new("3.1")
+
+      versions_for(releases, platforms - [WINDOWS.first] | [WINDOWS.last], target)
+    end
+
+    # An old source often does not compile with a new Ruby. Without builds of the newest version, there is nothing to wait for.
     def fix_with_source(versions, index)
       return if versions.empty?
 
       builds = index.any? { |release| release.version == versions.max && cpu_and_system(release.platform) != "ruby" }
-      builds ? Fix.new(:source, versions.max) : Fix.new(:update, versions.min)
+      Fix.new(builds ? :source : :newest_source, versions.max)
     end
 
     # The lowest version that would do if the project had a newer Ruby.
     def fix_with_newer_ruby(newer, platforms, project_ruby)
-      return if ruby
-
-      release = for_platforms(newer.select { |candidate| below?(candidate.ruby, project_ruby) }, platforms | ["ruby"]).min_by(&:version)
+      release = for_platforms(newer.select { |candidate| below?(candidate.ruby, ruby || project_ruby) }, platforms | ["ruby"]).min_by(&:version)
       Fix.new(:newer_ruby, release.version, text_of(release.ruby)) if release
     end
 

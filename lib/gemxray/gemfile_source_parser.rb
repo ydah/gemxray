@@ -37,13 +37,17 @@ module GemXray
 
     def parse
       lines = without_comment_blocks((@source || File.read(gemfile_path, encoding: "utf-8")).scrub).lines
-      in_literals = lines_in_literals(lines.join)
+      ends_of_literals = ends_of_literals_in(lines.join)
       blocks = []
       entries = []
       index = 0
 
       while index < lines.length
-        next index += 1 if in_literals.include?(index + 1)
+        if ends_of_literals.key?(index + 1)
+          rest = lines[index].byteslice(ends_of_literals.fetch(index + 1)..)
+          track_block(without_comment(rest), blocks)
+          next index += 1
+        end
 
         statement = statement_at(lines, index)
         if gem_statement_start?(statement.first)
@@ -66,17 +70,20 @@ module GemXray
       source.gsub(/^=begin\b.*?^=end\b/m) { |comment| "\n" * comment.count("\n") }.sub(/^__END__\r?\n.*/m, "")
     end
 
-    # Numbers of the lines that start within a string, a heredoc, or a list such as "%w[". An "end" there closes no block.
+    # Maps the lines that start within a string, a heredoc, or a list such as "%w[" to the column where that ends.
+    # An "end" there closes no block, but the "do" of "].each do |name|" opens one.
     # In invalid code, such as a merge conflict, a single quote would hide all lines after it.
-    def lines_in_literals(source)
+    def ends_of_literals_in(source)
       tokens = CodeScanner.tokens_in(source)
-      return Set.new if tokens.empty? || Ripper.sexp(source).nil?
+      return {} if tokens.empty? || Ripper.sexp(source).nil?
 
-      tokens.each_with_object(Set.new) do |((line, column), type, text), numbers|
-        next unless %i[on_tstring_content on_words_sep on_ignored_sp].include?(type)
-
-        numbers << line if column.zero?
-        text.chomp.count("\n").times { |offset| numbers << (line + offset + 1) }
+      tokens.each_with_object({}) do |((line, column), type, text), ends|
+        if %i[on_tstring_content on_words_sep on_ignored_sp].include?(type)
+          ends[line] = -1 if column.zero?
+          text.chomp.count("\n").times { |offset| ends[line + offset + 1] = -1 }
+        elsif ends[line] == -1
+          ends[line] = column
+        end
       end
     end
 

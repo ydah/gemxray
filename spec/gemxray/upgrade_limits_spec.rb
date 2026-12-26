@@ -79,12 +79,25 @@ RSpec.describe GemXray::UpgradeLimits do
 
   it "names a version that needs a newer Ruby than the project has" do
     expect(fix_for(rails: "8.1")).to eq("newer_ruby 1.2.0 >= 3.4")
-    expect(fix_for(rails: "8.1", ruby: "3.3")).to eq("none")
+    expect(fix_for(rails: "8.1", ruby: "3.3")).to eq("newer_ruby 1.2.0 >= 3.4")
+    expect(fix_for(rails: "8.1", ruby: "3.3", version: "1.3.0")).to eq("none")
   end
 
   it "finds the newest older version for a step back" do
     expect(fix_for(version: "1.3.0", ruby: "3.3", older: true)).to eq("older 1.1.0")
     expect(fix_for(version: "1.3.0", ruby: "3.3")).to eq("none")
+  end
+
+  it "knows that Ruby needs other builds on Windows since 3.1" do
+    index = "1.0.0-x64-mingw32 |checksum:a,ruby:< 3.1.dev\n1.0.0 |checksum:b\n1.1.0 |checksum:c\n"
+    fix = lambda do |lines, ruby|
+      limits = described_class.new(http: FakeHttp.new("https://index.rubygems.org/info/some_gem" => lines), ruby: ruby)
+      limits.fix_for("some_gem", "1.0.0", ["x64-mingw32"], "3.0").to_a.compact.join(" ")
+    end
+
+    expect(fix.call("#{index}1.1.0-x64-mingw-ucrt |checksum:d,ruby:>= 3.1\n", "3.3")).to eq("windows 1.1.0")
+    # Nobody has to wait for a build of a gem that has none anymore.
+    expect(fix.call(index, "3.3")).to eq("newest_source 1.1.0")
   end
 
   it "finds the lowest version that allows the upgrade" do

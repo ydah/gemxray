@@ -39,7 +39,6 @@ module GemXray
 
       # Gems whose locked version does not allow the version of Ruby or Rails that the user asks about.
       def blocking_upgrade(gems)
-        asked = [("Ruby #{config.ruby_version}" if config.ruby_version), ("Rails #{config.rails_version}" if config.rails_version)].compact.join(" and ")
         if (problem = gemfile_parser.lockfile_problem(gems))
           warnings << "#{problem}, so gemxray could not check which gems allow #{asked}"
           return []
@@ -49,11 +48,14 @@ module GemXray
         warnings << "RubyGems.org has no Rails #{config.rails_version}, so only the limits that gems declare in advance are known" if config.rails_version && limits.unknown_rails?
         # The other parser returns the versions that the user asks about.
         project = GemfileParser.new(gemfile_parser.gemfile_path, lockfile_path: gemfile_parser.lockfile_path)
-        current = UpgradeLimits.new(http: http, ruby: project.ruby_version, rails: project.rails_version)
-        tree = gemfile_parser.dependency_tree
         platforms = gemfile_parser.locked_platforms
         declared = gems.to_h { |gem_entry| [gem_entry.name, gem_entry] }
         locked = gemfile_parser.locked_versions
+        project_rails = locked.values_at(*UpgradeLimits::RAILS_GEMS).compact.first&.to_s
+        current = UpgradeLimits.new(http: http, ruby: project.ruby_version, rails: project_rails)
+        # What Ruby needs has to work with the Rails that the project keeps.
+        wanted = config.rails_version ? limits : UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: project_rails)
+        tree = gemfile_parser.dependency_tree
         # One finding is enough for all gems that change together with Rails.
         locked = locked.except(*UpgradeLimits::RAILS_GEMS - ["rails"]) if locked.key?("rails")
         [rails_without_ruby(limits, locked, declared)].compact + concurrent_filter_map(locked.to_a) do |name, version|
@@ -61,11 +63,11 @@ module GemXray
           next if skipped?(gem_entry)
 
           published = gemfile_parser.from_rubygems_org?(gem_entry)
-          found = limits.limits_of(name, version, tree.fetch(name, []), platforms.fetch(name), published: published)
+          found = limits.limits_of(name, version, tree.fetch(name, []).map { |edge| with_override(edge) }, platforms.fetch(name), published: published)
           next if found.empty?
 
           fix = UpgradeLimits::Fix.new(gemfile_parser.local?(gem_entry) ? :local : :unknown)
-          fix = limits.fix_for(name, version, platforms.fetch(name), gemfile_parser.ruby_version, older: found.all?(&:too_old)) if published
+          fix = fix_for(name, version, platforms.fetch(name), found, wanted, limits) if published
           if fix.kind == :update
             order = current.allows?(name, fix.version, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
           end
@@ -73,8 +75,23 @@ module GemXray
         end
       end
 
+      def asked
+        [("Ruby #{config.ruby_version}" if config.ruby_version), ("Rails #{config.rails_version}" if config.rails_version)].compact.join(" and ")
+      end
+
+      def fix_for(name, version, platforms, found, wanted, limits)
+        fix, other = [wanted, limits].map { |choice| choice.fix_for(name, version, platforms, gemfile_parser.ruby_version, older: found.all?(&:too_old)) }
+        # "It allows Ruby 3.3, but requires Ruby 3.4" helps nobody.
+        fix = UpgradeLimits::Fix.new(:none) if fix.kind == :newer_ruby && found.any? { |limit| limit.target.start_with?("Ruby") }
+        fix.kind == :none && other.kind == :update ? UpgradeLimits::Fix.new(:newer_rails, other.version) : fix
+      end
+
+      def with_override(edge)
+        GemfileParser::DependencyEdge.new(name: edge.name, requirement: overridden(edge.name, { edge.name => edge.requirement }).values.first)
+      end
+
       def rails_without_ruby(limits, locked, declared)
-        name = %w[rails railties].find { |gem_name| locked.key?(gem_name) }
+        name = UpgradeLimits::RAILS_GEMS.find { |gem_name| locked.key?(gem_name) }
         required = limits.ruby_for_rails(gemfile_parser.ruby_version) if name && config.rails_version
         gem_entry = declared.fetch(name) { GemEntry.new(name: name) }
         return if required.nil? || skipped?(gem_entry)
@@ -94,8 +111,12 @@ module GemXray
           when :local then "Allow #{targets} in the gemspec of #{name}, which is in a local directory"
           when :newer_ruby then "#{name} #{fix.version} allows #{targets}, but requires Ruby #{fix.needed_ruby}, so update Ruby first"
           when :unknown then "Check whether a newer version of #{name} allows #{targets}"
-          when :none then "No newer version of #{name} allows #{targets}, so ask its maintainers or look for a replacement"
+          when :none then "No newer version of #{name} allows #{asked}, so ask its maintainers or look for a replacement"
           when :source then "No build of #{name} allows #{targets} yet, so wait for one, or compile #{fix.version}, the newest version, with `bundle lock --add-platform ruby`"
+          when :newest_source then "No build of #{name} allows #{targets}, so compile #{fix.version}, the newest version, with `bundle lock --add-platform ruby`"
+          when :windows
+            "Run `bundle lock --add-platform #{UpgradeLimits::WINDOWS.last}`, because Ruby 3.1 and later need other builds on Windows#{", and update #{name} to #{fix.version}" if fix.version > Gem::Version.new(version)}"
+          when :newer_rails then "#{name} #{fix.version} allows #{targets}, but not your version of Rails, so update Rails as well"
           when :older then "Only older versions of #{name} allow #{targets}, and #{fix.version} is the newest of them"
           else "Update #{name} to #{fix.version}, the lowest version that allows #{targets}"
           end

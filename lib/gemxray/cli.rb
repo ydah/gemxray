@@ -67,7 +67,7 @@ module GemXray
 
       command = @argv.shift
       # "help scan" is the same as "scan --help".
-      command, @argv = @argv.first, ["--help"] if command == "help" && !["version", "help", nil].include?(@argv.first)
+      command, @argv = @argv.first, ["--help"] if command == "help" && @argv.first&.match?(/\A(?!version\z|help\z|-)/)
       return command if COMMANDS.include?(command)
 
       raise Error, "unknown command: #{command}#{GemXray.suggestion(command, COMMANDS)}"

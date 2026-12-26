@@ -34,7 +34,7 @@ RSpec.describe "Confusing lines around a gem" do
   it "does not hide a use of the gem" do
     uses = [
       %(require "ox"), "require %(ox)", %(["ox", "jwt"].each { |name| require name }), "%w[jwt ox].each { |name| require name }", "%i[ox jwt].each { |name| require name.to_s }",
-      "'jwt ox'.split.each { |name| require name }", "<<~NAMES.split.each { |name| require name }\n  jwt\n  ox\nNAMES", "{ ox: 1 }.each_key { |name| require name.to_s }",
+      "'jwt ox'.split.each { |name| require name }", "'English ox 2captcha'.split.each { |name| require name }", "<<-NAMES.split.each { |name| require name }\n  English\n  ox (old)\n  ox\nNAMES", "<<~NAMES.split.each { |name| require name }\n  jwt\n  ox\nNAMES", "{ ox: 1 }.each_key { |name| require name.to_s }",
       %(autoload :Ox, "ox"), "`ruby -rox a.rb`", %(sh %(ruby -e '["ox"].each { |name| require name }')), %(system("bundle", "exec", "ox")), %(Gem.loaded_specs["ox"]),
       "x = Ox.parse(a)", %(<<~T\n  # \#{Ox.parse(a)}\nT)
     ]
@@ -54,7 +54,7 @@ RSpec.describe "Confusing lines around a gem" do
     with_project({}) do |dir|
       gemfile = File.join(dir, "Gemfile")
       blocks.product(confusing_lines).each do |(first, last), line|
-        code = %(#{line}\ngem "one"\ngroup(:test) #{first}\n#{line}\n  gem "two"\n#{line}\n  gem "three", platforms: %i[\n    mri\n  ]\n#{last}\n#{line}\ngem "four"\n)
+        code = %(#{line}\ngem "one"\ngroup(:test) #{first}\n#{line}\n  gem "two"\n#{line}\n  %w[\n    five\n  ].each do |name|\n    puts name if false\n  end\n  gem "three", platforms: %i[\n    mri\n  ]\n#{last}\n#{line}\ngem "four"\n)
         File.write(gemfile, code)
         dsl = Bundler::Dsl.new.tap { |bundler| bundler.eval_gemfile(gemfile) }
         entries = GemXray::GemfileSourceParser.new(gemfile).parse

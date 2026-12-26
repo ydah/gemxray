@@ -163,7 +163,7 @@ $ gemxray scan --only version,missing --ruby 4.0 --rails 8.0
 
 1. Update the gems whose finding says `you can update it before the upgrade`. Run your tests with the current version of Ruby and Rails.
 2. Add the gems that `missing` lists. The new Ruby version no longer ships them, or only bundles them as gems.
-3. Look for a replacement for gems that have `No newer version`. They hold up the upgrade.
+3. Look for a replacement for gems that have `No newer version`. They hold up the upgrade. For gems that have `No build`, wait for one or compile the source.
 4. Upgrade Ruby or Rails together with the gems whose finding says `update it as part of the upgrade`.
 5. Remove the entries that `version` calls unnecessary with the new version.
 

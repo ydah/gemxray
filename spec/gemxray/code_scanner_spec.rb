@@ -89,7 +89,7 @@ RSpec.describe GemXray::CodeScanner do
         "a.rb" => %(LABELS = { kind: "crack" }\nraise ArgumentError, "we require a value" # require it\n),
         "b.rb" => %([:jwt].each { |name| require name.to_s }\nautoload "Parser",\n         "ox"\n)
       ) do |dir|
-        expect(described_class.new(build_config(dir)).scan.requires).to contain_exactly("jwt", "ox")
+        expect(described_class.new(build_config(dir)).scan.requires).to contain_exactly("jwt", "ox", "Parser")
       end
     end
 

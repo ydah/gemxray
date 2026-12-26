@@ -485,7 +485,7 @@ RSpec.describe GemXray::CLI do
     end
 
     expect(help.call("help", "scan")).to eq(help.call("scan", "--help")).and start_with("Usage: gemxray scan")
-    expect(help.call("help")).to eq(help.call("help", "version")).and include("Commands:")
+    expect(help.call("help")).to eq(help.call("help", "--help")).and eq(help.call("help", "version")).and include("Commands:")
     expect(described_class.start(%w[help sacn], out: StringIO.new, err: StringIO.new, stdin: StringIO.new)).to eq(1)
   end
 

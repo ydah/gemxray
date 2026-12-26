@@ -205,8 +205,8 @@ module GemXray
       \(:require[,)]
     /x.freeze
     NAME_PATTERN = %r{%[wi][\[(\{<|]([^\])\}>|]*)[\])\}>|]|["']([a-z][\w/.-]*)["']|(?<![\w:]):(?!require\b)([a-z]\w*)|\b([a-z]\w*):(?!:)}.freeze
-    # "jwt json", also as the lines of a heredoc. A sentence has other characters as well.
-    LIST_OF_NAMES_PATTERN = %r{\A\s*[a-z][\w/.-]*(?:[\s,;]+[a-z][\w/.-]*)*[\s,;]*\z}.freeze
+    # A line such as "jwt json". Most sentences have other characters as well.
+    LIST_OF_NAMES_PATTERN = %r{\A[\w/.,;|\s-]+\z}.freeze
     LOAD_PATTERN = /\b(?:autoload[\s(]+[:"']\w+["']?\s*,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
     # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
     # Other commands have an option "-r" as well. They end where another command can start.
@@ -658,7 +658,7 @@ module GemXray
         next [text.chomp(":")] - ["require"] if symbol || type == :on_label
         next [] unless type == :on_tstring_content
 
-        text.match?(LIST_OF_NAMES_PATTERN) ? text.scan(/[^\s,;]+/) : names_in(text)
+        text.lines.flat_map { |line| line.match?(LIST_OF_NAMES_PATTERN) ? line.scan(/[^\s,;|]+/) : names_in(line) }
       end
     end
 
