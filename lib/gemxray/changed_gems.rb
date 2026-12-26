@@ -194,6 +194,8 @@ module GemXray
 
     def git(*arguments, **options)
       Open3.capture3("git", *arguments, chdir: config.project_root, **options)
+    rescue Errno::ENOENT
+      raise Error, "--since needs Git, which is not installed"
     end
   end
 end

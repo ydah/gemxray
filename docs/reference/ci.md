@@ -109,6 +109,22 @@ gemxray:
 
 A `danger` is `critical` there, a `warning` is `major`, and an `info` is `info`. The job has to run on the target branch as well, or there is nothing to compare with. To fail the job, add `--ci --fail-on danger` to the command and `when: always` to `artifacts`.
 
+To fail it only for findings that the merge request causes, add a job with [`--since`](#check-only-what-a-pull-request-changes):
+
+```yaml
+gemxray-changes:
+  image: ruby:3.4
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - gem install gemxray
+    - gemxray scan --since "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --ci --fail-on danger
+```
+
+`GIT_DEPTH: 0` fetches the whole history, because a shallow clone may lack the commit to compare with. `--since` needs Git, which images such as `ruby:3.4-slim` do not have.
+
 ## Other CI services
 
 Only the exit status matters, so any service works:

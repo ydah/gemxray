@@ -239,6 +239,14 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "explains that Git is not installed" do
+    with_project("Gemfile" => "") do |dir|
+      allow(Open3).to receive(:capture3).and_raise(Errno::ENOENT, "git")
+
+      expect { changed_since(dir, "main") }.to raise_error(GemXray::Error, "--since needs Git, which is not installed")
+    end
+  end
+
   it "explains that the revision is unknown" do
     with_project("Gemfile" => "") do |dir|
       git(dir, "init", "-b", "main")
