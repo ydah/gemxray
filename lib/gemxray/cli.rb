@@ -90,6 +90,8 @@ module GemXray
       first, more = changed.names.sort.partition.with_index { |_name, index| index < 10 }
       names = first.empty? ? "no gems" : first.join(", ")
       names += ", and #{more.length} more" if more.any?
+      caused = results.reject { |result| changed.changed?(result) }.map(&:gem_name)
+      names += ". Affected by changes in the code: #{caused.join(', ')}" if caused.any?
       err.puts("Changed since #{since}: #{names}. Findings for other gems, not shown: #{report.results.length - results.length}")
       report.with_results(results)
     end
@@ -255,7 +257,7 @@ module GemXray
       OptionParser.new do |parser|
         parser.banner = "Usage: gemxray scan [options]"
         common_options(parser, options)
-        parser.on("--since REF", "report only gems that were added, removed, or declared differently since this Git revision") do |value|
+        parser.on("--since REF", "report only findings about gems or code that changed since this Git revision") do |value|
           options[:since] = value
         end
       end.parse!(argv)

@@ -116,6 +116,31 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "selects findings that changes in the code cause" do
+    stub_installed_gems(%w[Moved Gone Kept Dead Tool].to_h { |name| [name.downcase, { "#{name.downcase}.rb" => "module #{name}\nend\n" }] })
+    ["", "api app/"].each do |directory|
+      files = { "Gemfile" => %w[moved gone kept dead tool].map { |name| "gem '#{name}', '1.0.0'\n" }.join,
+                "é.rb" => "Gone\nKept\n", "lib/a.rb" => "Kept\n", "lib/b.rb" => "Moved\n", "lib/user.rb" => "", "lib/old.rb" => "Tool\n" }
+      with_project(files.transform_keys { |name| directory + name }) do |dir|
+        project = File.join(dir, directory).chomp("/")
+        git(dir, "init", "-b", "main")
+        commit(dir, {})
+        File.rename("#{project}/lib/b.rb", "#{project}/c.rb")
+        File.delete("#{project}/é.rb")
+        File.write("#{project}/lib/user.rb", "Tool\n")
+
+        unused = %w[gone dead].map { |name| GemXray::Result.new(gem_name: name, reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)]) }
+        missing = %w[lib/user.rb lib/old.rb].map do |path|
+          GemXray::Result.new(gem_name: path, reasons: [GemXray::Result::Reason.new(type: :missing, detail: "#{path} uses Tool", severity: :warning)])
+        end
+
+        changed = changed_since(project, "HEAD")
+        expect(changed.names).to eq([])
+        expect(changed.select(unused + missing).map(&:gem_name)).to eq(%w[gone lib/user.rb])
+      end
+    end
+  end
+
   it "explains that the revision is unknown" do
     with_project("Gemfile" => "") do |dir|
       git(dir, "init", "-b", "main")

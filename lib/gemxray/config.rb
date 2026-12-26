@@ -303,6 +303,11 @@ module GemXray
       end
     end
 
+    # The same settings for another copy of the project.
+    def in_directory(directory)
+      dup.tap { |config| config.gemfile_path = File.join(directory, File.basename(gemfile_path)) }
+    end
+
     # Analyzers whose findings are left out for this gem, while the others still apply.
     def ignored_analyzers(gem_name)
       normalize_analyzers(override_for(gem_name)&.fetch(:ignore, nil)) || []
@@ -400,7 +405,7 @@ module GemXray
 
     protected
 
-    attr_writer :overrides
+    attr_writer :overrides, :gemfile_path
 
     private
 

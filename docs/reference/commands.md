@@ -25,7 +25,7 @@ $ gemxray scan --format json --ci --fail-on danger
 | `--ci` | Exit with status 1 when a finding reaches the `--fail-on` level. |
 | `--fail-on LEVEL` | Lowest severity that fails a `--ci` run: `info`, `warning` (default), or `danger`. |
 | `--strict` | Fail a `--ci` run also when gemxray prints a warning, for example because it could not download the advisories. |
-| `--since REF` | Report only gems that were added, removed, or declared differently since this Git revision, such as `origin/main`. See [Check only what a pull request changes](../ci/#check-only-what-a-pull-request-changes). |
+| `--since REF` | Report only findings about gems or code that changed since this Git revision, such as `origin/main`. See [Check only what a pull request changes](../ci/#check-only-what-a-pull-request-changes). |
 
 All [shared options](#shared-options) work too.
 

@@ -221,11 +221,12 @@ RSpec.describe GemXray::CLI do
 
   it "reports only gems that changed since a revision" do
     result = ->(name) { GemXray::Result.new(gem_name: name, gemfile_line: 1, reasons: [], severity: :danger) }
-    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: [result.call("old"), result.call("new")])
+    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: %w[old new unused].map(&result))
     allow(GemXray::Scanner).to receive(:new).and_return(instance_double(GemXray::Scanner, run: report))
     names = ["new", *("a".."j")]
     allow(GemXray::ChangedGems).to receive(:new).with(anything, "main")
-                                                .and_return(instance_double(GemXray::ChangedGems, names: names, select: [report.results.last]))
+                                                .and_return(instance_double(GemXray::ChangedGems, names: names, select: report.results.last(2)))
+    allow(GemXray::ChangedGems.new(nil, "main")).to receive(:changed?) { |finding| finding.gem_name == "new" }
 
     with_project("Gemfile" => "") do |dir|
       out = StringIO.new
@@ -233,8 +234,8 @@ RSpec.describe GemXray::CLI do
       code = described_class.start(["scan", "--since", "main", "--ci", "--format", "json", "--gemfile", File.join(dir, "Gemfile")], out: out, err: err)
 
       expect(code).to eq(1)
-      expect(JSON.parse(out.string).fetch("results").map { |finding| finding.fetch("gem_name") }).to eq(["new"])
-      expect(err.string).to eq("Changed since main: a, b, c, d, e, f, g, h, i, j, and 1 more. Findings for other gems, not shown: 1\n")
+      expect(JSON.parse(out.string).fetch("results").map { |finding| finding.fetch("gem_name") }).to eq(%w[new unused])
+      expect(err.string).to eq("Changed since main: a, b, c, d, e, f, g, h, i, j, and 1 more. Affected by changes in the code: unused. Findings for other gems, not shown: 1\n")
     end
   end
 

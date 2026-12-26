@@ -47,7 +47,13 @@ Set `ruby-version` to the version of your project, or leave it out if you have a
 
 ## Check only what a pull request changes
 
-By default, a pull request also fails because of findings that were there before. With `--since`, gemxray reports only gems that the pull request adds, removes, or declares differently, and dependencies that come or go with them. Change two steps of the workflow above:
+By default, a pull request also fails because of findings that were there before. With `--since`, gemxray reports only findings about:
+
+- gems that the pull request adds, removes, or declares differently, and dependencies that come or go with them
+- gems that become unused because the pull request deletes or changes the last code that uses them
+- `missing` gems that a changed file needs
+
+Change two steps of the workflow above:
 
 {% raw %}
 ```yaml
@@ -68,7 +74,7 @@ For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target bra
 `--since` does not show everything that a pull request can cause:
 
 - Updates to another version do not count, so an update by Dependabot does not fail because of older findings.
-- Findings about a gem whose entry did not change are left out, even if the pull request causes them. For example, it deletes the last code that uses a gem, starts to use a gem that is only in `group :test`, or changes the Ruby version.
+- Findings that a new version of Ruby or Rails brings up are left out, such as gems that you no longer need with it.
 
 So keep a weekly run without `--since` to see all findings.
 
