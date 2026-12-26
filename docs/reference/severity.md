@@ -18,7 +18,7 @@ Use `--severity` to hide lower levels, and `--fail-on` to choose the level that 
 
 ## Cleanup candidates
 
-`clean` and `pr` may remove a gem only if it has an `unused`, `redundant`, or `version` finding. All other findings are about gems that you still use.
+`clean` and `pr` may remove a gem only if it has an `unused`, `redundant`, or `version` finding. From `version`, only entries that your Ruby or Rails version makes unnecessary count. All other findings are about gems that you still use.
 
 | Command | Which candidates it removes |
 | --- | --- |

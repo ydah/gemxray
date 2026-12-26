@@ -130,6 +130,11 @@ module GemXray
       locked_specs.transform_values(&:version)
     end
 
+    # Maps the locked gems to the platforms of their builds, or "ruby" for the source.
+    def locked_platforms
+      (lockfile_parser&.specs || []).group_by(&:name).transform_values { |specs| specs.map { |spec| spec.platform.to_s } }
+    end
+
     # Why the lockfile tells nothing about these gems, if so.
     def lockfile_problem(gems)
       return "there is no lockfile" unless File.exist?(lockfile_path)

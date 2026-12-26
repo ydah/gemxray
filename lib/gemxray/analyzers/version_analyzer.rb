@@ -10,7 +10,7 @@ module GemXray
         rails_version = gemfile_parser.rails_version(gems)
         default_gems = stdgems_client.lasting_default_gems_for(ruby_version)
 
-        gems.each_with_object([]) do |gem_entry, results|
+        unnecessary = gems.each_with_object([]) do |gem_entry, results|
           next if skipped?(gem_entry) || only_for_other_rubies?(gem_entry)
 
           if default_gems.include?(gem_entry.name) && !gem_entry.pinned_version? && !gemfile_parser.sets_source?(gem_entry)
@@ -32,9 +32,51 @@ module GemXray
             detail: "since Rails #{change.since}, #{change.reason}"
           )
         end
+        config.ruby_version || config.rails_version ? unnecessary + blocking_upgrade(gems) : unnecessary
       end
 
       private
+
+      # Gems whose locked version does not allow the version of Ruby or Rails that the user asks about.
+      def blocking_upgrade(gems)
+        asked = [("Ruby #{config.ruby_version}" if config.ruby_version), ("Rails #{config.rails_version}" if config.rails_version)].compact.join(" and ")
+        if (problem = gemfile_parser.lockfile_problem(gems))
+          warnings << "#{problem}, so gemxray could not check which gems allow #{asked}"
+          return []
+        end
+
+        limits = UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: config.rails_version)
+        tree = gemfile_parser.dependency_tree
+        platforms = gemfile_parser.locked_platforms
+        declared = gems.to_h { |gem_entry| [gem_entry.name, gem_entry] }
+        concurrent_filter_map(gemfile_parser.locked_versions.to_a) do |name, version|
+          gem_entry = declared.fetch(name) { GemEntry.new(name: name, version: version.to_s) }
+          next if skipped?(gem_entry)
+
+          published = gemfile_parser.from_rubygems_org?(gem_entry)
+          found = limits.limits_of(name, version, tree.fetch(name, []), platforms.fetch(name), published: published)
+          next if found.empty?
+
+          fix = published ? limits.next_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version) : :unknown
+          blocked_result(gem_entry, version, found, fix, gems)
+        end
+      end
+
+      def blocked_result(gem_entry, version, limits, fix, gems)
+        targets = limits.map(&:last).join(" and ")
+        name = gem_entry.name
+        suggestion =
+          case fix
+          when :unknown then "Check whether a newer version of #{name} allows #{targets}"
+          when nil then "No published version of #{name} allows #{targets} yet, so ask its maintainers or look for a replacement"
+          when version then "Only the source of #{name} #{version} allows #{targets}; run `bundle lock --add-platform ruby` to compile it"
+          else "Update #{name} to #{fix}, the lowest version that allows #{targets}"
+          end
+        first, *rest = limits.map { |requirement, target| "#{name} #{version} requires #{requirement}, which rules out #{target}" }
+        result = build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: first, suggestion: suggestion)
+        rest.each { |detail| result.add_reason(type: :upgrade_blocked, severity: :warning, detail: detail) }
+        with_path(result, gem_entry, gems)
+      end
 
       def only_for_other_rubies?(gem_entry)
         platforms = Array(gem_entry.options[:platforms])

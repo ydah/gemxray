@@ -86,6 +86,49 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "reports gems that do not allow the version of Rails or Ruby that is asked for" do
+      lockfile = <<~LOCK
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            admin (1.0.0)
+              tables (>= 1)
+            rails (7.0.8)
+              railties (= 7.0.8)
+            railties (7.0.8)
+            tables (1.0.0)
+              railties (< 8)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          admin
+          rails
+      LOCK
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new("https://index.rubygems.org/info/tables" => <<~INDEX))
+        1.0.0 railties:< 8|checksum:a,ruby:< 4&>= 3.0
+        1.1.0 railties:>= 7|checksum:b,ruby:< 4&>= 3.0
+        2.0.0 railties:>= 7|checksum:c,ruby:>= 3.0
+      INDEX
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      with_project("Gemfile" => %(gem "rails"\ngem "admin"\n), "Gemfile.lock" => lockfile, ".ruby-version" => "3.3.0") do |dir|
+        report = ->(**options) { GemXray::Scanner.new(build_config(dir, only: ["version"], **options)).run }
+
+        expect(report.call.results).to be_empty
+        result = report.call(rails_version: "8.0").results.first
+        expect(result).to have_attributes(gem_name: "tables", severity: :warning, type_label: "upgrade-blocked", cleanup_candidate?: false)
+        expect(result.reasons.map(&:detail)).to eq(["tables 1.0.0 requires railties < 8, which rules out Rails 8.0", "installed through admin -> tables"])
+        expect(result.suggestion).to eq("Update tables to 1.1.0, the lowest version that allows Rails 8.0")
+        both = report.call(rails_version: "8.0", ruby_version: "4.0").results.first
+        expect(both.reasons.map(&:detail)).to include("tables 1.0.0 requires Ruby >= 3.0, < 4, which rules out Ruby 4.0")
+        expect(both.suggestion).to eq("Update tables to 2.0.0, the lowest version that allows Ruby 4.0 and Rails 8.0")
+
+        File.delete(File.join(dir, "Gemfile.lock"))
+        expect(report.call(rails_version: "8.0").warnings).to eq(["there is no lockfile, so gemxray could not check which gems allow Rails 8.0"])
+      end
+    end
+
     it "accepts a pinned version of a gem that Rails depends on" do
       names = lambda do |gemfile|
         with_project("Gemfile" => %(gem "rails", "8.0.0"\n#{gemfile})) do |dir|

@@ -161,9 +161,9 @@ Prints the list of commands. `--help` and `-h` do the same.
 $ gemxray scan --only version,missing --ruby 4.1
 ```
 
-`missing` lists the gems to add before you upgrade. `version` lists entries that the new version makes unnecessary.
+`missing` lists the gems to add before you upgrade. `version` lists the locked gems that do not allow the new version, with the lowest version that does, and entries that the new version makes unnecessary.
 
-`--rails` does the same for gems whose features a new Rails version has built in:
+`--rails` answers the same for a new Rails version:
 
 ```console
 $ gemxray scan --only version --rails 8.0

@@ -17,6 +17,7 @@ module GemXray
         unused: ["unused", "Unused gem"],
         redundant: ["redundant", "Gem that another gem already installs"],
         version_redundant: ["version", "Gem that Ruby or Rails already provides"],
+        upgrade_blocked: ["version", "Gem that does not allow another version of Ruby or Rails"],
         missing: ["missing", "Gem that the code needs, but that the lockfile lacks or production does not load"],
         security_vulnerability: ["security", "Gem with known vulnerabilities"],
         license_unknown: ["license", "Gem without license information"],

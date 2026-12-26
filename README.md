@@ -21,7 +21,7 @@ GemXray combines nine analyzers to find issues in your Gemfile and lockfile:
 | --- | --- | --- |
 | `unused` | No `require`, constant, executable, config file mention, gemspec dependency, or Rails autoload signal was found. | On |
 | `redundant` | Another top-level gem installed in the same groups already brings the gem in through `Gemfile.lock`. | On |
-| `version` | The gem is a default gem of your Ruby version, or your Rails version already provides its features. | On |
+| `version` | The gem is a default gem of your Ruby version, or your Rails version already provides its features. With `--ruby` or `--rails`, also locked gems that do not allow that version. | On |
 | `missing` | Code requires a gem that your Ruby version only bundles, such as `csv` since Ruby 3.4, but `Gemfile.lock` does not contain it. Or the application uses a gem that the Gemfile only has for development or tests. | On |
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |
@@ -140,9 +140,9 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 - `--except LIST`
   Leaves out the listed analyzers and keeps the others, for example `--except license`.
 - `--ruby VERSION`
-  Checks against another Ruby version than the one the project uses. Run `gemxray scan --only version,missing --ruby 4.1` before an upgrade to find gems that the new version no longer ships as default gems.
+  Checks against another Ruby version than the one the project uses. Run `gemxray scan --only version,missing --ruby 4.1` before an upgrade to find gems that do not allow the new version, and gems that it no longer ships as default gems.
 - `--rails VERSION`
-  Checks against another Rails version than the one the project uses. Run `gemxray scan --only version --rails 8.0` before an upgrade to find gems whose features the new version has built in.
+  Checks against another Rails version than the one the project uses. Run `gemxray scan --only version --rails 8.0` before an upgrade to find gems that do not allow the new version, and gems whose features it has built in.
 - `--severity info|warning|danger`
   Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from `clean`, `pr`, and `scan --ci`.
 - `--format terminal|json|yaml|github|sarif|gitlab|overrides`

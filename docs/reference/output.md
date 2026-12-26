@@ -74,7 +74,7 @@ $ gemxray scan --only security --format json | jq -r '.results[].reasons[] | sel
 | --- | --- |
 | `unused` | `unused` |
 | `redundant` | `redundant` |
-| `version_redundant` | `version` |
+| `version_redundant`, `upgrade_blocked` | `version` |
 | `missing` | `missing` |
 | `security_vulnerability` | `security` |
 | `license_unknown`, `license_violation` | `license` |

@@ -66,9 +66,19 @@ Reports an entry that your Ruby or Rails version makes unnecessary:
 - The gem is a default gem of your Ruby version, and the entry has no version requirement. Entries only for other implementations, such as `platforms: :jruby`, do not count.
 - Your Rails version has the feature built in. For example, Rails 7.0 replaced most uses of marginalia with `ActiveRecord::QueryLogs`.
 
+With `--ruby` or `--rails`, it also reports the gems in the lockfile that do not allow that version. It includes gems that you only have as dependencies of others:
+
+```text
+[WARNING] rails-i18n (upgrade-blocked) Gemfile:3
+  └─ rails-i18n 7.0.10 requires railties >= 6.0.0, < 8, which rules out Rails 8.0
+  → Update rails-i18n to 8.0.0, the lowest version that allows Rails 8.0
+```
+
+gemxray looks at one gem at a time. Whether all updates fit together is up to Bundler. For gems from other sources than RubyGems.org, it only knows the limits on Rails in the lockfile.
+
 **Severity.** `warning`.
 
-**What to do.** For a default gem, remove the entry unless you want a newer release than the one in Ruby. For a Rails feature, move your code to the built-in one first.
+**What to do.** Update the gems that block an upgrade first. For a default gem, remove the entry unless you want a newer release than the one in Ruby. For a Rails feature, move your code to the built-in one first.
 
 gemxray takes the Ruby version from the lockfile, `.ruby-version`, or `.tool-versions`, and the Rails version from the lockfile or the Gemfile. Use `--ruby` or `--rails` to [check another version](../commands/#before-a-ruby-or-rails-upgrade).
 
