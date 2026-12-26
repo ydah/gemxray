@@ -307,6 +307,25 @@ RSpec.describe GemXray::CodeScanner do
       expect(mentioned.call("config/sidekiq.yml" => ":queues:\n  - default\n")).to be_empty
     end
 
+    it "recognizes tools and their plugins by the files that they read" do
+      with_project(
+        "Gemfile" => "", "_config.yml" => "title: a\npaginate: 5\n", "ios/Podfile" => "target 'App'\n", "Berksfile" => "metadata\n",
+        "features/admin/login.feature" => "Feature: a\n", "manifests/init.pp" => "class a {}\n", "config.rb" => "page '/a.html', layout: false\n",
+        ".kitchen.yml" => "driver:\n  name: dokken\n# name: vagrant\n", "docs/index.adoc" => "= A\n",
+        "fastlane/Fastfile" => "lane(:beta) do\n  slather\n  firebase_app_distribution(app: '1')\nend\n", "db.rb" => %(DB = Sequel.connect("sqlite://a.db")\n),
+        "features/support/env.rb" => "Capybara.default_driver = :selenium_chrome\n"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+        used = %w[
+          jekyll jekyll-paginate webrick cocoapods berkshelf cucumber puppet middleman test-kitchen kitchen-dokken asciidoctor
+          fastlane slather fastlane-plugin-firebase_app_distribution sqlite3 selenium-webdriver
+        ]
+
+        expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[danger metadata-json-lint kitchen-vagrant whenever].select { |name| snapshot.mentioned?(name) }).to eq([])
+      end
+    end
+
     it "looks for the aliases of the given gems and for their own names" do
       with_project("Gemfile" => "", "lib/client.rb" => "connect(driver: :hiredis)\nfile.detect_encoding\n") do |dir|
         snapshot = ->(*names) { described_class.new(build_config(dir), gem_names: names).scan }
@@ -343,7 +362,7 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
-    it "recognizes JDBC adapters by the adapter, but not by a file name" do
+    it "recognizes JDBC adapters by the adapter or a URL, but not by a file name" do
       names = %w[activerecord-jdbcsqlite3-adapter jdbc-sqlite3 sqlite3]
       mentioned = lambda do |code|
         with_project("Gemfile" => "", "spec/helper.rb" => code) do |dir|
@@ -353,7 +372,8 @@ RSpec.describe GemXray::CodeScanner do
       end
 
       expect(mentioned.call(%(establish_connection(adapter: "sqlite3")\n))).to eq(names)
-      expect(mentioned.call(%(url = "sqlite://db/app.sqlite3"\n))).to eq([])
+      expect(mentioned.call(%(Sequel.connect("sqlite://db/app.db")\n))).to eq(names)
+      expect(mentioned.call(%(path = "db/app.sqlite3"\n))).to eq([])
     end
 
     it "recognizes calls that carry the name of the gem" do

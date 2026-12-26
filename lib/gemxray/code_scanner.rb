@@ -26,9 +26,29 @@ module GemXray
     ].freeze
     # Files that these gems read on their own, with a setting that only they know if other gems read the file as well.
     GEM_FILES = {
+      "asciidoctor" => ["{,*/}*.{adoc,asciidoc}", //],
+      "berkshelf" => ["Berksfile", //],
+      "cocoapods" => ["{,*/}Podfile", //],
+      "cucumber" => ["{,*/}features/**/*.feature", //],
+      "danger" => ["Dangerfile", //],
+      "fastlane" => ["{,*/}{,.}fastlane/{App,Fast}file", //],
+      "github-pages" => ["_config.{yml,yaml,toml}", //],
+      "jekyll" => ["_config.{yml,yaml,toml}", //],
+      "jekyll-paginate" => ["_config.{yml,yaml}", /^paginate:/],
+      "metadata-json-lint" => ["metadata.json", //],
+      "middleman" => ["config.rb", /^\s*(?:activate|page)\b|^\s*configure :build\b/],
+      "puppet" => ["manifests/**/*.pp", //],
       "sidekiq-cron" => ["config/schedule.yml", //],
       "sidekiq-scheduler" => ["config/sidekiq.yml", /^\s*:?schedule:/],
+      "test-kitchen" => ["{,.}kitchen.yml", //],
+      "wdm" => ["_config.{yml,yaml,toml}", //],
+      "webrick" => ["_config.{yml,yaml,toml}", //],
       "whenever" => ["config/schedule.rb", //]
+    }.freeze
+    # Files that name plugins without the prefix of the gem, such as "dokken" for kitchen-dokken.
+    PLUGIN_FILES = {
+      "fastlane-plugin-" => "{,*/}{,.}fastlane/Fastfile*",
+      "kitchen-" => "{,.}kitchen{,.*}.yml"
     }.freeze
     # Only the commands in these files count. An npm package in package.json often has the name of a gem.
     COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml].freeze
@@ -94,13 +114,14 @@ module GemXray
       "route_translator" => ["localized do"],
       "rspec-activemodel-mocks" => %w[mock_model stub_model],
       "rspec-collection_matchers" => ["to have(", "to have_at_least(", "to have_at_most("],
+      "rspec-expectations" => ["expect("],
       "rspec-its" => ["its("],
       "rspec-parameterized" => %w[with_them],
       "rspec_junit_formatter" => %w[RspecJunitFormatter],
       "rmagick" => %w[CarrierWave::RMagick],
       "ruby-vips" => %w[vips CarrierWave::Vips has_one_attached has_many_attached has_rich_text],
       "safely_block" => %w[safely],
-      "selenium-webdriver" => %w[driven_by],
+      "selenium-webdriver" => %w[driven_by Capybara::Selenium :selenium :selenium_chrome :selenium_chrome_headless :selenium_headless],
       "state_machines-activerecord" => %w[state_machine],
       "uglifier" => %w[uglifier],
       "unidecoder" => %w[to_ascii],
@@ -285,7 +306,7 @@ module GemXray
         constants: collect(payloads, :constants),
         dependency_names: collect(payloads, :dependency_names),
         mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
-                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files),
+                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files, plugins_in_files),
         method_names: collect(payloads, :method_names),
         matchers: collect(payloads, :matchers),
         files: files,
@@ -400,6 +421,12 @@ module GemXray
       GEM_FILES.select { |_name, (path, setting)| root_glob(path).any? { |file| read_source(file).to_s.match?(setting) } }.keys
     end
 
+    def plugins_in_files
+      PLUGIN_FILES.flat_map do |prefix, pattern|
+        root_glob(pattern).flat_map { |path| scan_mentions(path) }.flat_map { |name| [name, "#{prefix}#{name}"] }
+      end
+    end
+
     def root_glob(patterns)
       Dir.glob(patterns, base: config.project_root)
          .map { |path| File.join(config.project_root, path) }
@@ -459,9 +486,12 @@ module GemXray
       content.scan(FARADAY_PATTERN).map { |(name)| "faraday-#{name}" }
     end
 
-    # The first check is much faster, and few files contain the word.
+    # The first checks are much faster, and few files contain these words.
     def adapters_in(content)
-      content.include?("adapter") ? content.scan(ADAPTER_PATTERN).flatten.compact : []
+      [
+        *(content.scan(ADAPTER_PATTERN).flatten.compact if content.include?("adapter")),
+        *("sqlite3" if content.include?("sqlite://"))
+      ]
     end
 
     def aliases_in(content)

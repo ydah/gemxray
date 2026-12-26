@@ -1,0 +1,4 @@
+lane :beta do
+  build_app(scheme: "App")
+  firebase_app_distribution(app: "1")
+end
