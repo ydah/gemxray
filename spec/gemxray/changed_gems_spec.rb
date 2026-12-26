@@ -61,6 +61,17 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "finds dependencies that a gemspec adds or removes" do
+    with_project("Gemfile" => "gemspec\n", "own.gemspec" => %(Gem::Specification.new { |s| s.name = "own"; s.add_dependency "same"; s.add_dependency "old" }\n)) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      gemspec = %(Gem::Specification.new do |s|\n  s.name = "own"\n  s.add_dependency "same"\n  s.add_development_dependency "added"\nend\n)
+      File.write(File.join(dir, "own.gemspec"), gemspec)
+
+      expect(changed_since(dir, "HEAD").names).to contain_exactly("old", "added")
+    end
+  end
+
   it "selects findings of changed gems and of gems that a changed gem makes redundant" do
     with_project("Gemfile" => "") do |dir|
       git(dir, "init", "-b", "main")

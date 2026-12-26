@@ -13,7 +13,7 @@ module GemXray
     def initialize(config, since)
       @config = config
       @base = common_ancestor(since)
-      @names = changed_declarations | changed_in_lockfile
+      @names = changed_declarations | changed_in_lockfile | changed_in_gemspecs
     end
 
     def select(results)
@@ -30,7 +30,8 @@ module GemXray
       return stdout.strip if status.success?
 
       reason = stderr.empty? ? "it has no common ancestor with HEAD" : stderr.lines.first.strip
-      raise Error, "cannot compare with #{since}: #{reason} (a shallow clone may lack the commits)"
+      hint = " (a shallow clone may lack the commits)" unless reason.include?("not a git repository")
+      raise Error, "cannot compare with #{since}: #{reason}#{hint}"
     end
 
     def changed_declarations
@@ -58,6 +59,16 @@ module GemXray
       now = locked_names(File.read(config.lockfile_path, encoding: "utf-8"))
       before = locked_names(before)
       (now - before) | (before - now)
+    end
+
+    def changed_in_gemspecs
+      Dir.glob("*.gemspec", base: config.project_root).flat_map do |name|
+        path = File.join(config.project_root, name)
+        now, before = [File.read(path, encoding: "utf-8"), earlier(path)].map do |content|
+          content.scrub.lines.grep_v(/\A\s*#/).join.scan(CodeScanner::GEMSPEC_DEPENDENCY_PATTERN).flatten
+        end
+        (now - before) | (before - now)
+      end
     end
 
     def locked_names(content)
