@@ -8,7 +8,7 @@ require "gemxray"
 
 # Answers from a { url => body or [code, body] } table and records what was asked.
 class FakeHttp
-  attr_reader :requests
+  attr_reader :requests, :routes
 
   def initialize(routes = {})
     @routes = routes

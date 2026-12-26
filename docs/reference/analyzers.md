@@ -71,10 +71,10 @@ With `--ruby` or `--rails`, it also reports the gems in the lockfile that do not
 ```text
 [WARNING] rails-i18n (upgrade-blocked) Gemfile:3
   └─ rails-i18n 7.0.10 requires railties >= 6.0.0, < 8, which rules out Rails 8.0
-  → Update rails-i18n to 8.0.0, the lowest version that allows Rails 8.0; what requires an older version has to change too: the Gemfile (~> 7.0)
+  → Update rails-i18n to 8.0.0, the lowest version that allows Rails 8.0; update it as part of the upgrade, because it rules out your current Ruby or Rails; what requires an older version has to change too: the Gemfile (~> 7.0)
 ```
 
-If the Gemfile or another gem requires an older version, the suggestion names what has to change too. gemxray looks at one gem at a time. Whether all updates fit together is up to Bundler. For gems from other sources than RubyGems.org, it only knows the limits on Rails in the lockfile.
+Update the gems first that you can update before the upgrade. If the Gemfile or another gem requires an older version, the suggestion names what has to change too. gemxray looks at one gem at a time. Whether all updates fit together is up to Bundler. For gems from other sources than RubyGems.org, it only knows the limits on Rails in the lockfile.
 
 **Severity.** `warning`.
 

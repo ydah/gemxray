@@ -46,6 +46,9 @@ module GemXray
         end
 
         limits = UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: config.rails_version)
+        # The other parser returns the versions that the user asks about.
+        project = GemfileParser.new(gemfile_parser.gemfile_path, lockfile_path: gemfile_parser.lockfile_path)
+        current = UpgradeLimits.new(http: http, ruby: project.ruby_version, rails: project.rails_version)
         tree = gemfile_parser.dependency_tree
         platforms = gemfile_parser.locked_platforms
         declared = gems.to_h { |gem_entry| [gem_entry.name, gem_entry] }
@@ -65,11 +68,14 @@ module GemXray
             fix = limits.allowing_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version, older: found.all?(&:too_old))
             fix ||= limits.version_for_newer_ruby(name, version, platforms.fetch(name), gemfile_parser.ruby_version)
           end
-          blocked_result(gem_entry, version, found, fix, gems)
+          if fix.is_a?(Gem::Version) && fix > Gem::Version.new(version)
+            order = current.allows?(name, fix, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
+          end
+          blocked_result(gem_entry, version, found, fix, order, gems)
         end
       end
 
-      def blocked_result(gem_entry, version, limits, fix, gems)
+      def blocked_result(gem_entry, version, limits, fix, order, gems)
         targets = limits.map(&:target).join(" and ")
         name = gem_entry.name
         suggestion =
@@ -82,7 +88,7 @@ module GemXray
           when ...version then "Only older versions of #{name} allow #{targets}, and #{fix} is the newest of them"
           else "Update #{name} to #{fix}, the lowest version that allows #{targets}"
           end
-        suggestion = [suggestion, limits_text(limits_below(Array(fix).first, gem_entry, gems))].compact.join("; ")
+        suggestion = [suggestion, order, limits_text(limits_below(Array(fix).first, gem_entry, gems))].compact.join("; ")
         first, *rest = limits.map { |limit| "#{name} #{version} requires #{limit.requirement}, which rules out #{limit.target}" }
         result = build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: first, suggestion: suggestion)
         rest.each { |detail| result.add_reason(type: :upgrade_blocked, severity: :warning, detail: detail) }

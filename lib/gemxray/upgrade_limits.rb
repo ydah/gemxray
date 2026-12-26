@@ -43,6 +43,11 @@ module GemXray
       builds.select { |candidate| candidate > current }.min || sources.select { |candidate| candidate >= current }.min || ((builds | sources).max if older)
     end
 
+    def allows?(name, version, platforms)
+      releases = allowing_rails(name, releases_in_index(name))
+      [platforms, ["ruby"]].any? { |wanted| versions_for(releases, wanted, ruby).include?(version) }
+    end
+
     # The lowest version that would do if the project had a newer Ruby, and what it requires.
     def version_for_newer_ruby(name, version, platforms, project_ruby)
       return if ruby
