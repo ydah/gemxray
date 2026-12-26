@@ -28,6 +28,13 @@ RSpec.describe GemXray::LicenseMatcher do
         .each { |written, allowed| expect(matcher.match?(written, [allowed])).to be(false), written }
     end
 
+    it "tells versions apart" do
+      { "CDDL-1.1" => "CDDL-1.0", "MPL-1.0" => "MPL-1.1", "AFL-2.1" => "AFL-1.2", "OLDAP-2.2.1" => "OLDAP-2.1", "LGPL-2.0" => "LGPL-2.1" }
+        .each { |license, allowed| expect(matcher.match?(license, [allowed])).to be(false), license }
+      { "LGPL3" => "LGPL-3.0", "GPLv2" => "GPL-2.0", "MPL 1.1" => "MPL-1.1", "BlueOak-1.0" => "BlueOak-1.0.0" }
+        .each { |license, allowed| expect(matcher.match?(license, [allowed])).to be(true), license }
+    end
+
     it "understands SPDX expressions" do
       permitted = ->(license, *allowed) { matcher.match?(license, allowed) }
 

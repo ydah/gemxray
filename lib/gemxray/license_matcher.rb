@@ -44,7 +44,9 @@ module GemXray
     # The same for "Apache 2", "Apache License, Version 2.0", and "Apache-2.0", or for "3-clause BSD" and "BSD-3-Clause".
     def fingerprint(text)
       renamed = SYNONYMS.reduce(text.downcase) { |name, (pattern, replacement)| name.gsub(pattern, replacement) }
-      normalized = renamed.gsub(/v(?=\d)|\bv\b/, " ").gsub(/(\d)\.0\b/, '\1').gsub(/[^a-z0-9]/, " ")
+      # A version stays one word, because "1.1" is not "1.0", and "1.2" is not "2.1".
+      normalized = renamed.gsub(/v(?=\d)|\bv\b|(?<=gpl)(?=\d)/, " ").gsub(/\d+(?:\.\d+)+/) { |version| version.sub(/(?:\.0)+\z/, "").tr(".", "p") }
+                          .gsub(/[^a-z0-9]/, " ")
       words = normalized.split.uniq.sort
       (words - NOISE_WORDS).then { |telling| telling.empty? ? words : telling }
     end
