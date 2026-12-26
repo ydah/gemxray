@@ -15,7 +15,7 @@ module GemXray
         locked_versions = gemfile_parser.locked_versions
         ignored = config.security_ignored_advisories
         warnings.concat(gemfile_parser.insecure_sources.map { |address| "#{address} is not encrypted, so gems from there can be replaced on the way" })
-        if locked_versions.empty?
+        unless File.exist?(gemfile_parser.lockfile_path)
           warnings << "there is no lockfile, so only gems with an exact version in the Gemfile were checked for vulnerabilities"
         end
 
@@ -47,7 +47,7 @@ module GemXray
       private
 
       def only_for_jruby?(advisory)
-        advisory.platform == "jruby" && !gemfile_parser.for_jruby?
+        advisory.platform == "jruby" && !advisory.gem_name.start_with?("jruby") && !gemfile_parser.for_jruby?
       end
 
       # Whoever skips a gem because it looks unused may not expect that this hides its vulnerabilities, too.

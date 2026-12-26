@@ -381,7 +381,7 @@ module GemXray
         heading = "[#{index + 1}/#{results.length}] #{result.gem_name} (#{result.type_label})"
         out.puts([heading, *result.locations].join(" "), result.reasons.map { |reason| "  - #{reason.detail}" })
         out.print("Remove #{result.gem_name} (#{result.severity})? [y/N/a/q]: ")
-        case stdin.gets&.strip&.downcase
+        case stdin.gets&.scrub&.strip&.downcase
         when "y", "yes" then selected << result
         when "a", "all" then return selected + results.drop(index)
         when "q", "quit" then return selected

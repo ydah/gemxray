@@ -83,6 +83,45 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "tells code that requires a list from words about it" do
+      with_project(
+        "Gemfile" => %(gem "rack" # do not require it at boot\nrequire File.expand_path("a", __dir__)\n),
+        "a.rb" => %(LABELS = { kind: "crack" }\nraise ArgumentError, "we require a value" # require it\n),
+        "b.rb" => %([:jwt].each { |name| require name.to_s }\nautoload "Parser",\n         "ox"\n)
+      ) do |dir|
+        expect(described_class.new(build_config(dir)).scan.requires).to contain_exactly("jwt", "ox")
+      end
+    end
+
+    it "reads directories with the name of a file, but not installed gems behind a link" do
+      with_project("Gemfile" => "", "app/x.rb/a.rb" => "Rack", "b.mjml/a.rb" => "Crack", "vendor/ruby/3.4.0/gems/x/a.rb" => "Ox") do |dir|
+        File.symlink("vendor/ruby/3.4.0/gems", File.join(dir, "gems"))
+
+        expect(described_class.new(build_config(dir)).scan.constants).to contain_exactly("Rack", "Crack")
+      end
+    end
+
+    it "tells ruby -r from the same option of other commands" do
+      with_project("Gemfile" => "", "Makefile" => "x:\n\tcp -r crack y; grep -n -r ox .\n\truby -w -rnet/ftp/list -r jwt a.rb\n") do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(%w[crack ox net-ftp-list jwt].select { |name| snapshot.mentioned?(name) }).to eq(%w[net-ftp-list jwt])
+      end
+    end
+
+    it "expects a library unless the code asks for the version of Ruby" do
+      expected = lambda do |code, directory = "."|
+        with_project("#{directory}/Gemfile" => "", "#{directory}/a.rb" => code) do |dir|
+          described_class.new(build_config(File.expand_path(directory, dir))).scan.required_feature(["csv"])&.first
+        end
+      end
+
+      expect(expected.call(%(require "csv" # not in RUBY_VERSION 3.4))).to eq("csv")
+      expect(expected.call(%(require "csv"\nAGENT = "ruby/\#{RUBY_VERSION}"))).to eq("csv")
+      expect(expected.call(%(require "csv"), "generators/x/templates/app")).to eq("csv")
+      expect(expected.call(%(require "csv" if RUBY_VERSION < "3.4"))).to be_nil
+    end
+
     it "reads scripts for CI services, but does not expect the bundle there" do
       with_project("Gemfile" => "", ".github/scripts/release.rb" => %(require "octokit"\n), ".bundle/ruby/a.rb" => %(require "rack"\n)) do |dir|
         snapshot = described_class.new(build_config(dir)).scan

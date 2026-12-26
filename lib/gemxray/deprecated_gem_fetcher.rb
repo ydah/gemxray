@@ -7,7 +7,11 @@ module GemXray
     COMPACT_INDEX = "https://index.rubygems.org/info/"
     DEPRECATED_PATTERN = /deprecated/i
     # Not "no longer supported on Ruby 1.9", but "no longer supported in favor of".
-    NO_LONGER = /no longer (?:being |actively )*(?:maintained|supported|developed|updated|updating|under (?:active )?development)(?!\s+(?:by\s+(?:the|its)\s+original|(?:on|for|with|in(?!\s+fav))\s))/.freeze
+    NO_LONGER = /
+      no\ longer\ (?:being\ |actively\ )*
+      (?:supported(?!\s+(?:on|for|with|in(?!\s+fav))\s)|maintained|developed|updated|updating|under\ (?:active\ )?development)
+      (?!\s+(?:by\s+(?:the|its)\s+original|(?:on|for|with|in)\s+(?:\w+\s+)?(?:j?ruby|rails|versions?)\b))
+    /xi.freeze
     # The words also appear in READMEs of healthy gems, so where they appear matters: in the first line, in a sentence
     # about the project itself, or as a heading near the top.
     FIRST_LINE_NOTICE = /\b(?:deprecated|deprecation (?:notice|warning)|discontinued|unmaintained|end[- ]of[- ]life|#{NO_LONGER})\b/i.freeze
@@ -15,7 +19,7 @@ module GemXray
       (?:
         (?:is|has\ been|was\ rendered|should\ be\ considered)\ (?:now\ |officially\ |currently\ |effectively\ )?
         (?:deprecated|discontinued|unmaintained|abandoned|archived|obsolete|retired|out\ of\ support|#{NO_LONGER}|
-           not\ (?:being\ |actively\ )*maintained|not\ under\ active\ development|(?:superseded|replaced)\ by) |
+           not\ (?:being\ |actively\ )*maintained|not\ under\ active\ development|(?:superseded|replaced)\ by(?!\ an?\ )) |
         isn['’]t\ (?:being\ |actively\ )*maintained |
         has\ reached\ (?:its\ )?end[-\ ]of[-\ ]life
       )\b(?!-)
@@ -23,7 +27,7 @@ module GemXray
     PROJECT = /this (?:(?:ruby|rails) )?(?:gem|project|repository|repo|library|package|plugin|engine)\b/i.freeze
     SENTENCE_NOTICE = %r{
       (?<!\bif\ |\d\ of\ |\bversion\ of\ |\bbranch\ of\ )\b#{PROJECT}(?:/\w+)?\ #{END_OF_PROJECT} |
-      \b(?:I|we)(?:['’]m|['’]re|\ am|\ are)?\ (?:no\ longer|not)\ (?:actively\ )?maintain(?:ing)?\ (?:or\ \w+\ )?#{PROJECT}
+      (?<!\bif\ )\b(?:I|we)(?:['’]m|['’]re|\ am|\ are)?\ (?:no\ longer|not)\ (?:actively\ )?maintain(?:ing)?\ (?:or\ \w+\ )?#{PROJECT}
     }xi.freeze
     HEADING_WORDS = /(?:deprecation\ (?:notice|warning)|discontinued|unmaintained|no\ longer\ maintained|end[-\ ]of[-\ ]life)/i.freeze
     HEADING_NOTICE = /
@@ -32,6 +36,8 @@ module GemXray
     /xi.freeze
     # In lower case, "Deprecated" is often the title of a list of old options.
     LABEL_NOTICE = /^[^\w\n]*(?:DEPRECATED(?=[^\w\n]*$|[*_]*[:.!])|[Dd]eprecated in fav)/.freeze
+    # Below these headings, labels are about single options or versions.
+    DETAILS_HEADING = /^\#+[^\n]*(?:change|option|config|setting|usage|release|history|\d\.\d)/i.freeze
     README_TOP = 2_000
     # The rest of a paragraph often names the successor. Headings, lists, tables, and badges start something else.
     PARAGRAPH = /\A[^\n]*(?:\n(?![ \t\r>]*(?:[\#=|<*+-]|\[?!\[|```|\d+\.\s|$))[^\n]*)*/.freeze
@@ -123,14 +129,14 @@ module GemXray
       return notice_at(readme, readme.index(first_line)) if first_line&.match?(FIRST_LINE_NOTICE)
 
       position = readme.index(SENTENCE_NOTICE) || readme[0, README_TOP].index(named_notice(gem_name)) ||
-                 readme[0, README_TOP].index(HEADING_NOTICE) || readme[0, README_TOP].index(LABEL_NOTICE)
+                 readme[0, README_TOP].index(HEADING_NOTICE) || readme[0, README_TOP][/\A.*?(?=#{DETAILS_HEADING}|\z)/m].index(LABEL_NOTICE)
       notice_at(readme, position) if position
     end
 
     def notice_at(readme, position)
       start = readme[0, position].rindex("\n")&.succ || 0
       notice = readme[start..]
-      plain_text(notice[notice.match?(/\A[> ]*[#=]/) ? /\A.*/ : PARAGRAPH].gsub(/\s*\n[\s>]*/, " "))
+      plain_text(notice[notice.match?(/\A[> ]*[#=]/) ? /\A.*/ : PARAGRAPH][0, README_TOP].gsub(/\s*\n[\s>]*/, " "))
     end
 
     # The name has to start a sentence, because "support for NAME is deprecated" is about something else.

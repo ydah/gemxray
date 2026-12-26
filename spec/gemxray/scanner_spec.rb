@@ -76,6 +76,9 @@ RSpec.describe GemXray::Scanner do
         expect(warnings.call("version")).to be_empty
         File.write("#{dir}/Gemfile.lock", "GEM\n  specs:\n    rack (3.0.0)\n\nDEPENDENCIES\n  rack\n")
         expect(warnings.call("missing")).to be_empty
+        File.write("#{dir}/Gemfile", "")
+        File.write("#{dir}/Gemfile.lock", "GEM\n  specs:\n\nDEPENDENCIES\n")
+        expect(warnings.call("missing", "redundant", "security")).to be_empty
       end
     end
 

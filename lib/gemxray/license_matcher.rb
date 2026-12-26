@@ -5,7 +5,7 @@ module GemXray
     NOISE_WORDS = %w[the license version gnu].freeze
     # Other names, in this order.
     SYNONYMS = {
-      /\bexpat\b/ => "mit", /\basl\b/ => "apache", /\bruby's\b/ => "ruby", /\bcreative commons zero\b/ => "cc0-1.0",
+      /\bexpat\b/ => "mit", /\basl\b/ => "apache", /\bruby's\b/ => "ruby", /\b(?:creative commons zero|cc0)\b(?:[- ]v?1\.0 universal)?/ => "cc0-1.0",
       /\bmozilla public\b/ => "mpl", /\beclipse public\b/ => "epl",
       /\blesser general public\b/ => "lgpl", /\baffero general public\b/ => "agpl", /\bgeneral public\b/ => "gpl",
       /"new" or "revised"/ => "", /\b(?:new|revised|modified) bsd\b/ => "bsd-3-clause", /\b(?:simplified bsd|freebsd)\b/ => "bsd-2-clause",
@@ -21,7 +21,7 @@ module GemXray
       return true if listed?(license, allowed_list)
 
       expression = license.delete(PERMITTED)
-      while expression.sub!(GROUP_PATTERN) { permitted?(Regexp.last_match(1), allowed_list) ? PERMITTED : "-" }
+      while expression.sub!(GROUP_PATTERN) { permitted?(Regexp.last_match(1), allowed_list) ? PERMITTED : " denied " }
         # Each round replaces an innermost group with its result.
       end
       permitted?(expression, allowed_list)
@@ -45,7 +45,8 @@ module GemXray
     def fingerprint(text)
       renamed = SYNONYMS.reduce(text.downcase) { |name, (pattern, replacement)| name.gsub(pattern, replacement) }
       normalized = renamed.gsub(/v(?=\d)|\bv\b/, " ").gsub(/(\d)\.0\b/, '\1').gsub(/[^a-z0-9]/, " ")
-      (normalized.split - NOISE_WORDS).uniq.sort
+      words = normalized.split.uniq.sort
+      (words - NOISE_WORDS).then { |telling| telling.empty? ? words : telling }
     end
   end
 end

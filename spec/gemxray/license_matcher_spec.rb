@@ -39,14 +39,18 @@ RSpec.describe GemXray::LicenseMatcher do
       expect(permitted.call("GPL-2.0-or-later", "GPL-2.0", "MIT")).to be(false)
       expect(permitted.call("GPL-2.0 WITH Classpath-exception-2.0", "GPL-2.0")).to be(false)
       expect(permitted.call("\0", "MIT")).to be(false)
+      expect(permitted.call("MIT (GPL-3.0 or Proprietary)", "MIT")).to be(false)
+      expect(permitted.call("MIT (non-commercial and personal use only)", "MIT")).to be(false)
     end
 
     it "knows other names of the same license" do
       {
         "MPL-2.0" => "Mozilla Public License 2.0", "BSD-3-Clause" => "New BSD", "BSD-2-Clause" => "Simplified BSD License",
-        "GPL-2.0" => "GPL-2.0-only", "GPL-2.0-or-later" => "GPL-2.0+", "LGPL-2.1" => "GNU Lesser General Public License v2.1", "MIT" => "Expat"
+        "GPL-2.0" => "GPL-2.0-only", "GPL-2.0-or-later" => "GPL-2.0+", "LGPL-2.1" => "GNU Lesser General Public License v2.1", "MIT" => "Expat",
+        "CC0-1.0" => "Creative Commons Zero v1.0 Universal"
       }.each { |allowed, license| expect(matcher.match?(license, [allowed])).to be(true), license }
       expect(matcher.match?("GNU Lesser General Public License v3.0", ["GPL-3.0"])).to be(false)
+      expect(matcher.match?("GNU", ["The License"])).to be(false)
     end
 
     it "returns false when no match found" do

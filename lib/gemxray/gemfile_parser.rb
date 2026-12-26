@@ -115,7 +115,7 @@ module GemXray
     # Bundler adds the platform of JRuby to the lockfile. Without a lockfile, nobody knows.
     def for_jruby?
       platforms = lockfile_parser&.platforms.to_a
-      platforms.empty? || platforms.any? { |platform| platform.is_a?(Gem::Platform) && platform.os == "java" }
+      platforms.empty? || lockfile_parser.ruby_version.to_s.include?("jruby") || platforms.any? { |platform| platform.is_a?(Gem::Platform) && platform.os == "java" }
     end
 
     def locked_versions
@@ -320,7 +320,7 @@ module GemXray
 
     # By "install_if". Platforms may leave out a gem as well, but they are compared on their own.
     def left_out?(dependency)
-      dependency.platforms.empty? && !dependency.should_include?
+      dependency.current_platform? && !dependency.should_include?
     end
 
     # Differs from the Gemfile when that calls eval_gemfile. Old versions of Bundler do not tell.
@@ -382,7 +382,7 @@ module GemXray
       message = message.scrub.gsub(/^\[!\] There was an error parsing `.*?`: /, "")
       path, line = message.match(/^ #  from (.+):(\d+)$/)&.captures
       text = first_line(message).delete_suffix(". Bundler cannot continue.")
-      if text.start_with?("syntax errors found")
+      if text.match?(/\Asyntax errors? found/)
         line = message[/^> *(\d+) \|/, 1] || line
         reason = message[/^ +\| +\^~* (.+)/, 1]
         text = "syntax error, #{reason.delete_suffix(', ignoring it')}" if reason

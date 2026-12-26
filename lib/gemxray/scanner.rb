@@ -73,7 +73,7 @@ module GemXray
 
     def lockfile_warnings(selected)
       skipped = selected & NEED_LOCKFILE
-      return [] if skipped.empty? || gemfile_parser.locked_versions.any?
+      return [] if skipped.empty? || File.exist?(gemfile_parser.lockfile_path)
 
       ["there is no lockfile, so #{skipped.join(' and ')} could not check anything"]
     end

@@ -33,10 +33,10 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
   end
 
   it "leaves out advisories for JRuby unless the lockfile is for JRuby, too" do
-    reported = lambda do |*platforms, platform: "jruby"|
-      lockfile = "GEM\n  specs:\n    rack (2.0.8)\n\nPLATFORMS\n#{platforms.map { |name| "  #{name}\n" }.join}\nDEPENDENCIES\n  rack\n"
-      files = { "Gemfile" => %(gem "rack", "2.0.8"\n), **(platforms.empty? ? {} : { "Gemfile.lock" => lockfile }) }
-      with_project(files.merge(advisory_db_files(gem_name: "rack", scores: { platform: platform }))) do |project_dir|
+    reported = lambda do |*platforms, platform: "jruby", name: "rack", ruby: ""|
+      lockfile = "GEM\n  specs:\n    #{name} (2.0.8)\n\nPLATFORMS\n#{platforms.map { |item| "  #{item}\n" }.join}\nDEPENDENCIES\n  #{name}\n#{ruby}"
+      files = { "Gemfile" => %(gem "#{name}", "2.0.8"\n), **(platforms.empty? ? {} : { "Gemfile.lock" => lockfile }) }
+      with_project(files.merge(advisory_db_files(gem_name: name, scores: { platform: platform }))) do |project_dir|
         analyzer, parser = build_security_analyzer(project_dir)
         analyzer.analyze(parser.parse).map(&:gem_name)
       end
@@ -45,6 +45,8 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(reported.call("ruby", "x86_64-linux")).to be_empty
     expect(reported.call("ruby", "universal-java-21")).to eq(["rack"])
     expect(reported.call("java")).to eq(["rack"])
+    expect(reported.call("ruby", ruby: "\nRUBY VERSION\n   ruby 3.4.0p0 (jruby 10.0.8.0)\n")).to eq(["rack"])
+    expect(reported.call("ruby", name: "jruby-jars")).to eq(["jruby-jars"])
     expect(reported.call).to eq(["rack"])
     expect(reported.call("ruby", platform: "other")).to eq(["rack"])
   end

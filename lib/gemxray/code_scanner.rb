@@ -18,6 +18,7 @@ module GemXray
     PRUNED_DIRECTORIES = %w[node_modules vendor tmp].freeze
     # Here, "vendor" is a part of the application, such as a namespace for its suppliers.
     OWN_CODE_PATTERN = %r{(?:\A|/)(?:app|lib)/(?:.*/)?(?:vendor|tmp)\z}.freeze
+    INSTALLED_GEMS_PATTERN = %r{/vendor/bundle/|/ruby/\d+\.\d+\.\d+/(?:bundler/)?gems/}.freeze
     PRUNED_ROOT_DIRECTORIES = %w[coverage log public storage].freeze
     # These hold the scripts of CI services. Other hidden directories, such as .bundle, hold the code of others.
     CI_DIRECTORIES = %w[.buildkite .ci .circleci .github .gitlab .semaphore].freeze
@@ -25,7 +26,7 @@ module GemXray
     ERB_FILES = ["{,*/}config/**/*.{yml,yaml,json,toml}", "{,*/}{spec,test}/fixtures/**/*.{yml,yaml}"].freeze
     ERB_PATTERN = /<%(?!#)(.*?)%>/m.freeze
     # A class as the value of a setting: "parser: RRule::Rule". A single word may just as well be a title.
-    CLASS_VALUE_PATTERN = /[:=\[,-] *["']?([A-Z]\w*(?:::[A-Z]\w*)+)["']?[ \t]*(?:[,}\]]|$)/.freeze
+    CLASS_VALUE_PATTERN = %r{[:=\[,-] *(?:!ruby/\S+ +)?["']?([A-Z]\w*(?:::[A-Z]\w*)+)(?:\.\w+)?["']?[ \t]*(?:[,\{\}\]\#\r]|$)}.freeze
     # Starting a process only pays off when there is enough to read.
     MIN_FILES_PER_PROCESS = 500
     MAX_PROCESSES = 8
@@ -180,7 +181,9 @@ module GemXray
     YARD_PLUGIN_PATTERN = /--plugin[ =]([\w-]+)/.freeze
     # Anchored on the newline because "^" is about twice as slow on large trees.
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
-    STANDALONE_PATTERN = /\A#!|LoadError|\bRUBY_VERSION\b/.freeze
+    STANDALONE_PATTERN = /\A#!|LoadError/.freeze
+    # Neither in a comment nor in "#{RUBY_VERSION}".
+    RUBY_VERSION_PATTERN = /^[^\#\n]*\bRUBY_VERSION\b/.freeze
     REQUIRE_PATTERN = /
       (?:
         \brequire\s*\(?\s*["']([^"']+)["']
@@ -189,12 +192,21 @@ module GemXray
       )
     /x.freeze
     # "%w[jwt json].each { |name| require name }", also with the names elsewhere in the file or with "each(&method(:require))".
-    VARIABLE_REQUIRE_PATTERN = /(?:(?<![.\w:])|\bKernel\.)require[ (]+(?:[A-Za-z_]|"\#\{)|\bmethod\(:require\)/.freeze
-    NAME_PATTERN = /%[wi][\[({<|]([^\])}>|]*)[\])}>|]|["']([a-z][\w\/.-]*)["']/.freeze
-    LOAD_PATTERN = /\b(?:autoload[ (]+:\w+, *|load[ (]+)["']([^"'\n]+)["']/.freeze
+    # Words around it tell that "we require a value" is not code.
+    VARIABLE_REQUIRE_PATTERN = /
+      (?:
+        (?<![.\w:"'\#])(?<![\w\#][ ]) |
+        (?<=then[ ]|do[ ]|begin[ ]|else[ ]|and[ ]|or[ ]|return[ ]|yield[ ]|if[ ]|unless[ ]|ensure[ ]|rescue[ ]|\bKernel\.)
+      )
+      require[ (]+(?:[A-Za-z_][\w.:]*+(?![ ]+(?!(?:if|unless|rescue|end|and|or|while|until|do)\b)[a-z])|"\#\{) |
+      \bmethod\(:require\)
+    /x.freeze
+    NAME_PATTERN = /%[wi][\[({<|]([^\])}>|]*)[\])}>|]|["']([a-z][\w\/.-]*)["']|(?<![\w:]):(?!require\b)([a-z]\w*)|\b([a-z]\w*):(?!:)/.freeze
+    LOAD_PATTERN = /\b(?:autoload[ (]+[:"']\w+["']?,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
     # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
-    COMMAND_REQUIRE_PATTERN = /[\s"'=]-r[ "',]*([a-z][\w-]*)/.freeze
-    GEM_LOOKUP_PATTERN = /\b(?:loaded_specs\[|find_by_name[ (]+|rubygems\.find_name[ (]+)["']([\w.-]+)["']/.freeze
+    # Other commands have an option "-r" as well.
+    COMMAND_REQUIRE_PATTERN = %r{(?<![\w-])(?:cp|scp|rsync|rm|grep|egrep|rg|zip|diff|chmod|chown)\s[^\n;|&]*|[\s"'=]-r[ "',]*([a-z][\w/-]*)}.freeze
+    GEM_LOOKUP_PATTERN = /\b(?:loaded_specs(?:\[|&?\.\w+\??[ (]+)|find_by_name[ (]+|rubygems\.find_name[ (]+)["']([\w.-]+)["']/.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
     # such as "<%= active_link_to" and "%li= active_link_to".
@@ -410,7 +422,7 @@ module GemXray
       @unreadable << directory unless File.executable?(directory)
       Dir.children(directory).sort.flat_map do |name|
         path = "#{directory}/#{name}"
-        extension = File.extname(name)
+        extension = File.directory?(path) ? "" : File.extname(name)
         next [path] if SCAN_EXTENSIONS.include?(extension)
 
         if ASSET_GEMS.key?(extension)
@@ -437,7 +449,7 @@ module GemXray
 
     # Most directories of the project are read where they belong. Others, such as those in vendor, only count when code links to them.
     def follow?(target, root)
-      return false if !target.start_with?(root) || target == root || target.include?("/vendor/bundle/")
+      return false if !target.start_with?(root) || target == root || target.match?(INSTALLED_GEMS_PATTERN)
 
       left_out = Pathname(target.delete_prefix(root)).ascend.any? { |part| pruned?("#{config.project_root}/#{part.to_s.chomp('/')}") }
       left_out && @followed.add?(target)
@@ -454,7 +466,7 @@ module GemXray
 
     def pruned?(path)
       name = File.basename(path)
-      (name.start_with?(".") && !CI_DIRECTORIES.include?(name)) || path.end_with?("/vendor/bundle") ||
+      (name.start_with?(".") && !CI_DIRECTORIES.include?(name)) || "#{path}/".match?(INSTALLED_GEMS_PATTERN) ||
         (PRUNED_DIRECTORIES.include?(name) && !path.delete_prefix("#{config.project_root}/").match?(OWN_CODE_PATTERN)) ||
         (PRUNED_ROOT_DIRECTORIES.include?(name) && File.dirname(path) == config.project_root)
     end
@@ -492,7 +504,7 @@ module GemXray
       content = read_source(path)
       return unless content
 
-      standalone = content.match?(STANDALONE_PATTERN) || path.match?(%r{/generators/.*/templates/}) || self.class.for_ci?(path, config.project_root)
+      standalone = standalone?(content, path)
       content = strip_comment_lines(content) if ruby_file?(path)
       {
         path: path,
@@ -500,11 +512,16 @@ module GemXray
         method_names: content.scan(METHOD_PATTERN).flatten.uniq,
         matchers: ruby_file?(path) ? content.scan(MATCHER_PATTERN).flatten.uniq - STANDARD_MATCHERS : [],
         requires: extract_requires(content),
-        listed_requires: listed_requires_in(content),
+        listed_requires: path == config.gemfile_path ? [] : listed_requires_in(content),
         constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
         mentions: mentions_in(content, path)
       }
+    end
+
+    def standalone?(content, path)
+      content.match?(STANDALONE_PATTERN) || (content.include?("RUBY_VERSION") && content.match?(RUBY_VERSION_PATTERN)) ||
+        path.delete_prefix(config.project_root).match?(%r{/generators/.*/templates/}) || self.class.for_ci?(path, config.project_root)
     end
 
     def mentions_in(content, path)
@@ -573,7 +590,12 @@ module GemXray
     end
 
     def commands_in(content)
-      (content.include?("bundle") ? content.scan(BUNDLE_EXEC_PATTERN).flatten : []) + (content.include?("-r") ? content.scan(COMMAND_REQUIRE_PATTERN).flatten : [])
+      (content.include?("bundle") ? content.scan(BUNDLE_EXEC_PATTERN).flatten : []) + (content.include?("-r") ? required_by_commands(content) : [])
+    end
+
+    # "-rnet/ftp/list" is for net-ftp-list, and "-rbundler/setup" is for bundler.
+    def required_by_commands(content)
+      content.scan(COMMAND_REQUIRE_PATTERN).flatten.compact.flat_map { |feature| [feature.tr("/", "-"), feature[/[^\/]+/]] }
     end
 
     def strip_comment_lines(content)
@@ -595,7 +617,7 @@ module GemXray
       loaded = content.match?(/load[ (]/) ? content.scan(LOAD_PATTERN).flatten.map { |path| path.delete_suffix(".rb") } : []
       return loaded unless content.include?("require") && content.match?(VARIABLE_REQUIRE_PATTERN)
 
-      loaded + content.scan(NAME_PATTERN).flat_map { |words, name| words ? words.split : [name] }
+      loaded + content.scan(NAME_PATTERN).flat_map { |words, *names| words ? words.split : names.compact }
     end
 
     def extract_requires(content)

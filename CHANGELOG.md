@@ -109,6 +109,7 @@ Other analyzers:
 - `unused` reports `warning` instead of `danger` when a directory with code may not be opened, or is a link to a place outside of the project.
 - `unused` follows links from the code to directories that it leaves out otherwise, as from `app/shared` to `vendor/shared`. Before, `clean --auto-fix` could remove gems that only this code uses.
 - `unused` reads more kinds of files with Ruby code: `.cap`, `.ruby`, `.god`, `.eye`, `.pill`, `Appfile`, `Matchfile`, `Podfile`, `Schemafile`, and templates such as `.mjml` and `.herb`.
+- `unused` reads directories with the name of a file, such as `app/parser.rb/`. Before, `clean --auto-fix` could remove gems that only the code in there uses.
 - `unused` reads directories such as `app/controllers/vendor`. Only `vendor` and `tmp` outside of `app` and `lib` are left out.
 - `unused` finds more uses of gems: libraries that are required from a list, as in `%w[jwt ox].each { |name| require name }`, or loaded with `autoload`, `load`, or `ruby -rjwt`, classes in the settings below `config`, as in `parser: RRule::Rule`, scripts in the directories of CI services such as `.github` and `.ci`, and Ruby code in the YAML files of `config` and of fixtures.
 - `unused` recognizes `connection.adapter :excon` for versions of Faraday that load such libraries themselves.
@@ -116,7 +117,7 @@ Other analyzers:
 - `missing` skips files that check `RUBY_VERSION`, and the templates of generators.
 - `license` understands SPDX expressions such as `MIT OR GPL-3.0`, and more names of the same license, such as `Mozilla Public License 2.0` for `MPL-2.0`. Before, it reported these licenses even if they were allowed.
 - `deprecated` understands more notices in READMEs, such as "I no longer maintain this gem" and "DEPRECATED: use new_gem", and ignores sentences about old versions, such as "This gem is no longer supported on Ruby 1.9".
-- `security` leaves out advisories that only concern JRuby, such as CVE-2026-126366 for msgpack, unless the lockfile lists the platform of JRuby.
+- `security` leaves out advisories that only concern JRuby, such as CVE-2026-126366 for msgpack, unless the lockfile is for JRuby.
 - `redundant` no longer reports a gem when the other gem that installs it is limited to some platforms, or left out with `install_if`.
 - gemxray treats `gem "rack", groups: [:default, :test]` like a gem without groups.
 - `security` warns when it has to use older data because the current data cannot be downloaded.

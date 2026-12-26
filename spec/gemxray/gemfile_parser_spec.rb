@@ -109,6 +109,11 @@ RSpec.describe GemXray::GemfileParser do
       parser.parse
 
       expect(parser.warnings).to include(/Gemfile:3: syntax error, unexpected <</)
+
+      File.write(File.join(project_dir, "Gemfile"), "gem 'rake'\nfoo(\n")
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+      parser.parse
+      expect(parser.warnings).to include(/Gemfile:\d: syntax error, unexpected end-of-input/)
     end
   end
 

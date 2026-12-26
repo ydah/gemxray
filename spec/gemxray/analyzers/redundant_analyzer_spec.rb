@@ -49,6 +49,9 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(redundant.call("", "")).to eq(["rack"])
     expect(redundant.call("", ", platforms: :jruby")).to be_empty
     expect(redundant.call("", ", install_if: false")).to be_empty
+    everywhere = ", platforms: [:ruby, :windows]"
+    expect(redundant.call(everywhere, everywhere)).to eq(["rack"])
+    expect(redundant.call(everywhere, "#{everywhere}, install_if: false")).to be_empty
     expect(redundant.call(", platforms: :jruby", "")).to eq(["rack"])
     expect(redundant.call(", platforms: :jruby", ", platforms: [:jruby, :windows]")).to eq(["rack"])
     expect(redundant.call(", platforms: [:jruby, :windows]", ", platforms: :jruby")).to be_empty
