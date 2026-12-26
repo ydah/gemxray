@@ -32,6 +32,23 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     [described_class.new(config: config, gemfile_parser: parser, http: http), parser]
   end
 
+  it "leaves out advisories for JRuby unless the lockfile is for JRuby, too" do
+    reported = lambda do |*platforms, platform: "jruby"|
+      lockfile = "GEM\n  specs:\n    rack (2.0.8)\n\nPLATFORMS\n#{platforms.map { |name| "  #{name}\n" }.join}\nDEPENDENCIES\n  rack\n"
+      files = { "Gemfile" => %(gem "rack", "2.0.8"\n), **(platforms.empty? ? {} : { "Gemfile.lock" => lockfile }) }
+      with_project(files.merge(advisory_db_files(gem_name: "rack", scores: { platform: platform }))) do |project_dir|
+        analyzer, parser = build_security_analyzer(project_dir)
+        analyzer.analyze(parser.parse).map(&:gem_name)
+      end
+    end
+
+    expect(reported.call("ruby", "x86_64-linux")).to be_empty
+    expect(reported.call("ruby", "universal-java-21")).to eq(["rack"])
+    expect(reported.call("java")).to eq(["rack"])
+    expect(reported.call).to eq(["rack"])
+    expect(reported.call("ruby", platform: "other")).to eq(["rack"])
+  end
+
   it "reports vulnerable direct dependencies using the locked version" do
     with_project(
       {

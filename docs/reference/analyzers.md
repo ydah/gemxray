@@ -102,7 +102,7 @@ For this, gemxray reads the Ruby files in `app` and `config/initializers`, as we
 
 ## security
 
-Compares every gem in the lockfile with the [Ruby Advisory Database](https://github.com/rubysec/ruby-advisory-db). It includes gems that you only have as dependencies of others. Without a lockfile, it can only check gems with an exact version in the Gemfile, and prints a warning.
+Compares every gem in the lockfile with the [Ruby Advisory Database](https://github.com/rubysec/ruby-advisory-db). It includes gems that you only have as dependencies of others. Without a lockfile, it can only check gems with an exact version in the Gemfile, and prints a warning. Advisories that only concern JRuby are left out, unless the lockfile lists the platform of JRuby.
 
 ```text
 [DANGER] rubyzip (security-vulnerability) Gemfile:10

@@ -24,7 +24,7 @@ module GemXray
           version = exact_version(gem_entry.version)
           next unless version
 
-          known = fetcher.fetch(gem_entry.name).reject { |advisory| advisory.identifiers.intersect?(ignored) }
+          known = fetcher.fetch(gem_entry.name).reject { |advisory| advisory.identifiers.intersect?(ignored) || only_for_jruby?(advisory) }
           advisories = known.select { |advisory| advisory.vulnerable?(version) }
           next if advisories.empty?
 
@@ -45,6 +45,10 @@ module GemXray
       end
 
       private
+
+      def only_for_jruby?(advisory)
+        advisory.platform == "jruby" && !gemfile_parser.for_jruby?
+      end
 
       # Whoever skips a gem because it looks unused may not expect that this hides its vulnerabilities, too.
       def warn_about(hidden)

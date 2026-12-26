@@ -112,6 +112,12 @@ module GemXray
       locked_specs[gem_name]&.version
     end
 
+    # Bundler adds the platform of JRuby to the lockfile. Without a lockfile, nobody knows.
+    def for_jruby?
+      platforms = lockfile_parser&.platforms.to_a
+      platforms.empty? || platforms.any? { |platform| platform.is_a?(Gem::Platform) && platform.os == "java" }
+    end
+
     def locked_versions
       locked_specs.transform_values(&:version)
     end

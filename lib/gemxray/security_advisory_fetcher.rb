@@ -31,6 +31,7 @@ module GemXray
       :patched_versions,
       :unaffected_versions,
       :cvss,
+      :platform,
       keyword_init: true
     ) do
       def identifier
@@ -199,6 +200,7 @@ module GemXray
         osvdb: payload["osvdb"],
         patched_versions: version_list(payload["patched_versions"]),
         unaffected_versions: version_list(payload["unaffected_versions"]),
+        platform: payload["platform"],
         cvss: payload.values_at("cvss_v4", "cvss_v3", "cvss_v2").grep(Numeric).first&.to_f
       )
     rescue Psych::Exception, ArgumentError => e
