@@ -109,7 +109,7 @@ Other analyzers:
 - `unused` follows links from the code to directories that it leaves out otherwise, as from `app/shared` to `vendor/shared`. Before, `clean --auto-fix` could remove gems that only this code uses.
 - `unused` reads more kinds of files with Ruby code: `.cap`, `.ruby`, `.god`, `.eye`, `.pill`, `Appfile`, `Matchfile`, `Podfile`, `Schemafile`, and templates such as `.mjml` and `.herb`.
 - `unused` reads directories such as `app/controllers/vendor`. Only `vendor` and `tmp` outside of `app` and `lib` are left out.
-- `unused` finds more uses of gems: libraries that are required from a list, as in `%w[jwt ox].each { |name| require name }`, scripts in the directories of CI services such as `.github` and `.ci`, and Ruby code in the YAML files of `config` and of fixtures.
+- `unused` finds more uses of gems: libraries that are required from a list, as in `%w[jwt ox].each { |name| require name }`, or loaded with `autoload`, `load`, or `ruby -rjwt`, classes in the settings below `config`, as in `parser: RRule::Rule`, scripts in the directories of CI services such as `.github` and `.ci`, and Ruby code in the YAML files of `config` and of fixtures.
 - `unused` recognizes `connection.adapter :excon` for versions of Faraday that load such libraries themselves.
 - gemxray treats `gem "rack", groups: [:default, :test]` like a gem without groups.
 - `security` warns when it has to use older data because the current data cannot be downloaded.

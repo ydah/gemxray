@@ -24,6 +24,8 @@ module GemXray
     # Settings and fixtures with Ruby in "<%= %>". Translations are left out, because they are large and have none.
     ERB_FILES = ["{,*/}config/**/*.{yml,yaml}", "{,*/}{spec,test}/fixtures/**/*.{yml,yaml}"].freeze
     ERB_PATTERN = /<%(?!#)(.*?)%>/m.freeze
+    # A class as the value of a setting: "parser: RRule::Rule". A single word may just as well be a title.
+    CLASS_VALUE_PATTERN = /(?::|-) +["']?([A-Z]\w*(?:::[A-Z]\w*)+)["']?[ \t]*$/.freeze
     # Starting a process only pays off when there is enough to read.
     MIN_FILES_PER_PROCESS = 500
     MAX_PROCESSES = 8
@@ -63,7 +65,7 @@ module GemXray
       "kitchen-" => "{,.}kitchen{,.*}.yml"
     }.freeze
     # Only the commands in these files count. An npm package in package.json often has the name of a gem.
-    COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml].freeze
+    COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml {,docker-}compose*.{yml,yaml}].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {
@@ -185,9 +187,13 @@ module GemXray
         send\(\s*:require\s*,\s*["']([^"']+)["']
       )
     /x.freeze
-    # "%w[jwt json].each { |name| require name }", also with the list in a constant or with "each(&method(:require))".
-    VARIABLE_REQUIRE_PATTERN = /(?:(?<![.\w:])|\bKernel\.)require[ (]+(?:[a-z_]|"\#\{)|\bmethod\(:require\)/.freeze
-    LIST_PATTERN = /%[wi][\[({<|]([^\])}>|]*)[\])}>|]|\[\s*((?:["'][^"'\n]*["']\s*(?:,\s*)?(?:\#[^\n]*\n\s*)*)+)\]/.freeze
+    # "%w[jwt json].each { |name| require name }", also with the names elsewhere in the file or with "each(&method(:require))".
+    VARIABLE_REQUIRE_PATTERN = /(?:(?<![.\w:])|\bKernel\.)require[ (]+(?:[A-Za-z_]|"\#\{)|\bmethod\(:require\)/.freeze
+    NAME_PATTERN = /%[wi][\[({<|]([^\])}>|]*)[\])}>|]|["']([a-z][\w\/.-]*)["']/.freeze
+    LOAD_PATTERN = /\b(?:autoload[ (]+:\w+, *|load[ (]+)["']([^"'\n]+)["']/.freeze
+    # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
+    COMMAND_REQUIRE_PATTERN = /[\s"'=]-r[ "',]*([a-z][\w-]*)/.freeze
+    GEM_LOOKUP_PATTERN = /\b(?:loaded_specs\[|find_by_name[ (]+|rubygems\.find_name[ (]+)["']([\w.-]+)["']/.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
     # such as "<%= active_link_to" and "%li= active_link_to".
@@ -463,7 +469,8 @@ module GemXray
 
     def constants_in_erb
       root_glob(ERB_FILES).reject { |path| path.include?("/config/locales/") }.flat_map do |path|
-        read_source(path).to_s.scan(ERB_PATTERN).flat_map { |(code)| code.scan(CONSTANT_PATTERN) }
+        content = read_source(path).to_s
+        content.scan(ERB_PATTERN).flat_map { |(code)| code.scan(CONSTANT_PATTERN) } + content.scan(CLASS_VALUE_PATTERN).flatten
       end
     end
 
@@ -502,8 +509,13 @@ module GemXray
       [
         *(aliases_in(content) unless path == config.gemfile_path),
         *extensions_in(content), *faraday_extensions_in(content), *adapters_in(content), *settings_in(content),
-        *yard_plugins_in(content), *content.scan(BUNDLE_EXEC_PATTERN).flatten, File.extname(path).delete_prefix(".")
+        *yard_plugins_in(content), *commands_in(content), *lookups_in(content), File.extname(path).delete_prefix(".")
       ]
+    end
+
+    # Searching for a plain word first is much faster than the pattern.
+    def lookups_in(content)
+      %w[loaded_specs find_by_name rubygems.find_name].any? { |call| content.include?(call) } ? content.scan(GEM_LOOKUP_PATTERN).flatten : []
     end
 
     # Rails turns "validates :contact, email: true" into EmailValidator.
@@ -549,13 +561,17 @@ module GemXray
       return [] unless content
 
       name = File.basename(path).delete_prefix(".")
-      strip_comment_lines(content).scan(MENTION_PATTERN).uniq + yard_plugins_in(content) << File.basename(name, ".*")
+      strip_comment_lines(content).scan(MENTION_PATTERN).uniq + yard_plugins_in(content) + commands_in(content) << File.basename(name, ".*")
     end
 
     # The npm package i18n-js works with the files that the gem of the same name exports.
     def scan_commands(path)
       content = read_source(path).to_s
-      content.scan(BUNDLE_EXEC_PATTERN).flatten + content.scan(/"(i18n-js)"\s*:/).flatten
+      commands_in(content) + content.scan(/"(i18n-js)"\s*:/).flatten
+    end
+
+    def commands_in(content)
+      (content.include?("bundle") ? content.scan(BUNDLE_EXEC_PATTERN).flatten : []) + (content.include?("-r") ? content.scan(COMMAND_REQUIRE_PATTERN).flatten : [])
     end
 
     def strip_comment_lines(content)
@@ -574,9 +590,10 @@ module GemXray
     end
 
     def listed_requires_in(content)
-      return [] unless content.match?(VARIABLE_REQUIRE_PATTERN)
+      loaded = content.match?(/load[ (]/) ? content.scan(LOAD_PATTERN).flatten.map { |path| path.delete_suffix(".rb") } : []
+      return loaded unless content.include?("require") && content.match?(VARIABLE_REQUIRE_PATTERN)
 
-      content.scan(LIST_PATTERN).flat_map { |words, strings| words ? words.split : strings.scan(/["']([^"']+)["']/).flatten }
+      loaded + content.scan(NAME_PATTERN).flat_map { |words, name| words ? words.split : [name] }
     end
 
     def extract_requires(content)

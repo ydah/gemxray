@@ -95,11 +95,11 @@ RSpec.describe GemXray::CodeScanner do
     it "finds constants in the Ruby code of settings and fixtures" do
       with_project(
         "Gemfile" => "",
-        "config/settings/production.yml" => "# Redis\nname: Sidekiq\nstart: <%= Chronic.parse('now') %>\nold: <%# Rack::Utils %>\n",
+        "config/settings/production.yml" => "# Redis\nname: Sidekiq\nparser: RRule::Rule\nstart: <%= Chronic.parse('now') %>\nold: <%# Rack::Utils %>\n",
         "config/locales/en.yml" => "a: <%= Ox %>\n",
         "test/fixtures/admin/users.yml" => "one:\n  password: <%= SCrypt::Password.create('x') %>\n"
       ) do |dir|
-        expect(described_class.new(build_config(dir)).scan.constants).to contain_exactly("Chronic", "SCrypt::Password")
+        expect(described_class.new(build_config(dir)).scan.constants).to contain_exactly("Chronic", "RRule::Rule", "SCrypt::Password")
       end
     end
 
@@ -111,6 +111,19 @@ RSpec.describe GemXray::CodeScanner do
         expect(described_class.new(build_config("#{dir}/app")).scan.unreadable).to eq(["#{dir}/app/shared"])
       rescue NotImplementedError, Errno::EACCES
         skip "Windows needs a permission for links"
+      end
+    end
+
+    it "finds libraries that are loaded in other ways than with a plain require" do
+      with_project(
+        "Gemfile" => "", "lib/a.rb" => "autoload :A, 'in_autoload'\nload 'in_load/b.rb'\nsh 'ruby -rin_command x.rb'\nGem.loaded_specs['in-lookup']\n",
+        "lib/b.rb" => "name = x ? 'in_variable' : 'other'\nrequire name\n", "lib/c.rb" => "x = 'in_string'\n", "docker-compose.yml" => "command: bundle exec in-compose\n"
+      ) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect(%w[in_autoload in_load in_variable in_string].select { |name| snapshot.require_used?(name) }).to eq(%w[in_autoload in_load in_variable])
+        expect(%w[in_command in-lookup in-compose in_string].select { |name| snapshot.mentioned?(name) }).to eq(%w[in_command in-lookup in-compose])
+        expect(snapshot.required_feature(%w[in_autoload in_variable])).to be_nil
       end
     end
 
