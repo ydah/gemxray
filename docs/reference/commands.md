@@ -77,7 +77,7 @@ $ gemxray pr --only unused --severity danger
 
 All [shared options](#shared-options) work too.
 
-> `pr` does not ask before it removes a gem, and it includes `warning` and `info` findings. Run `gemxray clean --dry-run` with the same filters first, or limit the run with `--severity danger`.
+> `pr` does not ask before it removes a gem, and it includes `warning` findings. It leaves out `info` findings, because these entries are probably there on purpose. Run `gemxray clean --dry-run` with the same filters first, or limit the run with `--severity danger`.
 
 You can run `pr` on a schedule. It does not repeat a cleanup while the branch of an earlier run is still on `origin`. After you close a pull request without merging it, delete its branch, or keep the gem with an [override](../configuration/#silence-a-finding).
 

@@ -574,6 +574,12 @@ RSpec.describe GemXray::CLI do
             gemfile_line: 9,
             reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :warning)],
             severity: :warning
+          ),
+          GemXray::Result.new(
+            gem_name: "rails",
+            gemfile_line: 3,
+            reasons: [GemXray::Result::Reason.new(type: :redundant, detail: "used directly", severity: :info)],
+            severity: :info
           )
         ]
       )
@@ -604,11 +610,12 @@ RSpec.describe GemXray::CLI do
 
       expect(code).to eq(0)
       expect(editor).to have_received(:create).with(
-        report.results,
+        report.results.first(2),
         per_gem: true,
         bundle_install: false,
         comment: false
       )
+      expect(out.string).to include("Left out: rails (severity info;")
       expect(out.string).to include("Created 2 PRs:")
       expect(out.string).to include("net-imap: https://example.test/pr/1")
       expect(out.string).to include("awesome_print: https://example.test/pr/2")

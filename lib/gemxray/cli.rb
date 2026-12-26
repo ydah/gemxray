@@ -161,7 +161,10 @@ module GemXray
       config = Config.load(options)
       report = scan(config, cleanup_only: true)
       print_warnings(report)
-      cleanup_results = without_orphans(report.results.select(&:cleanup_candidate?))
+      # Nobody is asked, and these entries are probably there on purpose.
+      intended, candidates = report.results.select(&:cleanup_candidate?).partition(&:info?)
+      out.puts("Left out: #{intended.map(&:gem_name).join(', ')} (severity info; run gemxray clean to decide about them)") if intended.any?
+      cleanup_results = without_orphans(candidates)
       raise Error, "no PR candidates were found" if cleanup_results.empty?
 
       github_pr = Editors::GithubPr.new(config)

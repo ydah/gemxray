@@ -24,7 +24,7 @@ Use `--severity` to hide lower levels, and `--fail-on` to choose the level that 
 | --- | --- |
 | `gemxray clean` | Those you confirm |
 | `gemxray clean --auto-fix` | Those with a `danger` cleanup finding, without asking |
-| `gemxray pr` | All of them, without asking |
+| `gemxray pr` | Those with `danger` or `warning`, without asking |
 
 All three respect `--only`, `--except`, and `--severity`.
 

@@ -208,6 +208,7 @@ bundle exec gemxray clean --dry-run --comment
 
 Behavior:
 
+- It leaves out candidates with the severity `info`, such as redundant gems that your project uses directly, and prints their names.
 - It fails if no cleanup candidates remain after filters are applied.
 - It requires the target project to be inside a git repository with a clean worktree before it starts.
 - It switches to `github.base_branch`, creates a cleanup branch, edits the Gemfile, commits the change, optionally refreshes `Gemfile.lock`, pushes the branch, and opens a PR.
