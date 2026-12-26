@@ -10,7 +10,7 @@ module GemXray
     class GemfileEditor
       EditResult = Struct.new(:removed, :skipped, :dry_run, :edited_paths, :preview, keyword_init: true)
 
-      BLOCK_START = /\A\s*(?:group|platforms?|install_if|source|path|git|github)\b.*\bdo\s*(?:\|[^|]*\|)?\s*\z/.freeze
+      BLOCK_START = /\A\s*(?:group|platforms?|install_if|source|path|git|github)\b.*\bdo\s*(?:\|[^|]*\|)?\s*(?:#.*)?\s*\z/.freeze
       # Leaves out disabled code and comments that tools read.
       DESCRIPTION_LINE = /\A\s*#(?!\s*(?:gem[\s(]*["']|(?:group|source|platforms?)\b.*\bdo\b|end\s*$|rubocop:|frozen_string_literal:))/.freeze
 
@@ -150,7 +150,7 @@ module GemXray
           opener = (1...first).to_a.reverse.find { |number| !blank_line?(lines, number) }
           closer = ((last + 1)..lines.length).find { |number| !blank_line?(lines, number) }
           return [first, last] unless opener && closer
-          return [first, last] unless lines[opener - 1].match?(BLOCK_START) && lines[closer - 1].strip == "end"
+          return [first, last] unless lines[opener - 1].match?(BLOCK_START) && lines[closer - 1].match?(/\A\s*end\s*(?:#.*)?\s*\z/)
 
           first = opener
           last = closer

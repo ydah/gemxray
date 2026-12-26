@@ -192,5 +192,13 @@ RSpec.describe GemXray::GemfileSourceParser do
         expect(tool.options[:require]).to eq(false)
       end
     end
+
+    it "does not take a comment for the start of a block" do
+      with_project("Gemfile" => %(group :test do # tests\n  gem "rack" # not sure what to do\n  gem "puma"\nend\ngem "ox"\n)) do |dir|
+        entries = described_class.new(File.join(dir, "Gemfile")).parse
+
+        expect(entries.map { |entry| [entry.name, entry.groups, entry.line_number] }).to eq([["rack", [:test], 2], ["puma", [:test], 3], ["ox", [], 5]])
+      end
+    end
   end
 end

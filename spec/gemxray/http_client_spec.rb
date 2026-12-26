@@ -113,6 +113,14 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "stops contacting GitHub when it asks to slow down" do
+    with_server("/a" => [403, "", ["Retry-After: 60"]], "/b" => [200, "ok"]) do |base, requests|
+      expect(client.get("#{base}/a").error).to eq("rate limit exceeded")
+      expect(client.get("#{base}/b").error).to eq("rate limit exceeded")
+      expect(requests.size).to eq(1)
+    end
+  end
+
   it "tries once more after an error of the server, but not after other refusals" do
     routes = { "/down" => [503, ""], "/refused" => [400, ""] }
     recovering = [[502, ""], [200, "ok"]]

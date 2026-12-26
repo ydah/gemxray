@@ -157,7 +157,7 @@ module GemXray
     end
 
     def rate_limited?(raw)
-      raw.code == "429" || (raw.code == "403" && raw["x-ratelimit-remaining"] == "0")
+      raw.code == "429" || (raw.code == "403" && (raw["x-ratelimit-remaining"] == "0" || raw["retry-after"]))
     end
 
     def failure(host, reason, code: nil)

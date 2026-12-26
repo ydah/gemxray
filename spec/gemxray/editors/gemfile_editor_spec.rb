@@ -181,10 +181,10 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     gemfile = <<~RUBY
       gem "rails"
 
-      group :test do
+      group :test do # tests
         platforms :mri do
           gem "alone"
-        end
+        end # mri
       end
 
       group :development do

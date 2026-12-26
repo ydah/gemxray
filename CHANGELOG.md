@@ -8,6 +8,8 @@
 - Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
 - `license` tells versions such as `CDDL-1.0` and `CDDL-1.1`, or `MPL-1.0` and `MPL-1.1`, apart. Before, it accepted one if the other was allowed. It also accepts `LGPL3` for `LGPL-3.0`.
 - For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now.
+- `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
+- gemxray stops asking GitHub when it answers that requests come too fast.
 - With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
 - `redundant` also considers blocks such as `platforms :jruby do`, `install_if`, and `if` in a Gemfile that cannot be evaluated.
 

@@ -42,7 +42,7 @@ module GemXray
         if gem_statement_start?(statement.first)
           entries << parse_statement(statement.join, index + 1, blocks)
         else
-          track_block(statement.first.sub(/\s#(?!\{).*/, "").strip, blocks)
+          track_block(without_comment(statement.first), blocks)
         end
         index += statement.length
       end
@@ -57,6 +57,10 @@ module GemXray
     # The other lines keep their numbers.
     def without_comment_blocks(source)
       source.gsub(/^=begin\b.*?^=end\b/m) { |comment| "\n" * comment.count("\n") }.sub(/^__END__\r?\n.*/m, "")
+    end
+
+    def without_comment(line)
+      line.sub(/\s#(?!\{).*/, "").strip
     end
 
     # The lines of the gem declaration that starts here, or just this line.
@@ -83,7 +87,7 @@ module GemXray
     end
 
     def gem_statement_start?(line)
-      line.match?(/\A\s*gem(?:\s|\()/) && !block_start?(line.strip)
+      line.match?(/\A\s*gem(?:\s|\()/) && !block_start?(without_comment(line))
     end
 
     def syntax_complete?(statement)
