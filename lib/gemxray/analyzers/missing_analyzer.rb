@@ -27,15 +27,19 @@ module GemXray
 
       def missing_from_bundle(locked)
         ruby_version = gemfile_parser.ruby_version
-        bundled = missing_among(stdgems_client.bundled_gems_for(ruby_version), locked).filter_map do |name|
+        no_longer_included = "which Ruby #{ruby_version} no longer includes"
+        bundled = stdgems_client.bundled_gems_for(ruby_version)
+        dropped = stdgems_client.dropped_gems_for(ruby_version)
+        missing_among(bundled + dropped, locked).filter_map do |name|
+          if name == "cgi"
+            usage, path = full_cgi_usage
+            next (build_missing_result(name, path, "uses #{usage}, #{no_longer_included}") if usage)
+          end
+
           feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq) { |candidate| provides?(name, candidate) }
-          build_missing_result(name, path, "requires \"#{feature}\", which Ruby #{ruby_version} only bundles as a gem") if feature
+          state = dropped.include?(name) ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
+          build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
         end
-        dropped = missing_among(stdgems_client.dropped_gems_for(ruby_version) & ["cgi"], locked).filter_map do |name|
-          usage, path = full_cgi_usage
-          build_missing_result(name, path, "uses #{usage}, which Ruby #{ruby_version} no longer includes") if usage
-        end
-        bundled + dropped
       end
 
       # Development and tests load these gems, so the code only fails after it was deployed.

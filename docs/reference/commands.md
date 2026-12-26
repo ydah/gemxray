@@ -157,7 +157,7 @@ Prints the list of commands. `--help` and `-h` do the same.
 `--ruby` answers what a new Ruby version changes for your Gemfile:
 
 ```console
-$ gemxray scan --only version,missing --ruby 4.0
+$ gemxray scan --only version,missing --ruby 4.1
 ```
 
 `missing` lists the gems to add before you upgrade. `version` lists entries that the new version makes unnecessary.

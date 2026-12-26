@@ -68,6 +68,14 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan({ "extra/tool.rb" => %(#!/usr/bin/env ruby\nrequire "getoptlong"\n) })).to be_empty
   end
 
+  it "reports code that needs a gem that Ruby no longer ships" do
+    code = { "lib/upload.rb" => %(require "net/ftp"\n) }
+    detail = ->(version) { scan(code, ruby_version: version).first.reasons.first.detail }
+
+    expect(detail.call("4.0")).to include('requires "net/ftp", which Ruby 4.0 only bundles as a gem')
+    expect(detail.call("4.1")).to include('requires "net/ftp", which Ruby 4.1 no longer includes')
+  end
+
   it "reports code that needs the part of cgi that Ruby 4.0 dropped" do
     code = { "lib/query.rb" => %(module Query\n  def self.read(text) = CGI.parse(text)\nend\n) }
 

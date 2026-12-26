@@ -140,7 +140,7 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 - `--except LIST`
   Leaves out the listed analyzers and keeps the others, for example `--except license`.
 - `--ruby VERSION`
-  Checks against another Ruby version than the one the project uses. Run `gemxray scan --only version,missing --ruby 4.0` before an upgrade to find gems that the new version no longer ships as default gems.
+  Checks against another Ruby version than the one the project uses. Run `gemxray scan --only version,missing --ruby 4.1` before an upgrade to find gems that the new version no longer ships as default gems.
 - `--severity info|warning|danger`
   Filters the report to findings at or above the selected severity. This happens before command-specific behavior, so hidden findings are also excluded from `clean`, `pr`, and `scan --ci`.
 - `--format terminal|json|yaml|github|sarif|gitlab|overrides`

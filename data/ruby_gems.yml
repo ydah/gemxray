@@ -1,4 +1,4 @@
-# Gems that ship with each Ruby version, taken from https://stdgems.org.
+# Gems that ship with each Ruby version, taken from https://stdgems.org and the source of Ruby.
 # Default gems can always be required. Under Bundler, bundled gems must be part of the bundle.
 default:
   "3.1":
@@ -331,6 +331,52 @@ default:
     - win32-registry
     - yaml
     - zlib
+  "4.1":
+    - bundler
+    - date
+    - delegate
+    - did_you_mean
+    - digest
+    - english
+    - erb
+    - error_highlight
+    - etc
+    - fcntl
+    - fileutils
+    - find
+    - forwardable
+    - io-console
+    - io-nonblock
+    - io-wait
+    - ipaddr
+    - json
+    - net-http
+    - net-protocol
+    - open-uri
+    - open3
+    - openssl
+    - optparse
+    - pp
+    - prettyprint
+    - psych
+    - resolv
+    - ruby2_keywords
+    - rubygems
+    - securerandom
+    - shellwords
+    - singleton
+    - stringio
+    - strscan
+    - syntax_suggest
+    - tempfile
+    - time
+    - timeout
+    - tmpdir
+    - un
+    - uri
+    - weakref
+    - yaml
+    - zlib
 bundled:
   "3.1":
     - debug
@@ -451,10 +497,56 @@ bundled:
     - test-unit
     - typeprof
     - win32ole
-# Default gems that are gone, neither bundled nor part of the core.
+  "4.1":
+    - abbrev
+    - base64
+    - benchmark
+    - bigdecimal
+    - csv
+    - debug
+    - drb
+    - fiddle
+    - getoptlong
+    - irb
+    - logger
+    - matrix
+    - minitest
+    - mutex_m
+    - net-imap
+    - net-smtp
+    - nkf
+    - observer
+    - ostruct
+    - power_assert
+    - prime
+    - prism
+    - pstore
+    - racc
+    - rake
+    - rbs
+    - rdoc
+    - readline
+    - reline
+    - repl_type_completor
+    - resolv-replace
+    - rexml
+    - rinda
+    - rss
+    - syslog
+    - test-unit
+    - tsort
+    - typeprof
+    - win32-registry
+    - win32ole
+# Gems that are gone, neither shipped with Ruby nor part of the core.
 dropped:
   "3.3":
     - readline-ext
   "4.0":
     - cgi
+    - readline-ext
+  "4.1":
+    - cgi
+    - net-ftp
+    - net-pop
     - readline-ext
