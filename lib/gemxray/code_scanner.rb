@@ -306,7 +306,7 @@ module GemXray
         constants: collect(payloads, :constants),
         dependency_names: collect(payloads, :dependency_names),
         mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
-                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files, plugins_in_files),
+                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files + plugins_in_files),
         method_names: collect(payloads, :method_names),
         matchers: collect(payloads, :matchers),
         files: files,
