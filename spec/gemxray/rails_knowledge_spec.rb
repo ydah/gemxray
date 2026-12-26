@@ -52,6 +52,19 @@ RSpec.describe GemXray::RailsKnowledge do
       expect(change.since).to eq("6.0")
     end
 
+    it "lists every gem once, in the order of the versions, with a source" do
+      changes = knowledge.changes_for("99")
+
+      expect(changes.map(&:gem_name).tally.values.uniq).to eq([1])
+      expect(changes.map(&:since)).to eq(changes.map(&:since).sort_by { |version| Gem::Version.new(version) })
+      expect(changes.map(&:source)).to all(start_with("https://"))
+    end
+
+    it "waits for the version of Rails that has the feature" do
+      expect(knowledge.find_removal("activerecord-trilogy-adapter", "7.0.8")).to be_nil
+      expect(knowledge.find_removal("activerecord-trilogy-adapter", "7.1.0").since).to eq("7.1")
+    end
+
     it "returns nil when gem has no removal record" do
       change = knowledge.find_removal("rails", "7.1.0")
 

@@ -1,4 +1,12 @@
 versions:
+  "4.0":
+    removals:
+      - gem: activerecord-postgres-hstore
+        reason: "Active Record supports hstore columns natively"
+        source: "https://github.com/engageis/activerecord-postgres-hstore#readme"
+      - gem: strong_parameters
+        reason: "strong parameters are built in"
+        source: "https://github.com/rails/strong_parameters#readme"
   "4.2":
     removals:
       - gem: foreigner
@@ -15,6 +23,12 @@ versions:
       - gem: where-or
         reason: "ActiveRecord::Relation#or is built in"
         source: "https://guides.rubyonrails.org/5_0_release_notes.html"
+      - gem: has_secure_token
+        reason: "has_secure_token is built in"
+        source: "https://github.com/rails/rails/blob/5-0-stable/activerecord/CHANGELOG.md"
+      - gem: test_after_commit
+        reason: "after_commit callbacks run in transactional tests"
+        source: "https://github.com/grosser/test_after_commit#readme"
   "6.0":
     removals:
       - gem: zeitwerk
@@ -35,3 +49,19 @@ versions:
       - gem: composite_primary_keys
         reason: "Active Record supports composite primary keys natively"
         source: "https://guides.rubyonrails.org/7_1_release_notes.html"
+      - gem: activerecord-explain-analyze
+        reason: "ActiveRecord::Relation#explain accepts options such as :analyze"
+        source: "https://github.com/6/activerecord-explain-analyze#readme"
+      - gem: activerecord-trilogy-adapter
+        reason: "the trilogy adapter is built in and only needs the gem trilogy"
+        source: "https://github.com/trilogy-libraries/activerecord-trilogy-adapter#readme"
+  "7.2":
+    removals:
+      - gem: activerecord-cte
+        reason: "ActiveRecord::Relation#with and #with_recursive are built in"
+        source: "https://github.com/rails/rails/blob/7-2-stable/activerecord/CHANGELOG.md"
+  "8.0":
+    removals:
+      - gem: activerecord-enhancedsqlite3-adapter
+        reason: "the SQLite adapter has these improvements built in, and since 8.1 also the setting extensions in config/database.yml"
+        source: "https://github.com/fractaledmind/activerecord-enhancedsqlite3-adapter#readme"

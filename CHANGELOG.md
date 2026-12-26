@@ -12,6 +12,7 @@
 
 ### Added
 
+- `version` knows eight more gems whose features are part of Rails by now, such as `activerecord-trilogy-adapter`, `activerecord-explain-analyze`, `activerecord-enhancedsqlite3-adapter`, and `test_after_commit`.
 - `missing` finds code that works in development and in tests but fails in production, because the Gemfile has the gem only for these groups. For example, a model uses `HTTParty`, but `httparty` is in `group :test`. These findings are a `warning`. They need a lockfile, and projects with a gemspec are left out.
 - `scan --since origin/main` reports only gems that were added, removed, or declared differently since then. In CI, a pull request no longer fails because of older findings.
 - `deprecated` reports gems that continue under another name and names the new one, such as `factory_bot` for `factory_girl`, `sentry-ruby` for `sentry-raven`, or `datadog` for `ddtrace`.
