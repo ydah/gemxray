@@ -429,6 +429,14 @@ RSpec.describe GemXray::CLI do
     expect(err.string).to eq("Error: Gemfile not found: #{File.expand_path('/nonexistent/Gemfile')}\n")
   end
 
+  it "explains that a file may not be read" do
+    allow(GemXray::Config).to receive(:load).and_raise(Errno::EACCES.new("Gemfile", "rb_sysopen"))
+    err = StringIO.new
+
+    expect(described_class.start(["scan"], out: StringIO.new, err: err)).to eq(1)
+    expect(err.string).to eq("Error: Permission denied - Gemfile\n")
+  end
+
   it "writes a starter config with init" do
     with_project("Gemfile" => 'source "https://rubygems.org"') do |project_dir|
       out = StringIO.new
