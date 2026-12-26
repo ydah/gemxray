@@ -254,7 +254,7 @@ module GemXray
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) }
     rescue StandardError => e
       @unevaluated = true
-      warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{first_line(e.message)}"
+      warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{evaluation_error(e.message)}"
       []
     end
 
@@ -363,6 +363,20 @@ module GemXray
     rescue StandardError => e
       # Going on without the lockfile would report no vulnerabilities, although nothing was checked.
       raise Error, "#{File.basename(lockfile_path)} could not be read: #{first_line(e.message)}"
+    end
+
+    # Bundler explains the error in several lines: a description, for syntax errors the marked code, and the place.
+    def evaluation_error(message)
+      # Errors in a file that the Gemfile evaluates have the introduction twice.
+      message = message.scrub.gsub(/^\[!\] There was an error parsing `.*?`: /, "")
+      path, line = message.match(/^ #  from (.+):(\d+)$/)&.captures
+      text = first_line(message).delete_suffix(". Bundler cannot continue.")
+      if text.start_with?("syntax errors found")
+        line = message[/^> *(\d+) \|/, 1] || line
+        reason = message[/^ +\| +\^~* (.+)/, 1]
+        text = "syntax error, #{reason.delete_suffix(', ignoring it')}" if reason
+      end
+      path ? "#{GemXray.display_path(path)}:#{line}: #{text}" : text
     end
 
     def first_line(message)

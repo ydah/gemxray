@@ -84,13 +84,31 @@ RSpec.describe GemXray::GemfileParser do
       parser = described_class.new(File.join(project_dir, "Gemfile"))
 
       expect(parser.parse.map(&:name)).to eq(["rake"])
-      expect(parser.warnings).to include(/could not be evaluated.*boom/)
+      expect(parser.warnings).to include(/could not be evaluated.*Gemfile:2: boom\z/)
     end
     with_project("Gemfile" => "gem \"rake\"\ngem \"rack\", (\n") do |project_dir|
       parser = described_class.new(File.join(project_dir, "Gemfile"))
 
       expect(parser.parse.map(&:name)).to eq(["rake"])
       expect(parser.warnings).to include(/could not be evaluated/)
+    end
+  end
+
+  it "names the place of an error in a file that the Gemfile evaluates" do
+    with_project("Gemfile" => %(gem "rake"\neval_gemfile "extra.rb"\n), "extra.rb" => %(gem "rack"\n\nraise "boom"\n)) do |project_dir|
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+      parser.parse
+
+      expect(parser.warnings).to include(/extra\.rb:3: boom\z/)
+    end
+  end
+
+  it "names the line of a syntax error in the Gemfile" do
+    with_project("Gemfile" => %(source "https://rubygems.org"\n\n<<<<<<< HEAD\ngem "rake"\n=======\ngem "rack"\n>>>>>>> topic\n)) do |project_dir|
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+      parser.parse
+
+      expect(parser.warnings).to include(/Gemfile:3: syntax error, unexpected <</)
     end
   end
 
