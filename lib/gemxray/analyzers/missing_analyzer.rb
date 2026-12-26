@@ -20,10 +20,7 @@ module GemXray
 
       def analyze(gems)
         locked = gemfile_parser.locked_versions
-        return missing_from_bundle(locked) + missing_in_production(gems) if locked.any?
-
-        warnings << "there is no lockfile, so missing gems were not looked for"
-        []
+        locked.empty? ? [] : missing_from_bundle(locked) + missing_in_production(gems)
       end
 
       private

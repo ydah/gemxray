@@ -17,6 +17,7 @@ module GemXray
     }.freeze
     # The analyzers behind Result::CLEANUP_REASON_TYPES. None of them needs a lookup per gem on GitHub or RubyGems.
     CLEANUP_ANALYZERS = %i[unused redundant version].freeze
+    NEED_LOCKFILE = %i[redundant missing].freeze
 
     def initialize(config, cleanup_only: false)
       @config = config
@@ -51,7 +52,7 @@ module GemXray
         scanned_at: Time.now.iso8601,
         results: sorted,
         warnings: config.warnings + config.misspelled_gem_warnings(gems.map(&:name) | gemfile_parser.locked_versions.keys) +
-                  gemfile_parser.warnings + analyzers.flat_map(&:warnings) +
+                  gemfile_parser.warnings + lockfile_warnings(selected) + analyzers.flat_map(&:warnings) +
                   gem_metadata_resolver.warnings + http.failure_messages
       )
     ensure
@@ -69,6 +70,13 @@ module GemXray
     private
 
     attr_reader :config, :gemfile_parser, :http
+
+    def lockfile_warnings(selected)
+      skipped = selected & NEED_LOCKFILE
+      return [] if skipped.empty? || gemfile_parser.locked_versions.any?
+
+      ["there is no lockfile, so #{skipped.join(' and ')} could not check anything"]
+    end
 
     def gem_metadata_resolver
       @gem_metadata_resolver ||= GemMetadataResolver.new(

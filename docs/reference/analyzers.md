@@ -57,7 +57,7 @@ Reports a gem that another entry in the Gemfile already installs as a dependency
 
 > Bundler only requires gems that the Gemfile lists. If your code relies on that, the report tells you to add a `require` when you remove the entry.
 
-The `redundant_depth` setting limits how far gemxray follows dependencies. This analyzer needs a lockfile.
+The `redundant_depth` setting limits how far gemxray follows dependencies. This analyzer needs a lockfile, and prints a warning without one.
 
 ## version
 

@@ -30,12 +30,6 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(result.suggestion).to include("adding gem \"csv\"")
   end
 
-  it "says that it needs a lockfile" do
-    with_project("Gemfile" => "", "lib/export.rb" => %(require "csv"\n)) do |dir|
-      expect(GemXray::Scanner.new(build_config(dir, only: ["missing"])).run.warnings).to eq(["there is no lockfile, so missing gems were not looked for"])
-    end
-  end
-
   it "recognizes features whose paths differ from the gem name" do
     files = { "lib/mail.rb" => %(require "net/smtp"\nrequire "bigdecimal/util"\n) }
 

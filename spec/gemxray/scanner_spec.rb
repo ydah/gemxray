@@ -68,6 +68,17 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "says which analyzers need a lockfile" do
+      with_project("Gemfile" => %(gem "rack"\n)) do |dir|
+        warnings = ->(*only) { described_class.new(build_config(dir, only: only)).run.warnings }
+
+        expect(warnings.call("redundant", "missing", "version")).to eq(["there is no lockfile, so redundant and missing could not check anything"])
+        expect(warnings.call("version")).to be_empty
+        File.write("#{dir}/Gemfile.lock", "GEM\n  specs:\n    rack (3.0.0)\n\nDEPENDENCIES\n  rack\n")
+        expect(warnings.call("missing")).to be_empty
+      end
+    end
+
     it "respects the only filter" do
       with_project(sample_project_files) do |dir|
         config = build_config(dir, only: ["unused"])
