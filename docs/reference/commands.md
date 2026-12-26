@@ -155,19 +155,19 @@ Prints the list of commands. `--help` and `-h` do the same. `gemxray help scan` 
 
 ### Before a Ruby or Rails upgrade
 
-`--ruby` answers what a new Ruby version changes for your Gemfile:
+`--ruby` and `--rails` tell what a new version changes for your Gemfile. Give either of them, or both:
 
 ```console
-$ gemxray scan --only version,missing --ruby 4.1
+$ gemxray scan --only version,missing --ruby 4.0 --rails 8.0
 ```
 
-`missing` lists the gems to add before you upgrade. `version` lists the locked gems that do not allow the new version, with the lowest version that does or the Ruby version that it needs, and entries that the new version makes unnecessary.
+1. Update the gems whose finding says `you can update it before the upgrade`. Run your tests with the current version of Ruby and Rails.
+2. Add the gems that `missing` lists. The new Ruby version no longer ships them, or only bundles them as gems.
+3. Look for a replacement for gems that have `No newer version`. They hold up the upgrade.
+4. Upgrade Ruby or Rails together with the gems whose finding says `update it as part of the upgrade`.
+5. Remove the entries that `version` calls unnecessary with the new version.
 
-`--rails` answers the same for a new Rails version:
-
-```console
-$ gemxray scan --only version --rails 8.0
-```
+The findings rely on the versions that each gem declares. A gem without an upper limit can still fail with a new version, so your tests have the last word.
 
 ## Exit status
 

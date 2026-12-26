@@ -23,6 +23,7 @@ New to gemxray? Start with [Getting started](getting-started/). It takes you fro
 $ gemxray scan                                  # report findings, change nothing
 $ gemxray scan --only unused,redundant,version  # only gems that you can remove
 $ gemxray scan --only security                  # only known vulnerabilities
+$ gemxray scan --only version --rails 8.0       # gems that block an upgrade
 $ gemxray clean --dry-run                       # preview what would be removed
 $ gemxray clean                                 # choose what to remove
 $ gemxray pr                                    # open a cleanup pull request
