@@ -38,12 +38,15 @@ module GemXray
       "metadata-json-lint" => ["metadata.json", //],
       "middleman" => ["config.rb", /^\s*(?:activate|page)\b|^\s*configure :build\b/],
       "puppet" => ["manifests/**/*.pp", //],
+      "rake" => ["{R,r}akefile", //],
+      "reek" => [".reek.yml", //],
       "sidekiq-cron" => ["config/schedule.yml", //],
       "sidekiq-scheduler" => ["config/sidekiq.yml", /^\s*:?schedule:/],
       "test-kitchen" => ["{,.}kitchen.yml", //],
       "wdm" => ["_config.{yml,yaml,toml}", //],
       "webrick" => ["_config.{yml,yaml,toml}", //],
-      "whenever" => ["config/schedule.rb", //]
+      "whenever" => ["config/schedule.rb", //],
+      "yard" => [".yardopts", //]
     }.freeze
     # Files that name plugins without the prefix of the gem, such as "dokken" for kitchen-dokken.
     PLUGIN_FILES = {
