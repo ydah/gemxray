@@ -133,7 +133,7 @@ Prints the version of gemxray.
 
 ## help
 
-Prints the list of commands. `--help` and `-h` do the same.
+Prints the list of commands. `--help` and `-h` do the same. `gemxray help scan` prints the options of `scan`, as `gemxray scan --help` does.
 
 ## Shared options
 

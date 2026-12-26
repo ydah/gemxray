@@ -477,6 +477,18 @@ RSpec.describe GemXray::CLI do
     expect(err.string).to include("unknown command: sacn")
   end
 
+  it "prints the options of the command after help" do
+    help = lambda do |*argv|
+      out = StringIO.new
+      expect(described_class.start(argv, out: out, err: StringIO.new, stdin: StringIO.new)).to eq(0)
+      out.string
+    end
+
+    expect(help.call("help", "scan")).to eq(help.call("scan", "--help")).and start_with("Usage: gemxray scan")
+    expect(help.call("help")).to eq(help.call("help", "version")).and include("Commands:")
+    expect(described_class.start(%w[help sacn], out: StringIO.new, err: StringIO.new, stdin: StringIO.new)).to eq(1)
+  end
+
   it "rejects unexpected arguments and lists the values of an option" do
     with_project("Gemfile" => "") do |project_dir|
       gemfile = File.join(project_dir, "Gemfile")

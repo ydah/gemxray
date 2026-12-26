@@ -66,6 +66,8 @@ module GemXray
       return "scan" if @argv.first.start_with?("-")
 
       command = @argv.shift
+      # "help scan" is the same as "scan --help".
+      command, @argv = @argv.first, ["--help"] if command == "help" && !["version", "help", nil].include?(@argv.first)
       return command if COMMANDS.include?(command)
 
       raise Error, "unknown command: #{command}#{GemXray.suggestion(command, COMMANDS)}"
@@ -427,6 +429,8 @@ module GemXray
           licenses        List licenses for all gems in the Gemfile
           init            Generate .gemxray.yml
           version         Print gemxray version
+
+        Run "gemxray help COMMAND" to list the options of a command. Without a command, gemxray runs "scan".
       TEXT
     end
   end
