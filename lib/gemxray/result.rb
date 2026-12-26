@@ -61,6 +61,8 @@ module GemXray
       other.reasons.each do |reason|
         add_reason(type: reason.type, detail: reason.detail, severity: reason.severity, cvss: reason.cvss)
       end
+      # GitHub cuts long annotations, so what matters most comes first.
+      @reasons = reasons.sort_by.with_index { |reason, index| [SEVERITIES.fetch(reason.severity), index] }
       @locations |= other.locations
       self.gemfile_group ||= other.gemfile_group
       self.advice = [advice, other.advice].compact.uniq.join("; ") if other.advice

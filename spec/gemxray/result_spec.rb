@@ -87,6 +87,13 @@ RSpec.describe GemXray::Result do
       expect(result1.severity).to eq(:danger)
     end
 
+    it "puts the most severe reasons first, and otherwise keeps the order" do
+      build = ->(detail, severity) { described_class.new(gem_name: "foo").add_reason(type: :x, detail: detail, severity: severity) }
+      merged = build.call("a", :warning).merge!(build.call("b", :info)).merge!(build.call("c", :danger)).merge!(build.call("d", :warning))
+
+      expect(merged.reasons.map(&:detail)).to eq(%w[c a d b])
+    end
+
     it "fills in missing gemfile_line from other" do
       result1 = described_class.new(gem_name: "foo", reasons: [])
       result2 = described_class.new(gem_name: "foo", gemfile_line: 10, reasons: [])
