@@ -63,8 +63,14 @@ RSpec.describe GemXray::Result do
     end
 
     it "defaults suggestion when not provided" do
-      result = build_result(suggestion: nil)
-      expect(result.suggestion).to eq("Consider removing this entry from Gemfile")
+      suggestion = lambda do |*findings|
+        reasons = findings.map { |type, severity| described_class::Reason.new(type: type, detail: "x", severity: severity) }
+        described_class.new(gem_name: "foo", reasons: reasons).suggestion
+      end
+
+      expect(suggestion.call(%i[unused danger])).to eq("Consider removing this entry from Gemfile")
+      expect(suggestion.call(%i[redundant warning])).to eq("Consider removing this entry from Gemfile")
+      expect(suggestion.call(%i[unused warning], %i[redundant warning])).to eq("Remove this entry from Gemfile if you find no use of the gem")
     end
 
     it "defaults end_line to gemfile_line" do

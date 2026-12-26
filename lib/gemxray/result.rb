@@ -85,7 +85,11 @@ module GemXray
     end
 
     def suggestion
-      advice || (cleanup_reasons.any? ? "Consider removing this entry from Gemfile" : "Review this entry in Gemfile")
+      return advice if advice
+      return "Review this entry in Gemfile" if cleanup_reasons.empty?
+      return "Remove this entry from Gemfile if you find no use of the gem" if reasons.any? { |reason| reason.type == :unused && reason.severity != :danger }
+
+      "Consider removing this entry from Gemfile"
     end
 
     def gemfile_path
