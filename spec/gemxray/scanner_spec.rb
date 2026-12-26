@@ -131,6 +131,28 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "leaves out findings that a comment in the Gemfile ignores" do
+      gemfile = <<~RUBY
+        gem "alpha" # gemxray:ignore unused -- systemd, "really"
+        gem "beta", # gemxray:ignore redundant, unused
+            require: false
+        gem "gamma" # gemxray:ignore redundant
+        # gemxray:ignore unused
+        gem "delta"
+        gem "epsilon", github: "me/epsilon#gemxray"
+      RUBY
+      scan = lambda do |content, **options|
+        with_project("Gemfile" => content, "app.rb" => "puts 1\n") do |dir|
+          described_class.new(build_config(dir, only: ["unused"], **options)).run.results.map(&:gem_name)
+        end
+      end
+
+      expect(scan.call(gemfile)).to contain_exactly("gamma", "delta", "epsilon")
+      expect(scan.call(gemfile, overrides: { gamma: { ignore: ["unused"] }, alpha: { ignore: ["license"] } })).to contain_exactly("delta", "epsilon")
+      expect { scan.call(%(gem "alpha" # gemxray:ignore\n)) }.to raise_error(GemXray::Error, /gemxray:ignore for alpha needs the names of analyzers/)
+      expect { scan.call(%(gem "alpha" # gemxray:ignore unsed\n)) }.to raise_error(GemXray::Error, /unknown analyzer: unsed/)
+    end
+
     it "only runs removal analyzers for a cleanup" do
       with_project(sample_project_files) do |dir|
         report = described_class.new(build_config(dir), cleanup_only: true).run

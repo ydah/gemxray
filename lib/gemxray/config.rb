@@ -294,6 +294,15 @@ module GemXray
       normalize_severity(severity)
     end
 
+    # A copy that also leaves out the findings of the given analyzers: { "puma" => [:unused] }
+    def ignoring(analyzers)
+      dup.tap do |config|
+        config.overrides = analyzers.reduce(overrides) do |all, (gem_name, ignored)|
+          all.merge(gem_name.to_sym => { **(override_for(gem_name) || {}), ignore: ignored_analyzers(gem_name) | ignored })
+        end
+      end
+    end
+
     # Analyzers whose findings are left out for this gem, while the others still apply.
     def ignored_analyzers(gem_name)
       normalize_analyzers(override_for(gem_name)&.fetch(:ignore, nil)) || []
@@ -388,6 +397,10 @@ module GemXray
     def unmaintained_overrides
       unmaintained.fetch(:overrides, {})
     end
+
+    protected
+
+    attr_writer :overrides
 
     private
 

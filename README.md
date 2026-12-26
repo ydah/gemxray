@@ -377,6 +377,14 @@ unmaintained:
 
 Only `unused`, `redundant`, and `version` findings make a gem a cleanup candidate for `clean` and `pr`. The other analyzers describe gems that are still in use, so `clean` and `pr` do not run them. Update the affected gem, update the parent dependency that brings it in, replace it with a maintained alternative, or remove it manually if it is also unused.
 
+### Comments in the Gemfile
+
+Instead of an override, you can write the analyzers to ignore next to the gem, with an optional reason after `--`:
+
+```ruby
+gem "puma" # gemxray:ignore unused, redundant -- systemd starts it
+```
+
 ### Override fields
 
 `overrides.<gem>.ignore` accepts a list of analyzers, for example `[unused]`. Their findings are left out for this gem while the other analyzers still apply. Prefer it to `whitelist` and `severity: ignore`, which also hide vulnerabilities. gemxray then only prints a warning, unless you add `ignore: [security]`.

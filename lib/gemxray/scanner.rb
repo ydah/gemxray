@@ -27,6 +27,7 @@ module GemXray
 
     def run
       gemfile_parser.expose_bundle
+      @config = config.ignoring(gemfile_parser.ignored_analyzers)
       gems = gemfile_parser.parse
       selected = selected_analyzers
       analyzers = build_analyzers(selected)

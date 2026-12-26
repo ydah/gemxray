@@ -9,6 +9,7 @@ module GemXray
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
     PUBLIC_MIRRORS = %w[gem.coop beta.gem.coop/cooldown].freeze
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
+    IGNORE_PATTERN = /\#\s*gemxray:ignore\b[ \t]*((?:\w+(?:[ \t]*,[ \t]*\w+)*)?)/.freeze
     # Unencrypted addresses of gem servers and Git repositories, in a Gemfile or a lockfile.
     INSECURE_SOURCE_PATTERN = %r{^(?!\s*\#).*?(?:\b(?:source|git)\b[\s(:=>]+|^\s+remote:\s)["']?((?:http|git)://[^"'\s]+)}.freeze
 
@@ -42,6 +43,14 @@ module GemXray
           end
         end
       end
+    end
+
+    # Analyzers named in comments such as "# gemxray:ignore unused, redundant -- systemd starts it", for each gem.
+    def ignored_analyzers
+      parse.select(&:line_range).group_by(&:name).filter_map do |name, entries|
+        ignored = entries.flat_map { |entry| analyzers_ignored_in(entry) }
+        [name, ignored] if ignored.any?
+      end.to_h
     end
 
     def insecure_sources
@@ -141,6 +150,17 @@ module GemXray
     end
 
     private
+
+    def analyzers_ignored_in(gem_entry)
+      lines = File.readlines(gem_entry.gemfile_path || gemfile_path, encoding: "utf-8").map(&:scrub)
+      gem_entry.line_range.flat_map do |number|
+        names = lines[number - 1].to_s[IGNORE_PATTERN, 1]
+        next [] unless names
+        raise Error, "gemxray:ignore for #{gem_entry.name} needs the names of analyzers, such as \"# gemxray:ignore unused\"" if names.empty?
+
+        names.split(",").map { |analyzer| analyzer.strip.to_sym }
+      end
+    end
 
     def expose_source_gems
       locked_specs.each do |name, locked|

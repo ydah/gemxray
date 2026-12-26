@@ -85,12 +85,10 @@ A scan reads code without running it. Ruby can load a gem in ways that leave no 
 
 ## Keep what you decided
 
-If you want to keep a gem that gemxray reports as unused, record that in `.gemxray.yml`:
+If you want to keep a gem that gemxray reports as unused, record that in a comment in the Gemfile:
 
-```yaml
-overrides:
-  rqrcode:
-    ignore: [unused]
+```ruby
+gem "rqrcode" # gemxray:ignore unused -- the mobile app needs it
 ```
 
 The other analyzers still check the gem, so you still hear about vulnerabilities. See [Silence a finding](../configuration/#silence-a-finding).

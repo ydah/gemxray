@@ -25,14 +25,21 @@ gemxray warns about a setting that it does not know, so watch for typing errors 
 
 | Goal | Setting |
 | --- | --- |
-| Keep one gem that looks unused | `overrides.<gem>.ignore: [unused]` |
+| Keep one gem that looks unused | `# gemxray:ignore unused` in the Gemfile, or `overrides.<gem>.ignore: [unused]` |
 | Accept one vulnerability | `security.ignore: [CVE-2020-8161]` |
 | Lower the severity of less serious vulnerabilities | `security.danger_cvss: 7.0` |
 | Lower the severity for one gem | `overrides.<gem>.severity: info` |
 | Skip one gem in every analyzer | `whitelist: [<gem>]` |
 | Turn off an analyzer | `except: [<analyzer>]` |
 
-Prefer the first two. A gem on the `whitelist` is skipped completely, and gemxray only prints a warning if it has known vulnerabilities. To accept those as well, add `overrides.<gem>.ignore: [security]`.
+A comment in the Gemfile keeps the reason next to the gem and disappears together with it. Write it on the line of the gem, with the names of one or more [analyzers](../analyzers/). You can add a reason after `--`:
+
+```ruby
+gem "puma" # gemxray:ignore unused -- systemd starts it
+gem "rack", "~> 2.2" # gemxray:ignore redundant, unmaintained
+```
+
+All other settings go into `.gemxray.yml`. Prefer the first two. A gem on the `whitelist` is skipped completely, and gemxray only prints a warning if it has known vulnerabilities. To accept those as well, add `overrides.<gem>.ignore: [security]`.
 
 ```yaml
 overrides:
