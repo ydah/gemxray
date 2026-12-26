@@ -209,7 +209,7 @@ RSpec.describe "scan and clean integration" do
 
   it "stops without a backtrace when it is interrupted while the code is being loaded", skip: Gem.win_platform? do
     with_project("interrupt.rb" => <<~RUBY) do |dir|
-      TracePoint.new(:class) { |point| Process.kill("INT", Process.pid) && sleep(5) if point.path.end_with?("gemxray/version.rb") }.enable
+      TracePoint.new(:class) { |point| Process.kill("INT", Process.pid) && sleep(5) if point.path.end_with?("gemxray/cache.rb") }.enable
     RUBY
       output, status = Open3.capture2e(RbConfig.ruby, "-r", File.join(dir, "interrupt.rb"), File.join(GemXray.root, "exe/gemxray"), "version")
       expect([output, status.exitstatus]).to eq(["", 130])
