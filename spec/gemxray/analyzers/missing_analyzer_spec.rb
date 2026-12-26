@@ -80,11 +80,18 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       gem_name: "csv", suggestion: 'Consider adding the dependency "csv" to tidy.gemspec, because those who install your gem need it, too',
       reasons: [have_attributes(detail: 'lib/tidy.rb requires "csv", which Ruby 3.4 does not include and tidy.gemspec does not declare')]
     )
+    expect(results.call("CSV.parse(text)\n").first.reasons.first.detail).to eq("lib/tidy.rb uses CSV.parse, which Ruby 3.4 does not include and tidy.gemspec does not declare")
+    expect(results.call("CSV.parse(text)\n", "csv")).to be_empty
+    expect(results.call("CSV.parse(text)\n", path: "spec/tidy_spec.rb")).to be_empty
     expect(results.call(%(require "csv"\n), "csv")).to be_empty
     expect(results.call(%(require "csv"\n), "table")).to be_empty
     expect(results.call(%(require "csv"\n), path: "spec/tidy_spec.rb")).to be_empty
     expect(results.call(%(begin\n  require "csv"\nrescue LoadError\nend\n))).to be_empty
     expect(results.call(%(require "rake"\n))).to be_empty
+    # Ruby 4.0 still has CGI.escape.
+    with_cgi = ->(code) { scan(files.merge("lib/tidy.rb" => code, "Gemfile.lock" => lock.call.gsub("csv", "cgi")), ruby_version: "4.0").map(&:gem_name) }
+    expect(with_cgi.call(%(require "cgi"\nCGI.escape("a")\n))).to be_empty
+    expect(with_cgi.call(%(require "cgi"\nCGI.parse("a")\n))).to eq(["cgi"])
 
     expect(results.call(%(require "base64"\n)).first.suggestion).to include("tidy.gemspec")
     expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile')

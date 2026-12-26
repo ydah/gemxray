@@ -51,10 +51,8 @@ module GemXray
         dropped = stdgems_client.dropped_gems_for(ruby_version)
         missing_among(bundled + dropped, locked).filter_map do |name|
           state = dropped.include?(name) || name == "cgi" ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
-          unless name == "cgi"
-            feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq) { |candidate| provides?(name, candidate) }
-            next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
-          end
+          feature, path = required_library(name)
+          next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
 
           usage, path = library_call(name)
           build_missing_result(name, path, "uses #{usage}, #{state}") if usage
@@ -70,12 +68,12 @@ module GemXray
         (names & locked.keys).filter_map do |name|
           next if config.whitelisted?(name) || config.ignore_gem?(name)
 
-          feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq, only: ->(file) { shipped?(file) && !independent?(file) }) do |candidate|
-            provides?(name, candidate)
-          end
-          next unless feature
+          feature, path = required_library(name, only: ->(file) { shipped?(file) && !independent?(file) })
+          usage, path = library_call(name, only: method(:shipped?)) unless feature
+          next unless path
 
-          build_missing_result(name, path, "requires \"#{feature}\", which Ruby #{ruby_version} does not include", lacking: "#{gemspec.file} does not declare")
+          problem = feature ? "requires \"#{feature}\"" : "uses #{usage}"
+          build_missing_result(name, path, "#{problem}, which Ruby #{ruby_version} does not include", lacking: "#{gemspec.file} does not declare")
         end
       end
 
@@ -241,11 +239,19 @@ module GemXray
         paths.empty? || paths.include?(feature)
       end
 
-      def library_call(name)
+      def required_library(name, only: nil)
+        # Ruby 4.0 still loads a part of it.
+        return if name == "cgi"
+
+        code_snapshot.required_feature([name, name.tr("-", "/")].uniq, only: only) { |candidate| provides?(name, candidate) }
+      end
+
+      def library_call(name, only: nil)
         pattern = LIBRARY_CALLS[name]
         return unless pattern
 
         code_snapshot.constants_by_file.each do |path, constants|
+          next if only && !only.call(path)
           next if constants.none? { |constant| constant[/\A\w+/]&.casecmp?(LIBRARY_CONSTANTS.fetch(name, name)) } || independent?(path)
 
           usage = code_in(path)[pattern, 1]
