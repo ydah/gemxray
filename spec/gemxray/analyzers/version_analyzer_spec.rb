@@ -123,6 +123,11 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
         both = report.call(rails_version: "8.0", ruby_version: "4.0").results.first
         expect(both.reasons.map(&:detail)).to include("tables 1.0.0 requires Ruby >= 3.0, < 4, which rules out Ruby 4.0")
         expect(both.suggestion).to eq("Update tables to 2.0.0, the lowest version that allows Ruby 4.0 and Rails 8.0")
+        File.write(File.join(dir, "Gemfile.lock"), lockfile.sub("tables (>= 1)", "tables (~> 1.0.0)"))
+        File.write(File.join(dir, "Gemfile"), %(gem "rails"\ngem "admin"\ngem "tables", "< 1.1"\n))
+        expect(report.call(rails_version: "8.0").results.first.suggestion).to eq(
+          "Update tables to 1.1.0, the lowest version that allows Rails 8.0; what requires an older version has to change too: the Gemfile (< 1.1), admin (~> 1.0.0)"
+        )
 
         File.delete(File.join(dir, "Gemfile.lock"))
         expect(report.call(rails_version: "8.0").warnings).to eq(["there is no lockfile, so gemxray could not check which gems allow Rails 8.0"])

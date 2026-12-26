@@ -3,8 +3,6 @@
 module GemXray
   module Analyzers
     class SecurityAnalyzer < Base
-      MAX_LISTED_LIMITS = 3
-
       def analyze(gems)
         fetcher = SecurityAdvisoryFetcher.new(
           advisory_db_path: config.security_advisory_db_path,
@@ -144,14 +142,6 @@ module GemXray
         [suggestion, limits_text(limits), partial_fix(gem_entry, requirements.values, version, known)].compact.join("; ")
       end
 
-      def limits_text(limits)
-        return if limits.empty?
-
-        listed = limits.first(MAX_LISTED_LIMITS).map { |source, requirement| "#{source} (#{requirement})" }
-        listed << "#{limits.length - listed.length} more" if limits.length > listed.length
-        "what requires an older version has to change too: #{listed.join(', ')}"
-      end
-
       # What an update achieves that changes nothing else.
       def partial_fix(gem_entry, requirements, version, known)
         current = Gem::Version.new(version)
@@ -166,23 +156,6 @@ module GemXray
 
       def update_command(gem_entry)
         "bundle update --conservative #{gem_entry.name}"
-      end
-
-      # What the Gemfile and the locked gems allow, starting with direct entries.
-      def requirements_on(gem_name, gems)
-        declared = gems.select { |entry| entry.name == gem_name && entry.version }
-                       .to_h { |entry| ["the Gemfile", Gem::Requirement.new(entry.version.split(","))] }
-        parents = dependency_resolver&.requirements_on(gem_name) || {}
-        overridden(gem_name, declared.merge(parents.slice(*gems.map(&:name)), parents))
-      end
-
-      # A version in "override" replaces all requirements. Other values, such as :ignore_upper, change each of them.
-      def overridden(gem_name, requirements)
-        override = gemfile_parser.version_override(gem_name)
-        return requirements unless override
-        return { "the override in the Gemfile" => override.apply_to(nil) } if override.operation.is_a?(String)
-
-        requirements.transform_values { |requirement| override.apply_to(requirement) }
       end
     end
   end

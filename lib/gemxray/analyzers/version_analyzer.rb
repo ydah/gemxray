@@ -82,10 +82,18 @@ module GemXray
           when ...version then "Only older versions of #{name} allow #{targets}, and #{fix} is the newest of them"
           else "Update #{name} to #{fix}, the lowest version that allows #{targets}"
           end
+        suggestion = [suggestion, limits_text(limits_below(Array(fix).first, gem_entry, gems))].compact.join("; ")
         first, *rest = limits.map { |limit| "#{name} #{version} requires #{limit.requirement}, which rules out #{limit.target}" }
         result = build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: first, suggestion: suggestion)
         rest.each { |detail| result.add_reason(type: :upgrade_blocked, severity: :warning, detail: detail) }
         with_path(result, gem_entry, gems)
+      end
+
+      # What else has to change for the suggested version. The gems of Rails change anyway.
+      def limits_below(version, gem_entry, gems)
+        return {} unless version.is_a?(Gem::Version) && version > Gem::Version.new(gemfile_parser.resolved_version(gem_entry.name))
+
+        requirements_on(gem_entry.name, gems).except(*UpgradeLimits::RAILS_GEMS).reject { |_source, requirement| requirement.satisfied_by?(version) }
       end
 
       def only_for_other_rubies?(gem_entry)
