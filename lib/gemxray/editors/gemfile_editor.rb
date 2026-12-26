@@ -92,13 +92,10 @@ module GemXray
       # For example, "gem 'a', (version = '1')" also sets a variable for the next lines.
       def check_other_gems(edited, removed)
         parser = GemfileParser.new(gemfile_path)
-        before, after = [{}, edited].map do |contents|
-          parser.dependencies(contents)&.reject { |dependency| removed.include?(dependency.name) }
-                &.map { |dependency| [dependency.name, dependency.requirement.to_s, dependency.groups, dependency.platforms] }
-        end
+        before, after = [{}, edited].map { |contents| parser.declarations(contents)&.except(*removed) }
         return if before.nil? || before == after
 
-        affected = ": #{(before - after).map(&:first).uniq.join(', ')}" if after
+        affected = ": #{before.keys.reject { |name| before[name] == after[name] }.join(', ')}" if after
         raise Error, "#{edited.keys.join(' and ')} was not changed, because that would affect other gems#{affected}; remove the gems by hand"
       end
 

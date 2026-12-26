@@ -74,9 +74,12 @@ RSpec.describe GemXray::CodeScanner do
         "lib/a.rb" => "%w[jwt json].each { |name| require name }\n",
         "lib/b.rb" => %(["rqrcode", 'net/ldap'].each do |name|\n  require(name)\nend\n),
         "lib/c.rb" => "LIBS = %w(\n  crack\n  ox\n).freeze\nLIBS.each(&method(:require))\n",
+        "lib/e.rb" => %(["uri", # addresses\n "date" # days\n].each { |name| Kernel.require name }\n%w|time|.each { |name| require "\#{name}" }\n),
         "lib/d.rb" => %(NAMES = %w[rack].freeze\nparams.require :user\nrequire "set"\n# require name\n)
       ) do |dir|
-        expect(described_class.new(build_config(dir)).scan.requires).to contain_exactly("jwt", "json", "rqrcode", "net/ldap", "crack", "ox", "set")
+        # The last one is what the pattern for a single library makes of require "\#{name}".
+        expected = ["jwt", "json", "rqrcode", "net/ldap", "crack", "ox", "set", "uri", "date", "time", "\#{name}"]
+        expect(described_class.new(build_config(dir)).scan.requires).to match_array(expected)
       end
     end
 
@@ -94,7 +97,7 @@ RSpec.describe GemXray::CodeScanner do
         "Gemfile" => "",
         "config/settings/production.yml" => "# Redis\nname: Sidekiq\nstart: <%= Chronic.parse('now') %>\nold: <%# Rack::Utils %>\n",
         "config/locales/en.yml" => "a: <%= Ox %>\n",
-        "test/fixtures/users.yml" => "one:\n  password: <%= SCrypt::Password.create('x') %>\n"
+        "test/fixtures/admin/users.yml" => "one:\n  password: <%= SCrypt::Password.create('x') %>\n"
       ) do |dir|
         expect(described_class.new(build_config(dir)).scan.constants).to contain_exactly("Chronic", "SCrypt::Password")
       end

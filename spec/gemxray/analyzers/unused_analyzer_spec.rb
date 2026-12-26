@@ -68,6 +68,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
 
       expect(scan.call({}).reasons.first.detail).to include("no Ruby code in the directory of the Gemfile")
+      expect(scan.call({ "gemfiles/.github/scripts/a.rb" => "puts 1\n" }).reasons.first.detail).to include("no Ruby code in the directory of the Gemfile")
       expect(scan.call({}).severity).to eq(:warning)
       expect(scan.call("gemfiles/a.rb" => "").severity).to eq(:danger)
     end

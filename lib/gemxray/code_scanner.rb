@@ -20,7 +20,7 @@ module GemXray
     # These hold the scripts of CI services. Other hidden directories, such as .bundle, hold the code of others.
     CI_DIRECTORIES = %w[.buildkite .circleci .github .gitlab .semaphore].freeze
     # Settings and fixtures with Ruby in "<%= %>". Translations are left out, because they are large and have none.
-    ERB_FILES = ["{,*/}config/**/*.{yml,yaml}", "{,*/}{spec,test}/fixtures/*.{yml,yaml}"].freeze
+    ERB_FILES = ["{,*/}config/**/*.{yml,yaml}", "{,*/}{spec,test}/fixtures/**/*.{yml,yaml}"].freeze
     ERB_PATTERN = /<%(?!#)(.*?)%>/m.freeze
     # Starting a process only pays off when there is enough to read.
     MIN_FILES_PER_PROCESS = 500
@@ -184,8 +184,8 @@ module GemXray
       )
     /x.freeze
     # "%w[jwt json].each { |name| require name }", also with the list in a constant or with "each(&method(:require))".
-    VARIABLE_REQUIRE_PATTERN = /(?<![.\w:])require[ (]+[a-z_]\w*\b(?![.(])|\bmethod\(:require\)/.freeze
-    LIST_PATTERN = /%w[\[({<]([^\])}>]*)[\])}>]|\[\s*((?:["'][^"'\n]*["']\s*(?:,\s*)?)+)\]/.freeze
+    VARIABLE_REQUIRE_PATTERN = /(?:(?<![.\w:])|\bKernel\.)require[ (]+(?:[a-z_]|"\#\{)|\bmethod\(:require\)/.freeze
+    LIST_PATTERN = /%[wi][\[({<|]([^\])}>|]*)[\])}>|]|\[\s*((?:["'][^"'\n]*["']\s*(?:,\s*)?(?:\#[^\n]*\n\s*)*)+)\]/.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
     # such as "<%= active_link_to" and "%li= active_link_to".
@@ -209,6 +209,11 @@ module GemXray
     # The name of a validator in a module has quotes, as in "valid_email_2/email": true.
     OPTION_PATTERN = %r{\b([a-z][\w/]*)["']?(?::(?!:)|\s*=>)}.freeze
     GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
+
+    # These scripts may run without the bundle, and do not tell what the application is made of.
+    def self.for_ci?(path, project_root)
+      CI_DIRECTORIES.intersect?(path.delete_prefix("#{project_root}/").split("/"))
+    end
 
     # Ruby cannot run a file with an unknown encoding in its magic comment, so there is nothing to find in it.
     def self.tokens(path)
@@ -467,7 +472,7 @@ module GemXray
       return unless content
 
       extension = File.extname(path)
-      standalone = content.include?("LoadError") || content.start_with?("#!") || CI_DIRECTORIES.any? { |name| path.include?("/#{name}/") }
+      standalone = content.include?("LoadError") || content.start_with?("#!") || self.class.for_ci?(path, config.project_root)
       content = strip_comment_lines(content) if ruby_file?(path)
       {
         path: path,

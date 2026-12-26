@@ -21,9 +21,10 @@ module GemXray
       File.basename(gemfile_path) == "gems.rb" ? gemfile_path.sub(/\.rb\z/, ".locked") : "#{gemfile_path}.lock"
     end
 
-    def initialize(gemfile_path, ruby_version: nil)
+    # An earlier lockfile can be elsewhere, together with the file that tells the version of Ruby.
+    def initialize(gemfile_path, ruby_version: nil, lockfile_path: nil)
       @gemfile_path = File.expand_path(gemfile_path)
-      @lockfile_path = self.class.lockfile_path_for(@gemfile_path)
+      @lockfile_path = lockfile_path || self.class.lockfile_path_for(@gemfile_path)
       @ruby_version = ruby_version
       @warnings = []
     end
@@ -46,10 +47,12 @@ module GemXray
       end
     end
 
-    # What Bundler makes of the Gemfile, with other contents for some paths, such as those of an earlier version. Nil if that fails.
-    def dependencies(contents = {})
+    # What Bundler makes of the declarations of each gem, with other contents for some paths, such as those of an earlier version.
+    # Nil if that fails.
+    def declarations(contents = {})
       # The scan already showed the warnings of Bundler.
-      Bundler.ui.silence { evaluate_gemfile(contents).dependencies }
+      dependencies = Bundler.ui.silence { evaluate_gemfile(contents).dependencies }
+      dependencies.group_by(&:name).transform_values { |group| group.map { |dependency| comparable(dependency) }.sort }
     rescue StandardError
       nil
     end
@@ -95,7 +98,7 @@ module GemXray
     def rails_version(entries = parse)
       parser = lockfile_parser
       if parser
-        rails_spec = parser.specs.find { |spec| spec.name == "rails" }
+        rails_spec = parser.specs.find { |spec| spec.name == "rails" } || parser.specs.find { |spec| spec.name == "railties" }
         return rails_spec.version.to_s if rails_spec
       end
 
@@ -212,10 +215,16 @@ module GemXray
       end
     end
 
+    def comparable(dependency)
+      source = dependency.source
+      address = source.is_a?(Bundler::Source::Rubygems) ? source.remotes.map(&:to_s) : source&.options&.transform_values(&:to_s)
+      [dependency.requirement.to_s, dependency.groups, dependency.platforms, dependency.autorequire, dependency.should_include?, address].inspect
+    end
+
     def version_file_ruby
       { ".ruby-version" => /\A\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/, ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/ }
         .each do |name, pattern|
-          path = File.join(File.dirname(gemfile_path), name)
+          path = File.join(File.dirname(lockfile_path), name)
           version = File.read(path)[pattern, 1] if File.file?(path)
           return version if version
         end

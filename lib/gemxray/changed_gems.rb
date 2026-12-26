@@ -48,34 +48,46 @@ module GemXray
     def caused_by_other_changes(results)
       return [] if results.none? { |result| result.reasons.any? { |reason| COMPARED_REASONS.include?(reason.type) } }
 
-      changed = changed_files("AM").map { |name| "#{Pathname(name).relative_path_from(Pathname(directory_in_repository))} " }
       with_earlier_files do |earlier_config|
-        now, before = [config, earlier_config].map { |item| GemfileParser.new(item.gemfile_path, ruby_version: item.ruby_version) }
+        now, before = [config, earlier_config].map do |item|
+          GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version, lockfile_path: item.lockfile_path)
+        end
         now.expose_bundle
         # What is unused now, but not with the earlier version of the changed files, has just lost its last use.
         found = Hash.new do |names, analyzer|
-          names[analyzer] = Scanner.new(earlier_config).names_found_by(analyzer, analyzer == :unused ? now : before, now.parse)
+          code, parser = analyzer == :unused ? [earlier_config, now] : [config, before]
+          names[analyzer] = Scanner.new(code).names_found_by(analyzer, parser, now.parse)
         end
+        needed_by = changed_code
         results.select do |result|
           result.reasons.any? do |reason|
             case reason.type
             when :unused then !found[:unused].include?(result.gem_name)
             when :version_redundant then !found[:version].include?(result.gem_name)
-            when :missing then reason.detail.start_with?(*changed) || (result.locations.empty? && minor_version(now) != minor_version(before))
+            when :missing then reason.detail.start_with?(*needed_by) || (result.locations.empty? && !found[:missing].include?(result.gem_name))
             end
           end
         end
       end
     end
 
-    def minor_version(parser)
-      parser.ruby_version[/\A\d+\.\d+/]
+    # In the way in which findings name them: with a path from the project, or an absolute one outside of it.
+    def changed_code
+      new_files = git("ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/")
+      root = Pathname(config.project_root)
+      top = Pathname(directory_in_repository)
+      (changed_files("AM") + names_in(new_files)).map do |name|
+        "#{File.expand_path(Pathname(name).relative_path_from(top), root).delete_prefix("#{root}/")} "
+      end
     end
 
     # Paths from the top of the repository.
     def changed_files(kinds)
-      stdout, = git("-c", "diff.relative=false", "diff", "--name-only", "--no-renames", "--diff-filter=#{kinds}", "-z", base)
-      stdout.force_encoding(Encoding::UTF_8).split("\0")
+      names_in(git("-c", "diff.relative=false", "diff", "--name-only", "--no-renames", "--diff-filter=#{kinds}", "-z", base))
+    end
+
+    def names_in(output)
+      output.first.b.split("\0").map { |name| name.force_encoding(Encoding::UTF_8) }.select(&:valid_encoding?)
     end
 
     def directory_in_repository
@@ -84,27 +96,36 @@ module GemXray
 
     # Copies only the files that were changed or deleted since then, and those that tell the versions of Ruby and Rails.
     def with_earlier_files
-      version_files = [*[config.gemfile_path, config.lockfile_path].map { |path| File.basename(path) }, ".ruby-version", ".tool-versions"].map { |name| "#{directory_in_repository}#{name}" }
-      names = changed_files("DMT").grep_v(/\n/) | version_files
-      stdout, = git("cat-file", "--batch", stdin_data: names.map { |name| "#{base}:#{name}\n" }.join, binmode: true)
-      blobs = StringIO.new(stdout)
       Dir.mktmpdir("gemxray") do |directory|
-        names.each do |name|
-          # A submodule has no contents here.
-          header = blobs.gets.to_s
-          next if header.end_with?(" missing\n")
-
-          path = File.join(directory, name)
-          FileUtils.mkdir_p(File.dirname(path))
-          File.binwrite(path, blobs.read(header.split.last.to_i))
-          blobs.read(1)
-        end
         root = File.join(directory, directory_in_repository).chomp("/")
         FileUtils.mkdir_p(root)
-        earlier_config = config.in_directory(root)
-        # The Gemfile can be new.
-        FileUtils.touch(earlier_config.gemfile_path)
-        yield earlier_config
+        version_files = [File.basename(config.lockfile_path), ".ruby-version", ".tool-versions"]
+        copy_earlier(changed_files("DMT") | version_files.map { |name| "#{directory_in_repository}#{name}" }, directory)
+        # Without an earlier version, for example because Git ignores the file, nothing tells that it changed.
+        version_files.each do |name|
+          current = File.join(config.project_root, name)
+          FileUtils.cp(current, root) if File.file?(current) && !File.exist?(File.join(root, name))
+        end
+        yield config.in_directory(root)
+      end
+    end
+
+    def copy_earlier(names, directory)
+      names = names.grep_v(/\n/)
+      stdout, = git("cat-file", "--batch", "--follow-symlinks", stdin_data: names.map { |name| "#{base}:#{name}\n" }.join, binmode: true)
+      blobs = StringIO.new(stdout)
+      names.each do |name|
+        header = blobs.gets.to_s
+        next if header.end_with?(" missing\n")
+
+        # Submodules, directories, and links to other places have contents that are of no use here.
+        content = blobs.read(header.split.last.to_i)
+        blobs.read(1)
+        next unless header.split[-2] == "blob"
+
+        path = File.join(directory, name)
+        FileUtils.mkdir_p(File.dirname(path))
+        File.binwrite(path, content)
       end
     end
 
@@ -114,24 +135,14 @@ module GemXray
       now = declarations(files.map { |path| File.read(path, encoding: "utf-8") })
       earlier_files = files.to_h { |path| [path, earlier(path)] }
       before = declarations(earlier_files.values)
-      differences(now, before) | differences(*[{}, earlier_files].map { |contents| evaluated(parser, contents) })
+      # Bundler also sees what the lines of the gems do not show, such as the blocks around them, variables, and loops.
+      differences(now, before) | differences(parser.declarations, parser.declarations(earlier_files))
     end
 
     def differences(now, before)
       return [] unless now && before
 
       (now.keys | before.keys).reject { |name| now[name] == before[name] }
-    end
-
-    # Covers what the lines of the gems do not show, such as the blocks around them, variables, and loops.
-    def evaluated(parser, contents)
-      parser.dependencies(contents)&.group_by(&:name)&.transform_values do |group|
-        group.map do |dependency|
-          source = dependency.source
-          address = source.is_a?(Bundler::Source::Rubygems) ? source.remotes.map(&:to_s) : source&.options&.transform_values(&:to_s)
-          [dependency.requirement.to_s, dependency.groups, dependency.platforms, dependency.should_include?, address].inspect
-        end.sort
-      end
     end
 
     def declarations(sources)

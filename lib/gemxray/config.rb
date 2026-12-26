@@ -305,7 +305,10 @@ module GemXray
 
     # The same settings for another copy of the project.
     def in_directory(directory)
-      dup.tap { |config| config.gemfile_path = File.join(directory, File.basename(gemfile_path)) }
+      dup.tap do |config|
+        config.gemfile_path = File.join(directory, File.basename(gemfile_path))
+        config.scan_dirs = scan_dirs.map { |path| Pathname(File.expand_path(path, project_root)).relative_path_from(Pathname(project_root)).to_s }
+      end
     end
 
     # Analyzers whose findings are left out for this gem, while the others still apply.
@@ -405,7 +408,7 @@ module GemXray
 
     protected
 
-    attr_writer :overrides, :gemfile_path
+    attr_writer :overrides, :gemfile_path, :scan_dirs
 
     private
 

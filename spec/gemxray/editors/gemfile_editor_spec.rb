@@ -108,6 +108,8 @@ RSpec.describe GemXray::Editors::GemfileEditor do
   it "changes nothing if that would affect other gems" do
     {
       %(gem "alpha", (v = "1.0")\ngem "beta", v\n) => /affect other gems;/,
+      %(gem "alpha", path: (@a = "a")\ngem "beta", path: (@a || "b")\n) => /affect other gems: beta;/,
+      %(gem "alpha", require: (@a = "a")\ngem "beta", require: @a || "b"\n) => /affect other gems: beta;/,
       %(names = []\ngem "alpha", **(names << "beta") && {}\ngem "gamma"\nnames.each { |name| gem name }\n) => /affect other gems: beta;/
     }.each do |source, message|
       with_project("Gemfile" => source) do |project_dir|

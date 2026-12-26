@@ -184,6 +184,8 @@ module GemXray
         return unless code_snapshot.constants.any? { |name| name.start_with?("CGI") }
 
         code_snapshot.files.each do |path|
+          next if CodeScanner.for_ci?(path, config.project_root)
+
           content = File.read(path, encoding: "utf-8").scrub
           next unless content.match?(FULL_CGI_PATTERN)
 

@@ -141,7 +141,7 @@ RSpec.describe GemXray::ChangedGems do
 
         unused = %w[gone dead].map { |name| GemXray::Result.new(gem_name: name, reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)]) }
         missing = %w[lib/user.rb lib/old.rb].map do |path|
-          GemXray::Result.new(gem_name: path, reasons: [GemXray::Result::Reason.new(type: :missing, detail: "#{path} uses Tool", severity: :warning)])
+          GemXray::Result.new(gem_name: path, gemfile_line: 5, reasons: [GemXray::Result::Reason.new(type: :missing, detail: "#{path} uses Tool", severity: :warning)])
         end
 
         changed = changed_since(project, "HEAD")
@@ -155,22 +155,70 @@ RSpec.describe GemXray::ChangedGems do
     lock = lambda do |rails, ruby|
       lockfile("same").sub("same (1.0)", "rails (#{rails})\n    foreigner (1.0)") + "\nRUBY VERSION\n   ruby #{ruby}p0\n"
     end
-    with_project("app/Gemfile" => %w[rails foreigner].map { |name| "gem '#{name}'\n" }.join, "app/Gemfile.lock" => "") do |dir|
+    with_project("app/Gemfile" => %w[rails foreigner].map { |name| "gem '#{name}'\n" }.join, "app/Gemfile.lock" => "", "app/a.rb" => %(require "csv"\n)) do |dir|
       project = "#{dir}/app"
       git(dir, "init", "-b", "main")
       git(dir, "commit", "--allow-empty", "-m", "Start")
       commit(project, "Gemfile.lock" => lock.call("4.1.0", "3.3.1"))
       version = GemXray::Result.new(gem_name: "foreigner", reasons: [GemXray::Result::Reason.new(type: :version_redundant, detail: "since Rails 4.2", severity: :warning)])
       bundled = GemXray::Result.new(gem_name: "csv", reasons: [GemXray::Result::Reason.new(type: :missing, detail: "a.rb requires csv", severity: :warning)])
-      selected = lambda do |rails, ruby|
+      selected = lambda do |rails, ruby, *findings|
         commit(project, "Gemfile.lock" => lock.call(rails, ruby))
-        changed_since(project, "HEAD^1").select([version, bundled]).map(&:gem_name)
+        changed_since(project, "HEAD^1").select(findings).map(&:gem_name)
       end
 
-      expect(selected.call("4.2.0", "3.3.1")).to eq(["foreigner"])
-      expect(selected.call("4.2.1", "3.3.2")).to eq([])
-      expect(selected.call("4.2.1", "3.4.0")).to eq(["csv"])
-      expect(changed_since(project, "HEAD~4").select([version])).to eq([version])
+      expect(selected.call("4.2.0", "3.3.1", version)).to eq(["foreigner"])
+      expect(selected.call("4.2.1", "3.3.2", version)).to eq([])
+      expect(selected.call("4.2.1", "3.4.0", version, bundled)).to eq(["csv"])
+      expect(selected.call("4.2.1", "4.0.0", version, bundled)).to eq([])
+      expect(changed_since(project, "HEAD~5").select([version])).to eq([version])
+    end
+  end
+
+  def scan_since(dir, revision, only)
+    out = StringIO.new
+    GemXray::CLI.start(["scan", "--only", only, "--since", revision, "--format", "json", "--gemfile", "#{dir}/Gemfile"], out: out, err: StringIO.new)
+    JSON.parse(out.string).fetch("results").map { |finding| finding.fetch("gem_name") }
+  end
+
+  it "shows no older findings when Git lacks the versions or the Gemfile needs other files" do
+    gemfile = %(abort "Run setup" unless File.exist?("\#{__dir__}/setup.rb")\ngem "rails", ">= 4.0"\ngem "foreigner"\n)
+    lock = lockfile("foreigner").sub("specs:\n", "specs:\n    rails (4.2.0)\n")
+    files = { "Gemfile" => gemfile, "setup.rb" => "", "a.rb" => %(require "csv"\n), "Gemfile.lock" => lock, ".ruby-version" => "3.4.1\n" }
+    [{}, { ".gitignore" => "Gemfile.lock\n.ruby-version\n" }].each do |ignored|
+      with_project(files.merge(ignored)) do |dir|
+        git(dir, "init", "-b", "main")
+        commit(dir, {})
+
+        expect(scan_since(dir, "HEAD", "version,missing")).to eq([])
+      end
+    end
+  end
+
+  it "follows a link to the version of Ruby" do
+    with_project(".ruby-version" => "3.4.1\n", "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/a.rb" => %(require "csv"\n)) do |dir|
+      File.symlink("../.ruby-version", "#{dir}/web/.ruby-version")
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+
+      expect(scan_since("#{dir}/web", "HEAD", "missing")).to eq([])
+    rescue NotImplementedError, Errno::EACCES
+      skip "Windows needs a permission for links"
+    end
+  end
+
+  it "reads new files and directories outside of the project" do
+    files = { "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/.ruby-version" => "3.4.1\n", "shared/a.rb" => "1\n" }
+    with_project(files) do |dir|
+      File.write("#{dir}/web/.gemxray.yml", "scan_dirs: ['#{dir}/shared']\n")
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      File.write("#{dir}/web/b.rb", %(require "csv"\n))
+      expect(scan_since("#{dir}/web", "HEAD", "missing")).to eq(["csv"])
+
+      File.delete("#{dir}/web/b.rb")
+      File.write("#{dir}/shared/a.rb", %(require "csv"\n))
+      expect(scan_since("#{dir}/web", "HEAD", "missing")).to eq(["csv"])
     end
   end
 
