@@ -129,6 +129,40 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "tells what to do if a newer Ruby is needed, or if the gem is a part of the project" do
+      lockfile = <<~LOCK
+        PATH
+          remote: engine
+          specs:
+            engine (1.0.0)
+              railties (< 8)
+
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            railties (7.0.8)
+            tables (1.0.0)
+              railties (< 8)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          engine!
+          tables
+      LOCK
+      index = "1.0.0 railties:< 8|checksum:a,ruby:>= 3.0\n2.0.0 railties:>= 7|checksum:b,ruby:>= 3.4\n"
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new("https://index.rubygems.org/info/tables" => index))
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      with_project("Gemfile" => %(gem "engine", path: "engine"\ngem "tables"\n), "Gemfile.lock" => lockfile, ".ruby-version" => "3.3.0") do |dir|
+        results = GemXray::Scanner.new(build_config(dir, only: ["version"], rails_version: "8.0")).run.results
+        expect(results.map(&:suggestion)).to contain_exactly(
+          "Allow Rails 8.0 in the gemspec of engine, which is in a local directory",
+          "tables 2.0.0 allows Rails 8.0, but requires Ruby >= 3.4, so update Ruby first"
+        )
+      end
+    end
+
     it "accepts a pinned version of a gem that Rails depends on" do
       names = lambda do |gemfile|
         with_project("Gemfile" => %(gem "rails", "8.0.0"\n#{gemfile})) do |dir|

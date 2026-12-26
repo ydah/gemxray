@@ -30,6 +30,17 @@ RSpec.describe GemXray::LicenseFile do
     expect(names.call("LICENSE" => standard_text("ISC"))).to eq(["ISC"])
     expect(names.call("LICENSE" => "The MIT License\n\n#{mit}\nThe MIT License (MIT)\n\nCopyright (c) 2010-2026 Someone Else and other contributors of it\n\n#{mit[/^Permission.*/m]}")).to eq(["MIT"])
     expect(names.call("LICENSE-MIT" => mit, "LICENSE-BSD" => bsd)).to contain_exactly("MIT", "BSD-2-Clause")
+    text = mit[/^Permission.*/m]
+    ["Copyright (c) 2020 Foo #{text}", "Copyright (c) 2020 Foo\r#{text.tr("\n", "\r")}", "Copyright Foo Enterprise 2020\n#{text}", "(c) 2020 Foo Commercial Software\n#{text}"]
+      .each { |license| expect(names.call("LICENSE" => license)).to eq(["MIT"]), license[0, 60] }
+  end
+
+  it "leaves out texts that limit their use" do
+    ["Noncommercial use only.", "For personal use only.", "Not for use by companies.", "Free for educational use only.", "Companies must buy a license."].each do |limit|
+      ["#{limit}\n\n#{mit}", "#{mit}\n#{limit}\n", mit.sub(/^Copyright.*/, "Copyright (c) 2020 Foo. #{limit}"), "Apache License, Version 2.0\n#{limit}\n"].each do |text|
+        in_directory("LICENSE" => text) { |dir| expect(described_class.new.licenses_in(dir)).to be_empty, text }
+      end
+    end
   end
 
   it "leaves out texts that someone has to read" do

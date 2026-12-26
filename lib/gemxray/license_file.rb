@@ -23,9 +23,17 @@ module GemXray
     START_OF_TEXT = /permission is hereby granted, free|permission to use, copy, modify|redistribution and use in source/i.freeze
     MAX_DIFFERENT_WORDS = 8
     # The next copy of a text starts with these lines.
-    TITLE_LINE = /^[^\w\n]*(?:(?:portions )?copyright\b[^\w\n]*(?:\(?c\)|©|\d{4}).*|(?:the )?mit license(?: \(mit\))?[^\w\n]*)$/i.freeze
-    # None of the compared texts says anything about commercial use or an enterprise edition.
-    LIMITED_USE = /\bcommercial|\bpaid license|\benterprise\b/i.freeze
+    TITLE_LINE = /
+      ^[^\w\n]*(?:
+        (?:(?:portions\ )?copyright\b(?=[^\n]*(?:\(?c\)|©|\d{4}))|\(c\)|©)(?:(?!#{START_OF_TEXT}).)* |
+        (?:the\ )?mit\ license(?:\ \(mit\))?[^\w\n]*$
+      )
+    /ix.freeze
+    # A limit can also be in the line of the copyright.
+    LIMITED_USE = /commercial(?:ly)?\ (?:us|purpos|licen|(?:re)?distribut|product|application)|\b(?:buy|purchase|paid)\ (?:an?\ |the\ )?(?:\w+\ )?licen[cs]e|
+                   \b(?:personal|private|internal|educational|academic|evaluation|non-?profit)\ (?:use|usage|purposes?)\b|\bnot\ for\ use\ by\b/ix.freeze
+    # None of the compared texts has these words, but the name of an author can.
+    OTHER_EDITION = /\bcommercial|\benterprise\b/i.freeze
     RUBYGEMS_URL = "https://rubygems.org/"
     # This text names the licenses of GNU as well.
     MPL = /\A\W*mozilla public license,? version 2\.0\b.*\bsecondary license/i.freeze
@@ -71,7 +79,9 @@ module GemXray
     end
 
     def identify(text)
-      squeezed = text.gsub(TITLE_LINE, "").gsub(/\s+/, " ")
+      return if text.gsub(/\s+/, " ").match?(LIMITED_USE)
+
+      squeezed = text.gsub(/\r\n?/, "\n").gsub(TITLE_LINE, "").gsub(/\s+/, " ")
       names = TEXTS.select { |_name, pattern| squeezed.match?(pattern) }.keys
       return "MPL-2.0" if names.empty? && squeezed.match?(MPL)
 
@@ -81,7 +91,7 @@ module GemXray
     # A file can have the same text several times, with another copyright each.
     def standard?(name, text)
       return true unless COMPARED_TEXTS.include?(name)
-      return false if text.match?(LIMITED_USE)
+      return false if text.match?(OTHER_EDITION)
 
       standard = File.read(File.join(GemXray.root, "data", "licenses", "#{name}.txt"), encoding: "utf-8").gsub(/\s+/, " ")
       expected, *actual = [standard, text].flat_map { |content| words_of_texts_in(content) }

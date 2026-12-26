@@ -204,10 +204,9 @@ module GemXray
       (?<=\w[ ])require[ \t(]+(?:[@A-Za-z_][\w.:]*+(?![ ]+(?!(?:if|unless|rescue|end|and|or|while|until|do)\b)[a-z])|"\#\{) |
       \(:require[,)]
     /x.freeze
-    NAME_PATTERN = %r{
-      %[wiqWIQ]?[\[(\{<|!]([^\])\}>|!]*)[\])\}>|!] | %[wiWI]/([^/]*)/ | ["']([a-z][\w/.-]*)["'] | ["']([a-z][\w/.,;\s-]*)["']\.split\b |
-      (?<![\w:]):(?!require\b)([a-z]\w*) | \b([a-z]\w*):(?!:)
-    }x.freeze
+    NAME_PATTERN = %r{%[wi][\[(\{<|]([^\])\}>|]*)[\])\}>|]|["']([a-z][\w/.-]*)["']|(?<![\w:]):(?!require\b)([a-z]\w*)|\b([a-z]\w*):(?!:)}.freeze
+    # These also match text such as "100%!" up to a later bracket. So they only add names to those of the pattern above.
+    OTHER_NAMES_PATTERN = %r{%[qWIQ]?[\[(\{<|!]([^\])\}>|!]*)[\])\}>|!]|%[wi]!([^!]*)!|%[wiWI]/([^/]*)/|["']([a-z][\w/.,;\s-]*)["']\.split\b}.freeze
     # Lines that only have names, as in "<<~NAMES.split".
     LINE_OF_NAMES_PATTERN = %r{^[ \t]*([a-z][\w/.-]*(?:[ \t,]+[a-z][\w/.-]*)*)[ \t]*$}.freeze
     LOAD_PATTERN = /\b(?:autoload[\s(]+[:"']\w+["']?\s*,\s*|load[ (]+)["']([^"'\n]+)["']/.freeze
@@ -474,9 +473,17 @@ module GemXray
 
     def pruned?(path)
       name = File.basename(path)
-      (name.start_with?(".") && !CI_DIRECTORIES.include?(name)) || "#{path.delete_prefix(config.project_root)}/".match?(INSTALLED_GEMS_PATTERN) ||
+      (name.start_with?(".") && !CI_DIRECTORIES.include?(name)) || installed_gem?(path) ||
         (PRUNED_DIRECTORIES.include?(name) && !path.delete_prefix("#{config.project_root}/").match?(OWN_CODE_PATTERN)) ||
         (PRUNED_ROOT_DIRECTORIES.include?(name) && File.dirname(path) == config.project_root)
+    end
+
+    # The project itself can lie in such a directory, together with other directories to scan.
+    def installed_gem?(path)
+      root = "#{config.project_root}/"
+      return "/#{path.delete_prefix(root)}/".match?(INSTALLED_GEMS_PATTERN) if path.start_with?(root)
+
+      "#{path}/".match?(INSTALLED_GEMS_PATTERN) && !root.match?(INSTALLED_GEMS_PATTERN)
     end
 
     # gemxray's own config names gems to ignore them, which is not a sign of usage.
@@ -613,6 +620,9 @@ module GemXray
       comments = Ripper.lex(content).filter_map { |(line, _column), type| line if type == :on_comment }.to_set
       kept = content.lines.each.with_index(1).map { |line, number| comments.include?(number) && line.match?(/\A[ \t]*#/) ? "\n" : line }
       "\n#{kept.join}"
+    rescue ArgumentError
+      # "# coding: is set below" in a file that is not Ruby
+      text.gsub(COMMENT_LINE_PATTERN, "\n")
     end
 
     def ruby_file?(path)
@@ -630,7 +640,7 @@ module GemXray
       loaded = content.match?(/load[ (]/) ? content.scan(LOAD_PATTERN).flatten.map { |path| path.delete_suffix(".rb") } : []
       return loaded unless content.include?("require") && content.match?(VARIABLE_REQUIRE_PATTERN)
 
-      names = content.scan(NAME_PATTERN) + (content.match?(/<<[~-]?["']?[A-Z]/) ? content.scan(LINE_OF_NAMES_PATTERN) : [])
+      names = content.scan(NAME_PATTERN) + content.scan(OTHER_NAMES_PATTERN) + (content.match?(/<<[~-]?["']?[A-Z]/) ? content.scan(LINE_OF_NAMES_PATTERN) : [])
       loaded + names.flatten.compact.flat_map { |text| text.scan(/[^\s,;]+/) }
     end
 

@@ -39,7 +39,7 @@ module GemXray
     LABEL_NOTICE = /^[^\w\n]*(?:DEPRECATED(?=[^\w\n]*$|[*_]*[:.!])|[Dd]eprecated in fav)/.freeze
     # Below these headings, labels are about single options or versions.
     DETAILS_HEADING = /^\#+[^\n]*(?:change|option|config|setting|usage|release|history|\d\.\d)/i.freeze
-    TITLE = /\A(?:(?!^\#).)*^\#(?!\#)[^\n]*/m.freeze
+    TITLE = /\A(?:(?!^\#|<h1\b|^={3}).)*^\#(?!\#)[^\n]*/mi.freeze
     README_TOP = 2_000
     # The rest of a paragraph often names the successor. Headings, lists, tables, and badges start something else.
     PARAGRAPH = /\A[^\n]*(?:\n(?![ \t\r>]*(?:[\#=|<*+-]|\[?!\[|```|\d+\.\s|$))[^\n]*)*/.freeze

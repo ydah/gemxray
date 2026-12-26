@@ -228,5 +228,36 @@ RSpec.describe GemXray::GemfileSourceParser do
           .to eq([["one", %i[development test], [], 9], ["two", [:lint], [], 12], ["three", [], [:jruby], 15], ["four", [], [], 17]])
       end
     end
+
+    it "finds the end of blocks that contain braces or have their names on several lines" do
+      gemfile = <<~RUBY
+        group :test do
+          options = {
+            require: false }
+          gem "one", options
+        end
+        install_if(-> { x }) {
+          gem "two"
+        }
+        group(
+          :lint,
+          # and
+          :ci
+        ) do
+          gem "three"
+        end
+        group *%i[
+          docs
+        ] do
+          gem "four"
+        end
+        platforms = [:ruby]
+        gem "five"
+      RUBY
+      with_project("Gemfile" => gemfile) do |dir|
+        expect(described_class.new(File.join(dir, "Gemfile")).parse.map { |entry| [entry.name, entry.groups, entry.conditional] })
+          .to eq([["one", [:test], false], ["two", [], true], ["three", %i[lint ci], false], ["four", [:docs], false], ["five", [], false]])
+      end
+    end
   end
 end

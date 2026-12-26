@@ -60,9 +60,10 @@ module GemXray
           found = limits.limits_of(name, version, tree.fetch(name, []), platforms.fetch(name), published: published)
           next if found.empty?
 
-          fix = :unknown
+          fix = gemfile_parser.local?(gem_entry) ? :local : :unknown
           if published
             fix = limits.allowing_version(name, version, platforms.fetch(name), gemfile_parser.ruby_version, older: found.all?(&:too_old))
+            fix ||= limits.version_for_newer_ruby(name, version, platforms.fetch(name), gemfile_parser.ruby_version)
           end
           blocked_result(gem_entry, version, found, fix, gems)
         end
@@ -73,6 +74,8 @@ module GemXray
         name = gem_entry.name
         suggestion =
           case fix
+          when :local then "Allow #{targets} in the gemspec of #{name}, which is in a local directory"
+          when Array then "#{name} #{fix.first} allows #{targets}, but requires Ruby #{fix.last}, so update Ruby first"
           when :unknown then "Check whether a newer version of #{name} allows #{targets}"
           when nil then "No newer version of #{name} allows #{targets}, so ask its maintainers or look for a replacement"
           when version then "Only the source of #{name} #{version} allows #{targets}; run `bundle lock --add-platform ruby` to compile it"

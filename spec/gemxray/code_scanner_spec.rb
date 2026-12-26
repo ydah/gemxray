@@ -103,6 +103,8 @@ RSpec.describe GemXray::CodeScanner do
         "def initialize; @name = 'jwt'; end\nrequire @name", "%w!jwt!.each { |name| Object.send(:require, name) }", "%W[jwt].each { |name| self.require name }",
         "NAMES = %w[jwt]\nrequire case x when 1 then NAMES[0] end", "autoload(\n  :JWT , 'jwt')",
         "require %(jwt)", "require :jwt.to_s", "require \\\n  'jwt'", "%w/ox jwt/.each { |name| require name }", "'ox, jwt'.split(', ').each { |name| require name }",
+        %(puts "not yet 100%!"\nNAMES = ["jwt"]\nNAMES.each { |name| require name }), %(sh %(ruby -e '["jwt"].each { |name| require name }')),
+        %(Time.now.strftime("%W/%Y")\nNAMES = ["jwt"]\nNAMES.each { |name| require name }\nputs "lib/"), "%w[save! ox jwt].each { |name| require name }",
         "[:jwt].each { |name| require [name].join }", "<<~NAMES.split.each { |name| require name }\n  ox\n  jwt\nNAMES"
       ].each { |code| expect(seen.call(code)).to be(true), code }
       expect(seen.call(%(LABELS = %w[jwt]\nraise "we require a value"))).to be(false)
@@ -114,9 +116,20 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "reads files that are not Ruby and seem to name an encoding" do
+      with_project("Gemfile" => "", "config/a.yml" => "# coding: is set below\na: jwt\n# ox \#{x}\n") do |dir|
+        expect(described_class.new(build_config(dir)).scan.mentions).to include("jwt").and(satisfy { |names| !names.include?("ox") })
+      end
+    end
+
     it "reads a project that lies in a directory of installed gems" do
       with_project("ruby/3.4.0/gems/x/Gemfile" => "", "ruby/3.4.0/gems/x/lib/a.rb" => "Rack") do |dir|
         expect(described_class.new(build_config(File.join(dir, "ruby/3.4.0/gems/x"))).scan.constants).to include("Rack")
+        FileUtils.mkdir_p(File.join(dir, "ruby/3.4.0/gems/x/test/dummy"))
+        FileUtils.mkdir_p(File.join(dir, "ruby/3.4.0/gems/x/lib/deep"))
+        File.write(File.join(dir, "ruby/3.4.0/gems/x/lib/deep/b.rb"), "Crack")
+        dummy = build_config(File.join(dir, "ruby/3.4.0/gems/x/test/dummy"), scan_dirs: ["../../lib"])
+        expect(described_class.new(dummy).scan.constants).to include("Crack")
       end
     end
 

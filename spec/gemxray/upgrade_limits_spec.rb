@@ -44,6 +44,30 @@ RSpec.describe GemXray::UpgradeLimits do
     expect(limits_of(["ruby"], edge.call(">= 7.0.4"), rails: "7.0.3").length).to eq(1)
   end
 
+  it "needs a build that allows the version for each platform, or the source" do
+    lines = index.sub("1.1.0 rail", "1.0.0-java |checksum:x,ruby:>= 3.0\n1.3.0-java |checksum:y,ruby:>= 3.0\n1.1.0 rail")
+    limits = described_class.new(http: FakeHttp.new("https://index.rubygems.org/info/some_gem" => lines), ruby: "4.0")
+    platforms = %w[java x86_64-linux]
+
+    expect(limits.limits_of("some_gem", "1.0.0", [], platforms, published: true).map(&:requirement)).to eq(["Ruby >= 3.0, < 3.5.dev"])
+    expect(limits.allowing_version("some_gem", "1.0.0", platforms, "3.3").to_s).to eq("1.3.0")
+  end
+
+  it "takes a requirement for a single release of the version into account" do
+    edge = ->(*text) { [GemXray::GemfileParser::DependencyEdge.new(name: "activerecord", requirement: Gem::Requirement.new(*text))] }
+
+    expect(limits_of(["ruby"], edge.call("= 8.0.1"), rails: "8.0")).to be_empty
+    expect(limits_of(["ruby"], edge.call("> 8.0.1", "< 8.0.5"), rails: "8.0")).to be_empty
+    expect(limits_of(["ruby"], edge.call("= 8.0.1"), rails: "8.1").length).to eq(1)
+  end
+
+  it "names a version that needs a newer Ruby than the project has" do
+    find = ->(**targets) { described_class.new(http: http, **targets).version_for_newer_ruby("some_gem", "1.0.0", ["ruby"], "3.3") }
+
+    expect(find.call(rails: "8.1").map(&:to_s)).to eq(["1.2.0", ">= 3.4"])
+    expect(find.call(rails: "8.1", ruby: "3.3")).to be_nil
+  end
+
   it "finds the newest older version for a step back" do
     expect(allowing_version(version: "1.3.0", ruby: "3.3", older: true)).to eq("1.1.0")
     expect(allowing_version(version: "1.3.0", ruby: "3.3")).to eq("")

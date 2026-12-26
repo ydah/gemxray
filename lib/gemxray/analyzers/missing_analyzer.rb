@@ -204,9 +204,10 @@ module GemXray
         code_snapshot.constants_by_file.each do |path, constants|
           next if constants.none? { |constant| constant[/\A\w+/]&.casecmp?(LIBRARY_CONSTANTS.fetch(name, name)) } || independent?(path)
 
-          content = File.extname(path) == ".rb" ? without_strings(path) : read(path)
-          usage = content[pattern, 1]
-          return [usage, path] if usage && (name == "cgi" || !defined_in_project?(usage[/\A\w+/]))
+          usage = code_in(path)[pattern, 1]
+          next if usage.nil? || in_module_of_gem?(path) || (name != "cgi" && defined_in_project?(usage[/\A\w+/]))
+
+          return optional?(name) ? nil : [usage, path]
         end
         nil
       end
@@ -215,9 +216,29 @@ module GemXray
         CodeScanner.for_ci?(path, config.project_root) || path.match?(%r{/generators/.*/templates/}) || read(path).match?(INDEPENDENT_PATTERN)
       end
 
+      # Whether a file requires the library, but copes with an error.
+      def optional?(name)
+        code_snapshot.requires.include?(name) && code_snapshot.files.any? do |file|
+          content = read(file)
+          content.match?(/\b(?:Load|Name)Error\b/) && content.match?(/\brequire[ (]+["']#{name}["']/)
+        end
+      end
+
+      # In "module SemanticLogger", Logger is the one of that gem.
+      def in_module_of_gem?(path)
+        names = read(path).scan(/^[ \t]*(?:module|class)[ \t]+(\w+)/).flatten.map(&:downcase)
+        gemfile_parser.locked_versions.keys.any? do |name|
+          names.include?(name.delete("_-")) && !gemfile_parser.local?(GemEntry.new(name: name))
+        end
+      end
+
       # Source code inside a string, such as a test fixture, is not run. Templates cannot be tokenized as Ruby.
-      def without_strings(path)
-        CodeScanner.tokens(path).reject { |token| token[1] == :on_tstring_content }.map { |token| token[2] }.join
+      def code_in(path)
+        extension = File.extname(path)
+        return read(path) if %w[.haml .slim].include?(extension)
+        return read(path).scan(CodeScanner::ERB_PATTERN).join("\n") unless extension.empty? || CodeScanner::RUBY_EXTENSIONS.include?(extension)
+
+        CodeScanner.tokens(path).reject { |token| %i[on_tstring_content on_comment on_embdoc].include?(token[1]) }.map { |token| token[2] }.join
       end
 
       def build_missing_result(name, path, problem)

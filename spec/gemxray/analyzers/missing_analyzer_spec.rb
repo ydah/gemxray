@@ -116,6 +116,18 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(detail.call("app/a.rb" => "CSV.parse(a)\n", "Gemfile.lock" => lockfile("csv (3.3.5)"))).to be_empty
   end
 
+  it "accepts calls that are only text, or whose library is optional or belongs to a gem" do
+    [
+      { "a.gemspec" => %(s.summary = "A replacement for OpenStruct.new"\n) },
+      { "lib/tasks/a.rake" => %(puts "Use CSV.parse(a)"\n) },
+      { "app/a.html.erb" => "<code>CSV.parse(text)</code>\n" },
+      { "app/a.rb" => "=begin\nOpenStruct.new\n=end\n" },
+      { "lib/a.rb" => %(begin\n  require "csv"\nrescue LoadError\n  CSV_MISSING = true\nend\n), "lib/b.rb" => "CSV.parse(a) unless CSV_MISSING\n" },
+      { "lib/a.rb" => "module SemanticLogger\n  LOG = Logger.new\nend\n", "Gemfile.lock" => lockfile("semantic_logger (4.16.1)") }
+    ].each { |files| expect(scan(files, ruby_version: "4.0")).to be_empty, files.inspect }
+    expect(scan({ "lib/tasks/a.rake" => "CSV.parse(a)\n" }, ruby_version: "4.0").length).to eq(1)
+  end
+
   it "reads files with invalid bytes and passes over those with an unknown encoding" do
     code = %(require "csv"\nCGI.parse(text)\n)
 

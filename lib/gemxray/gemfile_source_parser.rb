@@ -26,6 +26,8 @@ module GemXray
     LIMITING_BLOCK_PATTERN = /\A(group|platform)s?[\s(]+(.+?)(?:\bdo\b|\{)\s*(?:\|.*\|)?\z/.freeze
     LIMITING_BLOCK_START = /\A\s*(?:group|platforms?)[\s(]/.freeze
     BRACE_START = /\{\s*(?:\|.*\|)?\z/.freeze
+    LIMITING_BLOCK_NAMES_END = /(?:\bdo\b|\{)\s*(?:\|.*\|)?\z/.freeze
+    MAX_LINES_OF_NAMES = 20
     CONDITION_PATTERN = /\A(?:install_if|if|unless|case)\b/.freeze
 
     def initialize(gemfile_path, source: nil)
@@ -77,18 +79,23 @@ module GemXray
 
     # The names of a group can continue on the next lines.
     def block_start_at(lines, index)
-      length = (1..5).find { |count| !without_comment(lines[index + count - 1].to_s).end_with?(",") }
-      lines[index, length || 1]
+      names = lines[index, MAX_LINES_OF_NAMES].take_while.with_index { |line, offset| offset.zero? || !line.match?(/\A\s*(?:gem|end|source|#{LIMITING_BLOCK_START})\b/) }
+      last = names.index { |line| without_comment(line).match?(LIMITING_BLOCK_NAMES_END) }
+      lines[index, last ? last + 1 : 1]
     end
 
     # Each block has what it limits, the names, and what ends it.
     def track_block(line, blocks)
-      if line.match?(/\A(?:end\b|\})/)
-        blocks.pop if blocks.last&.last == line[/\A(?:end|\})/]
+      if line.match?(/\Aend\b/)
+        # Whatever a brace opened within the block is closed as well.
+        blocks.pop while blocks.last&.values_at(0, 2) == [nil, "}"]
+        blocks.pop if blocks.last&.last == "end"
+      elsif line.count("}") > line.count("{")
+        blocks.pop if blocks.last&.last == "}"
       elsif line.end_with?(" end")
         # The whole block is on this line.
       elsif line.match?(CONDITION_PATTERN)
-        blocks << ["condition", [], "end"]
+        blocks << ["condition", [], line.match?(BRACE_START) ? "}" : "end"]
       elsif block_start?(line)
         kind, names = line.match(LIMITING_BLOCK_PATTERN)&.captures
         blocks << [kind, parse_names(names.to_s), line.match?(BRACE_START) ? "}" : "end"]

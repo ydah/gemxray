@@ -38,12 +38,20 @@ module GemXray
       releases = releases_in_index(name)
       return :unknown if releases.empty?
 
-      allowed = releases.select do |release|
-        !release.version.prerelease? && allowed?(release.ruby, ruby || project_ruby) && !rules_out_rails?(name, release)
+      releases = allowing_rails(name, releases)
+      builds, sources = [platforms, ["ruby"]].map { |wanted| versions_for(releases, wanted, ruby || project_ruby) }
+      builds.select { |candidate| candidate > current }.min || sources.select { |candidate| candidate >= current }.min || ((builds | sources).max if older)
+    end
+
+    # The lowest version that would do if the project had a newer Ruby, and what it requires.
+    def version_for_newer_ruby(name, version, platforms, project_ruby)
+      return if ruby
+
+      releases = allowing_rails(name, releases_in_index(name)).select do |release|
+        release.version > Gem::Version.new(version) && below?(release.ruby, project_ruby)
       end
-      newer = allowed.select { |release| release.version > current }
-      source = for_platforms(allowed, ["ruby"]).select { |release| release.version == current }
-      [for_platforms(newer, platforms), source, newer].find(&:any?)&.map(&:version)&.min || (allowed.map(&:version).max if older)
+      release = for_platforms(releases, platforms | ["ruby"]).min_by(&:version)
+      [release.version, text_of(release.ruby)] if release
     end
 
     private
@@ -52,8 +60,22 @@ module GemXray
 
     # The builds of a version for single platforms often allow fewer versions of Ruby than its source.
     def ruby_requirement(name, version, platforms)
-      releases = for_platforms(releases_in_index(name).select { |release| release.version == Gem::Version.new(version) }, platforms)
-      releases.first&.ruby if releases.none? { |release| allowed?(release.ruby, ruby) }
+      blocking_requirement(for_platforms(releases_in_index(name).select { |release| release.version == Gem::Version.new(version) }, platforms), ruby)
+    end
+
+    # Bundler can compile the source for each platform. Without it, every platform needs a build that allows the version.
+    def blocking_requirement(builds, target)
+      return if builds.any? { |build| cpu_and_system(build.platform) == "ruby" && allowed?(build.ruby, target) }
+
+      builds.map(&:ruby).find { |requirement| !allowed?(requirement, target) }
+    end
+
+    def versions_for(releases, platforms, target)
+      for_platforms(releases, platforms).group_by(&:version).reject { |_version, builds| blocking_requirement(builds, target) }.keys
+    end
+
+    def allowing_rails(name, releases)
+      releases.reject { |release| release.version.prerelease? || rules_out_rails?(name, release) }
     end
 
     # "x86_64-linux" and "x86_64-linux-gnu" are the same.
@@ -83,9 +105,13 @@ module GemXray
       requirement.requirements.any? { |operator, version| !operator.start_with?("<", "!") && Gem::Version.new(target) < version }
     end
 
-    # "8.0" stands for all of its releases.
+    # "8.0" stands for all of its releases, and a requirement such as "= 8.0.1" allows one of them.
     def allowed?(requirement, target)
-      targets = target.count(".") == 1 ? [target, "#{target}.999"] : [target]
+      targets = [target]
+      if target.count(".") == 1
+        named = requirement.requirements.map(&:last).reject(&:prerelease?).map(&:to_s).select { |version| version.start_with?("#{target}.") }
+        targets += ["#{target}.999", *named, *named.map { |version| "#{version}.1" }]
+      end
       targets.any? { |version| requirement.satisfied_by?(Gem::Version.new(version)) }
     end
 

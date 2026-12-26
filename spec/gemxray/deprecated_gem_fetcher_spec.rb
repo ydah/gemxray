@@ -95,6 +95,8 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     ].each { |sentence| expect(notice_in("# Old\n\nText.\n\n**#{sentence}**\n")).to eq(sentence) }
     expect(notice_in("# Old\n\nText.\n\n## DEPRECATED\n\nUse new_gem.\n")).to eq("DEPRECATED")
     expect(notice_in("[badge]\n\n# old-config 1.2\n\n**DEPRECATED:** use new_gem.\n\n## Options\n")).to eq("DEPRECATED: use new_gem.")
+    expect(notice_in("<h1>Old</h1>\n\n# Configuration\n\nDEPRECATED: `--x`, use `--y`.\n")).to be_nil
+    expect(notice_in("Old\n===\n\n# Changes in 2.0\n\nDEPRECATED: `--x`, use `--y`.\n")).to be_nil
   end
 
   it "finds notices in other kinds of headings" do

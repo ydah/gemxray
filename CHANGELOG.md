@@ -10,7 +10,7 @@
 ### Added
 
 - `--rails VERSION` and the setting `rails_version` check against another Rails version. Run `gemxray scan --only version --rails 8.0` before an upgrade to see which gems it makes unnecessary.
-- With `--rails` or `--ruby`, `version` also reports the locked gems that do not allow that version, and names the lowest version that does. These findings have the new type `upgrade_blocked`.
+- With `--rails` or `--ruby`, `version` also reports the locked gems that do not allow that version, and names the lowest version that does, or the Ruby version that it needs first. These findings have the new type `upgrade_blocked`.
 - `missing` also reports code that uses a library which Ruby no longer includes without requiring it, such as `OpenStruct.new` with Ruby 4.0 or `CSV.parse` with Ruby 3.4. Run `gemxray scan --only missing --ruby 4.0` to see such code before you upgrade.
 - gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
 - `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1.
@@ -26,7 +26,7 @@
   - The only use is in a line of a longer string that starts with `#`, as in `# Made by #{Prawn::VERSION}` in a template for generated files.
 - With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
 - `license` tells versions such as `CDDL-1.0` and `CDDL-1.1`, or `MPL-1.0` and `MPL-1.1`, apart. Before, it accepted one if the other was allowed. It also accepts `LGPL3` for `LGPL-3.0`.
-- For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now, as are files that also limit commercial use.
+- For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now, as are files that also limit the use, for example to personal or noncommercial use.
 - Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
 - `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
 - `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated.
