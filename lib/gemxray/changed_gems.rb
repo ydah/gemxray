@@ -11,7 +11,8 @@ module GemXray
   # The gems that were added, removed, or declared differently since a Git revision, including uncommitted changes.
   # Updates to other versions do not count. Otherwise, each update would bring up findings that have been there before.
   class ChangedGems
-    COMPARED_REASONS = %i[unused version_redundant missing].freeze
+    # The analyzers behind the reasons that other changes can cause.
+    COMPARED_REASONS = { unused: :unused, version_redundant: :version, missing: :missing }.freeze
 
     attr_reader :names
 
@@ -53,25 +54,31 @@ module GemXray
           GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version, lockfile_path: item.lockfile_path)
         end
         now.expose_bundle
-        # What is unused now, but not with the earlier version of the changed files, has just lost its last use.
-        found = Hash.new do |names, analyzer|
+        found_before = Hash.new do |names, analyzer|
+          # What is unused now, but not with the earlier version of the changed files, has just lost its last use.
           code, parser = analyzer == :unused ? [earlier_config, now] : [config, before]
           names[analyzer] = Scanner.new(code).names_found_by(analyzer, parser, now.parse)
         end
-        needed_by = changed_code
-        # Changed gems may have brought others into production.
-        installed_before = DependencyResolver.new(before.dependency_tree).installed_by(names)
-        results.select do |result|
-          result.reasons.any? do |reason|
-            case reason.type
-            when :unused then !found[:unused].include?(result.gem_name)
-            when :version_redundant then !found[:version].include?(result.gem_name)
-            when :missing
-              reason.detail.start_with?(*needed_by) || installed_before.include?(result.gem_name) ||
-                (result.locations.empty? && !found[:missing].include?(result.gem_name))
-            end
-          end
-        end
+        needed = missing_because_of_changes(results, before)
+        results.select { |result| needed.include?(result) || result.reasons.any? { |reason| new?(result, reason, found_before) } }
+      end
+    end
+
+    def new?(result, reason, found_before)
+      # Whether production lacks a gem of the Gemfile depends on more than the versions.
+      return false if reason.type == :missing && result.locations.any?
+
+      analyzer = COMPARED_REASONS[reason.type]
+      !analyzer.nil? && !found_before[analyzer].include?(result.gem_name)
+    end
+
+    def missing_because_of_changes(results, before)
+      code = changed_code
+      # Changed gems may have brought others into production.
+      installed_before = DependencyResolver.new(before.dependency_tree).installed_by(names)
+      results.select do |result|
+        reason = result.reasons.find { |item| item.type == :missing }
+        reason && (reason.detail.start_with?(*code) || installed_before.include?(result.gem_name))
       end
     end
 

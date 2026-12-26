@@ -46,28 +46,34 @@ module GemXray
       def edit(results, dry_run:, comment:, backup: true)
         # In text mode, Windows would change the line endings of the whole file.
         files = Hash.new { |contents, path| contents[path] = File.readlines(path, mode: "rb", encoding: "utf-8") }
-        removable, skipped = results.partition do |result|
-          result.locations.any? && result.locations.all? do |location|
-            declares?(files[path_of(location)][(location.line - 1)..(location.end_line - 1)], result.gem_name)
-          end
-        end
+        removable, skipped = results.partition { |result| declared_everywhere?(result, files) }
 
         edits = removable.flat_map { |result| result.locations.map { |location| [result, location] } }
         hunks = edits.sort_by { |_result, location| [path_of(location), -location.line] }.map do |result, location|
           remove_entry(path_of(location), files[path_of(location)], result, location, comment: comment)
         end
-        edited_paths = edits.map { |_result, location| path_of(location) }.uniq
-        edited_paths.each { |path| check_syntax(path, files[path]) }
-        check_other_gems(files.slice(*edited_paths).transform_values(&:join), removable.map(&:gem_name)) if removable.any?
-        edited_paths.each { |path| write(path, files[path], backup: backup) } unless dry_run
+        edited = files.slice(*edits.map { |_result, location| path_of(location) })
+        check(edited, removable.map(&:gem_name))
+        edited.each { |path, lines| write(path, lines, backup: backup) } unless dry_run
 
         EditResult.new(
-          removed: removable.sort_by { |result| result.gemfile_line }.map(&:gem_name),
+          removed: removable.sort_by(&:gemfile_line).map(&:gem_name),
           skipped: skipped.map(&:gem_name).uniq,
           dry_run: dry_run,
-          edited_paths: edited_paths,
+          edited_paths: edited.keys,
           preview: hunks.reverse.join("\n")
         )
+      end
+
+      def declared_everywhere?(result, files)
+        result.locations.any? && result.locations.all? do |location|
+          declares?(files[path_of(location)][(location.line - 1)..(location.end_line - 1)], result.gem_name)
+        end
+      end
+
+      def check(edited, removed)
+        edited.each { |path, lines| check_syntax(path, lines) }
+        check_other_gems(edited.transform_values(&:join), removed) if removed.any?
       end
 
       def safe?(result, **options)
