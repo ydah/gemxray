@@ -230,7 +230,13 @@ module GemXray
       def autoloaded_gem?(gem_entry)
         return true if AUTOLOADED_GEMS.include?(gem_entry.name)
 
-        gem_metadata_resolver.railtie?(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        loaded_by_rails?(gem_entry.name, metadata_version(gem_entry))
+      end
+
+      # Many gems have a Railtie, but also work without Rails. Then nothing loads it.
+      def loaded_by_rails?(gem_name, version)
+        locked = gemfile_parser.locked_versions
+        (locked.empty? || locked.key?("railties")) && gem_metadata_resolver.railtie?(gem_name, version_requirement: version)
       end
     end
   end

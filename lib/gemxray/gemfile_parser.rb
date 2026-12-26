@@ -189,6 +189,13 @@ module GemXray
       source.is_a?(Bundler::Source::Path) && !source.is_a?(Bundler::Source::Git)
     end
 
+    # The gems whose gemspecs are next to the Gemfile.
+    def own_gems
+      locked_specs.keys.select do |name|
+        local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, File.dirname(gemfile_path)) == File.dirname(File.expand_path(gemfile_path))
+      end
+    end
+
     def from_git?(gem_entry)
       source = locked_specs[gem_entry.name]&.source
       source ? source.is_a?(Bundler::Source::Git) : gem_entry.options.keys.intersect?(%i[git github gist bitbucket])

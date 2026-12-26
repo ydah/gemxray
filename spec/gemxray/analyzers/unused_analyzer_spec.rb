@@ -436,14 +436,17 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       )
       edge = GemXray::GemfileParser::DependencyEdge.new(name: "env")
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
-        unused = lambda do |*names|
-          build_analyzer(config: build_config(dir), snapshot: build_snapshot,
+        unused = lambda do |*names, locked: { "railties" => "8.0.0" }|
+          build_analyzer(config: build_config(dir), snapshot: build_snapshot, locked_versions: locked,
                          dependency_resolver: GemXray::DependencyResolver.new("env-loader" => [edge]))
             .analyze(names.map { |name| build_gem_entry(name: name) }).map(&:gem_name)
         end
 
         expect(unused.call("env-loader")).to be_empty
         expect(unused.call("env-loader", "env")).to eq(["env-loader"])
+        # Without Rails, nothing loads the railtie.
+        expect(unused.call("env-loader", "env", locked: { "rack" => "3.0.0" })).to eq(%w[env-loader env])
+        expect(unused.call("env", locked: {})).to be_empty
       end
     end
 

@@ -47,6 +47,49 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(names.call(%(autoload :CSV, "csv"), "lib/csv.rb" => "")).to be_empty
   end
 
+  it "reports libraries that the gemspec of the project has to declare" do
+    lock = lambda do |*dependencies|
+      <<~LOCK
+        PATH
+          remote: .
+          specs:
+            tidy (1.0.0)
+        #{dependencies.map { |name| "      #{name}" }.join("\n")}
+
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            csv (3.3.0)
+            rake (13.0.0)
+            table (1.0.0)
+              csv
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          csv
+          rake
+          tidy!
+      LOCK
+    end
+    files = { "tidy.gemspec" => %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0" }\n), "Gemfile" => "gemspec\ngem \"csv\"\n" }
+    results = ->(code, *dependencies, path: "lib/tidy.rb") { scan(files.merge(path => code, "Gemfile.lock" => lock.call(*dependencies))) }
+
+    expect(results.call(%(require "csv"\n)).first).to have_attributes(
+      gem_name: "csv", suggestion: 'Consider adding the dependency "csv" to tidy.gemspec, because those who install your gem need it, too',
+      reasons: [have_attributes(detail: 'lib/tidy.rb requires "csv", which Ruby 3.4 does not include and tidy.gemspec does not declare')]
+    )
+    expect(results.call(%(require "csv"\n), "csv")).to be_empty
+    expect(results.call(%(require "csv"\n), "table")).to be_empty
+    expect(results.call(%(require "csv"\n), path: "spec/tidy_spec.rb")).to be_empty
+    expect(results.call(%(begin\n  require "csv"\nrescue LoadError\nend\n))).to be_empty
+    expect(results.call(%(require "rake"\n))).to be_empty
+
+    expect(results.call(%(require "base64"\n)).first.suggestion).to include("tidy.gemspec")
+    expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile')
+  end
+
   it "leaves out features of other gems with a similar name" do
     stub_installed_gems("csv" => { "csv.rb" => "", "csv/table.rb" => "" })
 

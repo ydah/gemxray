@@ -235,7 +235,7 @@ module GemXray
 
         required = gem_metadata_resolver.requires_of(gem_entry.name, version_requirement: metadata_version(gem_entry)) || []
         (dependencies & required).any? do |name|
-          gem_metadata_resolver.railtie?(name, version_requirement: gemfile_parser.resolved_version(name)&.to_s)
+          loaded_by_rails?(name, gemfile_parser.resolved_version(name)&.to_s)
         end
       end
 
@@ -249,7 +249,7 @@ module GemXray
         end
         components.any? do |name|
           version = gemfile_parser.resolved_version(name)&.to_s
-          used_through_package?(name, version) || gem_metadata_resolver.railtie?(name, version_requirement: version)
+          used_through_package?(name, version) || loaded_by_rails?(name, version)
         end
       end
 

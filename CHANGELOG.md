@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` requires and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them. The suggestion names the gemspec now.
+- `unused` reports gems with a Railtie, such as `typhoeus`, in projects without Rails if nothing uses them. Unless there is a reason to doubt that, they are a `danger`, so `clean --auto-fix` removes them.
 - If the Gemfile has to change for a fix, `security` suggests a version that is safe for all gems that are released together. Before, it could suggest a version for `activerecord` that left `actionpack` vulnerable.
 - When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away.
 

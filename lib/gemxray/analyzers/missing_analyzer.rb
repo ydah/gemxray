@@ -17,6 +17,10 @@ module GemXray
         "pstore" => /PStore\.new\b/
       }.transform_values { |call| /^(?:[^#\n]|#\{)*?(?<![\w:])(?:::)?(#{call})/ }.freeze
       LIBRARY_CONSTANTS = { "ostruct" => "OpenStruct" }.freeze
+      # Code for these tools only runs in projects that have them, so gems do not declare them.
+      TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
+      # The code of a gem that its users get.
+      SHIPPED_PATHS = %w[app/ exe/ lib/].freeze
       # These files cope with a library that is not there, may run without Bundler, or are for other projects.
       INDEPENDENT_PATTERN = /\A#!|\b(?:Load|Name)Error\b|\bdefined\?|\bRUBY_VERSION\b/.freeze
 
@@ -26,6 +30,8 @@ module GemXray
                             (?:/|\.rb\z)|_(?:spec|test)\.rb\z|/(?:spec|test|rails)_helper\.rb\z}x.freeze
       CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
 
+      Gemspec = Struct.new(:file, :installed)
+
       def initialize(**)
         super
         @constants_lock = Mutex.new
@@ -33,7 +39,7 @@ module GemXray
 
       def analyze(gems)
         locked = gemfile_parser.locked_versions
-        locked.empty? ? [] : missing_from_bundle(locked) + missing_in_production(gems)
+        locked.empty? ? [] : missing_from_bundle(locked) + missing_in_gemspec(locked) + missing_in_production(gems)
       end
 
       private
@@ -53,6 +59,37 @@ module GemXray
           usage, path = library_call(name)
           build_missing_result(name, path, "uses #{usage}, #{state}") if usage
         end
+      end
+
+      # The Gemfile lists these gems, but those who install the gem of this project do not get them.
+      def missing_in_gemspec(locked)
+        return [] unless gemspec
+
+        ruby_version = gemfile_parser.ruby_version
+        names = stdgems_client.bundled_gems_for(ruby_version) + stdgems_client.dropped_gems_for(ruby_version) - TOOLS - gemspec.installed.to_a
+        (names & locked.keys).filter_map do |name|
+          next if config.whitelisted?(name) || config.ignore_gem?(name)
+
+          feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq, only: ->(file) { shipped?(file) && !independent?(file) }) do |candidate|
+            provides?(name, candidate)
+          end
+          next unless feature
+
+          build_missing_result(name, path, "requires \"#{feature}\", which Ruby #{ruby_version} does not include", lacking: "#{gemspec.file} does not declare")
+        end
+      end
+
+      # The gemspec of the project, and what comes with its gem. With several gems, nobody knows whose code a file is.
+      def gemspec
+        return @gemspec if defined?(@gemspec)
+
+        files = Dir.glob("*.gemspec", base: config.project_root)
+        own = gemfile_parser.own_gems
+        @gemspec = files.one? && own.one? ? Gemspec.new(files.first, dependency_resolver.installed_by(own)) : nil
+      end
+
+      def shipped?(path)
+        path.delete_prefix("#{config.project_root}/").start_with?(*SHIPPED_PATHS)
       end
 
       # Development and tests load these gems, so the code only fails after it was deployed.
@@ -241,12 +278,14 @@ module GemXray
         CodeScanner.tokens(path).reject { |token| %i[on_tstring_content on_comment on_embdoc].include?(token[1]) }.map { |token| token[2] }.join
       end
 
-      def build_missing_result(name, path, problem)
+      def build_missing_result(name, path, problem, lacking: "#{File.basename(config.lockfile_path)} does not contain")
         location = path.delete_prefix("#{config.project_root}/")
-        detail = "#{location} #{problem} and #{File.basename(config.lockfile_path)} does not contain"
+        detail = "#{location} #{problem} and #{lacking}"
+        suggestion = "Consider adding gem \"#{name}\" to Gemfile"
+        suggestion = "Consider adding the dependency \"#{name}\" to #{gemspec.file}, because those who install your gem need it, too" if gemspec && shipped?(path)
         Result.new(
           gem_name: name,
-          suggestion: "Consider adding gem \"#{name}\" to Gemfile",
+          suggestion: suggestion,
           reasons: [Result::Reason.new(type: :missing, detail: detail, severity: :warning)]
         )
       end
