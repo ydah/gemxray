@@ -99,6 +99,23 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       .to include("uses CGI.pretty")
   end
 
+  it "reports calls of libraries that the project never requires" do
+    detail = ->(files, version = "4.0") { scan(files, ruby_version: version).flat_map { |result| result.reasons.map(&:detail) } }
+
+    expect(detail.call("app/a.rb" => "OpenStruct.new(a: 1)\n"))
+      .to eq(["app/a.rb uses OpenStruct.new, which Ruby 4.0 only bundles as a gem and Gemfile.lock does not contain"])
+    expect(detail.call({ "app/a.rb" => "OpenStruct.new(a: 1)\n" }, "3.4")).to be_empty
+    [
+      "CSV.generate { |csv| csv << row }", "x = BigDecimal('1')", "::Base64.strict_encode64(a)", "Benchmark.realtime { x }", "PStore.new(a)", "Logger.new($stdout)"
+    ].each { |code| expect(detail.call("app/a.rb" => "#{code}\n").length).to eq(1), code }
+    expect(detail.call("app/a.erb" => "<%= CSV.generate_line(row) %>\n").first).to start_with("app/a.erb uses CSV.generate_line,")
+    [
+      "# CSV.parse(a)", "x = 'CSV.parse(a)'", "My::CSV.parse(a)", "CSV.parse(a) if defined?(CSV)", "#!/usr/bin/env ruby\nCSV.parse(a)", "class CSV; end\nCSV.parse(a)",
+      "class Logger; end\nLogger.new", "CSV_OPTIONS.parse(a)", "BigDecimal", "Base64.name"
+    ].each { |code| expect(detail.call("app/a.rb" => "#{code}\n")).to be_empty, code }
+    expect(detail.call("app/a.rb" => "CSV.parse(a)\n", "Gemfile.lock" => lockfile("csv (3.3.5)"))).to be_empty
+  end
+
   it "reads files with invalid bytes and passes over those with an unknown encoding" do
     code = %(require "csv"\nCGI.parse(text)\n)
 

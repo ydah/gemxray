@@ -74,13 +74,15 @@ gemxray takes the Ruby version from the lockfile, `.ruby-version`, or `.tool-ver
 
 ## missing
 
-Reports a `require` that will fail. Over time, Ruby turns parts of its standard library into bundled gems, such as csv in Ruby 3.4. Under Bundler, you can only require those if the lockfile contains them. Others are gone, such as net-ftp in Ruby 4.1. Files that rescue `LoadError` or check `RUBY_VERSION` are left out.
+Reports a `require` that will fail. Over time, Ruby turns parts of its standard library into bundled gems, such as csv in Ruby 3.4. Under Bundler, you can only require those if the lockfile contains them. Others are gone, such as net-ftp in Ruby 4.1. Files that rescue `LoadError` or check `RUBY_VERSION` are left out, and so are scripts that start with `#!`.
 
 ```text
 [WARNING] csv (missing)
   └─ app/services/export.rb requires "csv", which Ruby 3.4.9 only bundles as a gem and Gemfile.lock does not contain
   → Consider adding gem "csv" to Gemfile
 ```
+
+Some code uses such a library without a `require`, because another gem used to load it. gemxray reports the usual calls of base64, benchmark, bigdecimal, csv, logger, ostruct, and pstore, such as `CSV.parse` or `OpenStruct.new`, unless your project has a class of that name.
 
 It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 dropped. Methods such as `CGI.escape` still work without the gem.
 

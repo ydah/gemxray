@@ -4,8 +4,21 @@ module GemXray
   module Analyzers
     # Finds code that fails because its gem is not part of the bundle, or because production does not load it.
     class MissingAnalyzer < Base
-      # Ruby 4.0 still has cgi/escape, so only the rest of the library needs the gem.
-      FULL_CGI_PATTERN = /^(?:[^#\n]|#\{)*?(?<![\w:])(?:::)?(CGI(?:\.(?:new|parse|parse_multipart|pretty|rfc1123_date)|::(?:Cookie|Session|Html\w*))\b)/.freeze
+      # Calls that need a library even if the project never requires it, because another gem used to do so.
+      # Ruby 4.0 still has cgi/escape, so only the rest of cgi needs the gem.
+      LIBRARY_CALLS = {
+        "base64" => /Base64\.\w+code64\b/,
+        "benchmark" => /Benchmark\.(?:measure|realtime|bm|bmbm)\b/,
+        "bigdecimal" => /BigDecimal(?=\()/,
+        "cgi" => /CGI(?:\.(?:new|parse|parse_multipart|pretty|rfc1123_date)|::(?:Cookie|Session|Html\w*))\b/,
+        "csv" => /CSV\.(?:foreach|generate|generate_lines?|new|open|parse|parse_line|read|readlines|table)\b/,
+        "logger" => /Logger\.new\b/,
+        "ostruct" => /OpenStruct\.new\b/,
+        "pstore" => /PStore\.new\b/
+      }.transform_values { |call| /^(?:[^#\n]|#\{)*?(?<![\w:])(?:::)?(#{call})/ }.freeze
+      LIBRARY_CONSTANTS = { "ostruct" => "OpenStruct" }.freeze
+      # These files cope with a library that is not there, may run without Bundler, or are for other projects.
+      INDEPENDENT_PATTERN = /\A#!|\b(?:Load|Name)Error\b|\bdefined\?|\bRUBY_VERSION\b/.freeze
 
       # Code that runs in production, and the ways in which it can do without a gem.
       PRODUCTION_PATHS = %w[app/ config/initializers/ config/application.rb config/environments/production.rb config/puma.rb].freeze
@@ -31,14 +44,14 @@ module GemXray
         bundled = stdgems_client.bundled_gems_for(ruby_version)
         dropped = stdgems_client.dropped_gems_for(ruby_version)
         missing_among(bundled + dropped, locked).filter_map do |name|
-          if name == "cgi"
-            usage, path = full_cgi_usage
-            next (build_missing_result(name, path, "uses #{usage}, #{no_longer_included}") if usage)
+          state = dropped.include?(name) || name == "cgi" ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
+          unless name == "cgi"
+            feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq) { |candidate| provides?(name, candidate) }
+            next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
           end
 
-          feature, path = code_snapshot.required_feature([name, name.tr("-", "/")].uniq) { |candidate| provides?(name, candidate) }
-          state = dropped.include?(name) ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
-          build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
+          usage, path = library_call(name)
+          build_missing_result(name, path, "uses #{usage}, #{state}") if usage
         end
       end
 
@@ -184,20 +197,22 @@ module GemXray
         paths.empty? || paths.include?(feature)
       end
 
-      def full_cgi_usage
-        return unless code_snapshot.constants.any? { |name| name.start_with?("CGI") }
+      def library_call(name)
+        pattern = LIBRARY_CALLS[name]
+        return unless pattern
 
-        code_snapshot.files.each do |path|
-          next if CodeScanner.for_ci?(path, config.project_root)
+        code_snapshot.constants_by_file.each do |path, constants|
+          next if constants.none? { |constant| constant[/\A\w+/]&.casecmp?(LIBRARY_CONSTANTS.fetch(name, name)) } || independent?(path)
 
-          content = File.read(path, encoding: "utf-8").scrub
-          next unless content.match?(FULL_CGI_PATTERN)
-
-          content = without_strings(path) if File.extname(path) == ".rb"
-          usage = content[FULL_CGI_PATTERN, 1]
-          return [usage, path] if usage
+          content = File.extname(path) == ".rb" ? without_strings(path) : read(path)
+          usage = content[pattern, 1]
+          return [usage, path] if usage && (name == "cgi" || !defined_in_project?(usage[/\A\w+/]))
         end
         nil
+      end
+
+      def independent?(path)
+        CodeScanner.for_ci?(path, config.project_root) || path.match?(%r{/generators/.*/templates/}) || read(path).match?(INDEPENDENT_PATTERN)
       end
 
       # Source code inside a string, such as a test fixture, is not run. Templates cannot be tokenized as Ruby.
