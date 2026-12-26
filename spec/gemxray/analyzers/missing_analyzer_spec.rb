@@ -108,9 +108,9 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       stub_installed_gems(
         "rack" => { "rack.rb" => "module Rack\nend\n" },
         "cloud-core" => { "cloud-core.rb" => "module Cloud\nend\n" },
-        "cloud-disk" => { "cloud-disk.rb" => "module Cloud\n  module Disk\n  end\nend\n" },
+        "cloud-disk" => { "cloud-disk.rb" => "module Cloud\n  module Disk\n  end\n  def fetcher_url\n  end\nend\n" },
         "cloud-queue" => { "cloud-queue.rb" => "module Cloud\n  module Queue\n  end\nend\n" },
-        "fetcher" => { "fetcher.rb" => "module Fetcher\n  class Client\n  end\nend\n" }
+        "fetcher" => { "fetcher.rb" => "module Fetcher\n  class Client\n  end\n  def has_fetcher\n  end\n  def fetcher_url\n  end\nend\n" }
       )
     end
 
@@ -141,6 +141,18 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       detail = scan_app("Fetcher::Other.new\nFetcher::Client.new\n").first.reasons.first.detail
 
       expect(detail).to start_with("app/models/item.rb uses Fetcher::Client, ")
+    end
+
+    it "reports calls of methods that only the gem has" do
+      expect(scan_app("class Item\n  has_fetcher :a\nend\n").first.reasons.first.detail).to start_with("app/models/item.rb uses has_fetcher, but")
+
+      [
+        "class Item\n  fetcher_url :a\nend\n",
+        "class Item\n  def get(has_fetcher)\n    has_fetcher\n  end\nend\n",
+        "class Item\n  has_fetcher :a if Rails.env.development?\nend\n",
+        "class Item\n  def self.has_fetcher(name) = name\n  has_fetcher :a\nend\n"
+      ].each { |code| expect(scan_app(code)).to be_empty, code }
+      expect(scan_app("class Item\n  has_fetcher\nend\n", path: "spec/models/item_spec.rb")).to be_empty
     end
 
     it "accepts code that only runs in development or checks for the gem" do

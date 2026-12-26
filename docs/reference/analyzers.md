@@ -92,6 +92,8 @@ Finally, it reports gems that your application uses, but that the Gemfile only h
   → Move gem "httparty" out of the groups development and test, or use it only where it is installed
 ```
 
+gemxray looks for the constants of a gem and for calls such as `has_ancestry`, if the name of the method shows which gem it belongs to and no other gem in production has it.
+
 For this, gemxray reads the Ruby files in `app` and `config/initializers`, as well as `config/application.rb`, `config/environments/production.rb`, and `config/puma.rb`. If there is no `app`, it reads `lib` instead. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, tests, and directories such as `previews`, `seeds`, and `tasks`. It also skips projects with a gemspec.
 
 **Severity.** `warning`.
