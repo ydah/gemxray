@@ -73,7 +73,7 @@ module GemXray
           if fix.kind == :update
             order = current.allows?(name, fix.version, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
           end
-          blocked_result(gem_entry, version, found, fix, order, gems)
+          blocked_result(gem_entry, version, found, fix, [order, *unmet_needs(fix.version, gem_entry, gems, limits)], gems)
         end
       end
 
@@ -106,7 +106,7 @@ module GemXray
         )
       end
 
-      def blocked_result(gem_entry, version, limits, fix, order, gems)
+      def blocked_result(gem_entry, version, limits, fix, notes, gems)
         targets = limits.map(&:target).join(" and ")
         name = gem_entry.name
         suggestion =
@@ -120,11 +120,11 @@ module GemXray
           when :windows
             "Run `bundle lock --add-platform #{UpgradeLimits::WINDOWS.last}`, because Ruby 3.1 and later need other builds on Windows#{", and update #{name} to #{fix.version}" if fix.version > Gem::Version.new(version)}"
           when :newer_rails then "#{name} #{fix.version} allows #{targets}, but not your version of Rails, so update Rails as well"
-          when :unnecessary then "No newer version of #{name} allows #{asked}, so remove it as part of the upgrade, and use what comes with #{asked}"
+          when :unnecessary then "No newer version of #{name} allows #{asked}, so remove it as part of the upgrade"
           when :older then "Only older versions of #{name} allow #{targets}, and #{fix.version} is the newest of them"
           else "Update #{name} to #{fix.version}, the lowest version that allows #{targets}"
           end
-        suggestion = [suggestion, order, limits_text(limits_below(fix.version, gem_entry, gems))].compact.join("; ")
+        suggestion = [suggestion, *notes, limits_text(limits_below(fix.version, gem_entry, gems))].compact.join("; ")
         first, *rest = limits.map { |limit| "#{name} #{version} requires #{limit.requirement}, which rules out #{limit.target}" }
         result = build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: first, suggestion: suggestion)
         rest.each { |detail| result.add_reason(type: :upgrade_blocked, severity: :warning, detail: detail) }
@@ -133,9 +133,23 @@ module GemXray
 
       # What else has to change for the suggested version. The gems of Rails change anyway.
       def limits_below(version, gem_entry, gems)
-        return {} unless version && version > Gem::Version.new(gemfile_parser.resolved_version(gem_entry.name))
+        return {} unless newer?(version, gem_entry)
 
         requirements_on(gem_entry.name, gems).except(*UpgradeLimits::RAILS_GEMS).reject { |_source, requirement| requirement.satisfied_by?(version) }
+      end
+
+      # "It also needs ransack >= 4.0, but the Gemfile requires ~> 2.6"
+      def unmet_needs(version, gem_entry, gems, limits)
+        return [] unless newer?(version, gem_entry)
+
+        limits.needs_of(gem_entry.name, version).filter_map do |name, needed|
+          others = requirements_on(name, gems).except(gem_entry.name).reject { |_source, requirement| limits.compatible?(name, needed, requirement) }
+          "it also needs #{name} #{needed}, but #{others.map { |source, requirement| "#{source} requires #{requirement}" }.first(MAX_LISTED_LIMITS).join(" and ")}" if others.any?
+        end
+      end
+
+      def newer?(version, gem_entry)
+        version && version > Gem::Version.new(gemfile_parser.resolved_version(gem_entry.name))
       end
 
       def only_for_other_rubies?(gem_entry)

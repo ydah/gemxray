@@ -214,9 +214,47 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
 
       expect(found.call("")).to eq(
         "activerecord" => "Update Ruby before Rails",
-        "composite_primary_keys" => "No newer version of composite_primary_keys allows Rails 8.0, so remove it as part of the upgrade, and use what comes with Rails 8.0"
+        "composite_primary_keys" => "No newer version of composite_primary_keys allows Rails 8.0, so remove it as part of the upgrade"
       )
       expect(found.call("    keys (1.0.0)\n      composite_primary_keys\n")["composite_primary_keys"]).to include("ask its maintainers")
+    end
+
+    it "names what the suggested version needs if the Gemfile rules it out" do
+      lockfile = <<~LOCK
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            activerecord (7.0.8)
+            admin (1.0.0)
+              activerecord (< 8)
+              search (>= 1)
+            search (2.6.0)
+              activerecord (>= 6)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          activerecord
+          admin
+          search
+      LOCK
+      index = {
+        "admin" => "1.0.0 activerecord:< 8,search:>= 1|checksum:a\n2.0.0 activerecord:>= 7,search:>= 4.0|checksum:b\n",
+        "search" => "2.6.0 activerecord:>= 6|checksum:c\n4.0.0 activerecord:>= 6|checksum:d\n"
+      }.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new(index))
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      suggestion = lambda do |search|
+        with_project("Gemfile" => %(gem "activerecord"\ngem "admin"\n#{search}\n), "Gemfile.lock" => lockfile) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["version"], rails_version: "8.0")).run.results.first.suggestion
+        end
+      end
+
+      expect(suggestion.call(%(gem "search", "~> 2.6"))).to eq(
+        "Update admin to 2.0.0, the lowest version that allows Rails 8.0; you can update it before the upgrade; it also needs search >= 4.0, but the Gemfile requires ~> 2.6"
+      )
+      expect(suggestion.call(%(gem "search"))).to end_with("before the upgrade")
     end
 
     it "takes the Rails that the project keeps into account" do

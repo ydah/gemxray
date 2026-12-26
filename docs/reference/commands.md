@@ -167,6 +167,8 @@ $ gemxray scan --only version,missing --ruby 4.0 --rails 8.0
 4. Upgrade Ruby or Rails together with the gems whose finding says `update it as part of the upgrade`.
 5. Remove the entries that `version` calls unnecessary with the new version.
 
+gemxray looks at one gem at a time. Run `bundle lock` after you edit the Gemfile to see whether all versions fit together.
+
 The findings rely on the versions that each gem declares. A gem without an upper limit can still fail with a new version, so your tests have the last word.
 
 ## Exit status
