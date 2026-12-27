@@ -51,7 +51,7 @@ If your network only allows certain hosts, gemxray needs these. A scan sends the
 | `raw.githubusercontent.com` | READMEs and gemspecs |
 | `api.github.com` | `archive`, `unmaintained`, and the `pr` command |
 
-gemxray does not look up gems from a private server or a local directory. Up to version 0.10.0, this only holds for a private server if there is a lockfile, so run `bundle lock` before you scan.
+gemxray does not look up gems from a private server or a local directory. Up to version 0.6.0, this only holds for a private server if there is a lockfile, so run `bundle lock` before you scan.
 
 ## The scan is slow
 

@@ -1,128 +1,15 @@
 # Changelog
 
-## 0.11.0 (2026-12-27)
-
-Versions 0.7.0 to 0.10.0 were not published on RubyGems.org. If you upgrade from 0.6.0, the changes of [0.10.0](#0100-2026-12-27), [0.9.0](#090-2026-12-27), [0.8.0](#080-2026-12-26), and [0.7.0](#070-2026-12-25) are new to you as well.
+## 0.7.0 (2026-12-27)
 
 ### Before you upgrade
 
 - `scan --ci` may fail because of vulnerabilities in your version of Ruby, which `security` now reports. Update Ruby, or accept them with `overrides.ruby.ignore: [security]`.
-
-### Added
-
-- `security` also checks Ruby itself, if the Gemfile, `.ruby-version`, `.tool-versions`, `mise.toml`, or a `Dockerfile` names its exact version. It suggests the lowest version without known vulnerabilities.
-- `gemxray why` has `--format json` and `--format yaml` for scripts.
-- `version` knows six more gems whose features are part of Rails by now: `redis-rails`, `redis-activesupport`, `rails_stdout_logging`, `rails_serve_static_assets`, `quiet_assets`, and `cache_digests`.
-- gemxray also finds the version of Ruby in `mise.toml`, and in a `Dockerfile` if no other file names one.
-
-### Fixed
-
-- Without a lockfile, gemxray sent the names of gems from a private server to RubyGems.org. Now it only looks up gems that come from there.
-- In a Gemfile with a quote that is not closed, gemxray also reads the gems after it.
-- `redundant` no longer reports a gem inside of a `source` block, because the entry decides where the gem comes from.
-- If `.ruby-version` names another version of Ruby than the lockfile, gemxray uses that of `.ruby-version`. Bundler can leave an older one in the lockfile after an update, so `missing` did not report gems such as `csv` that no longer come with Ruby.
-- In a repository with several projects, gemxray also finds a `.ruby-version` above the directory of the project.
-- `missing` also checks projects whose Gemfile has no gems.
-- A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.
-- For `activerecord-enhancedsqlite3-adapter`, `version` mentions that Rails 8 has no isolated connection pools, in case you use those of the gem.
-
-## 0.10.0 (2026-12-27)
-
-### Before you upgrade
-
 - `--format yaml` has plain names such as `results:` instead of the Ruby symbols `:results:`, for `licenses` as well. Tools such as `yq` and `YAML.safe_load` can read the report now, and its data is the same as with `--format json`. If a Ruby script of yours reads the report, replace `report[:results]` with `report["results"]`.
 - `scan --ci` may fail because of new findings, most of all if your project is a gem. `missing` and `redundant` now compare its gemspec with the code and the Gemfile, and report a `warning`.
 - In projects without Rails, `unused` now reports gems with a Railtie, such as `typhoeus`, if nothing uses them. They are a `danger`, so `clean --auto-fix` removes them, unless another gem may need them. Gems that extend other code, such as `scout_apm`, are not reported.
-
-### Added
-
-- `--format markdown` prints the findings as a table, for example for a comment on a pull request. The [guide](https://ydah.github.io/gemxray/reference/ci/#comment-on-the-pull-request) has a step for GitHub Actions.
-- `gemxray why redis` shows where your code uses a gem, and which gems need it. It tells why `unused` does not report the gem, and helps before you remove one.
-- If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them.
-- `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem. If your gem uses Zeitwerk, these are all files that its loader does not leave out. Both checks skip code that is not among the `files` of the gemspec.
-- The suggestions of `missing` name the gemspec that lacks the dependency, also that of a gem in the project that the Gemfile uses with `path:`.
-- If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs.
-- These checks of the gemspec, and `scan --since`, also cover projects with several gems, whose Gemfile has lines such as `gemspec path: "core"`.
-- Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
-- `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`. Before, `unused` had no code to look at and warned about every gem that it could not explain otherwise.
-- `gemfile_locations` in JSON and YAML lists all entries of a gem that the Gemfile declares more than once.
-- Reports show the line of entries that share it with other code, such as `if ENV["CI"] then gem "simplecov" end` or `%w[rack puma].each { |name| gem name }`, and `# gemxray:ignore` works there. `clean` leaves such entries alone, and now says so.
-- Files that the Gemfile loads with `eval_gemfile` from outside of the project can have `# gemxray:ignore` comments, too, and reports show the lines of their gems. `clean` still leaves these files alone, and lists their gems as skipped.
-- `deprecated` names the replacement for `sassc-rails` (`dartsass-sprockets`) and `coveralls` (`coveralls_reborn`).
-- `missing` takes less time in projects with thousands of files.
-- The first scan takes much less time, which matters most in CI. `unused` reads the code of your gems in several processes, and no longer downloads installed gems without Ruby code, such as `rails`, `sorbet-static`, and `grpc-tools`.
-- Later scans take less time as well in projects with hundreds of gems. If you edit the code of an installed gem, gemxray no longer notices.
-
-### Fixed
-
-- `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.
-- `clean` no longer says that it removed a gem while a second entry stays, one that shares its line with other code or is in a file outside of the project.
-- `clean` and `pr` no longer edit a Gemfile that another one loads with `eval_gemfile` if it has a lockfile of its own, because that would no longer match.
-- `scan --since` no longer takes gems for changed because the Gemfile loads them from a file outside of the repository.
-- `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
-- `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.
-- If the Gemfile has to change for a fix, `security` suggests a version that is safe for all gems that are released together. Before, it could suggest a version for `activerecord` that left `actionpack` vulnerable.
-- `unused` and `redundant` no longer ask you to remove entries with `force_ruby_platform: true` that choose the build of another gem's dependency.
-- `redundant` no longer reports development dependencies in a gemspec, because the Gemfile has no entry to remove.
-- When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away. For a finding with the severity `info`, such as a gem that another one installs but your code uses directly, it says to keep the entry if it is intentional.
-- With `--gemfile api/Gemfile`, the suggested commands work in the current directory: `bundle install --gemfile api/Gemfile` after `clean`, and `bundle update --gemfile api/Gemfile --conservative rack` for a vulnerable gem. Before, Bundler did not find the Gemfile, or used the one in the current directory.
-- `clean` no longer fails if the Gemfile has a comment that is not UTF-8.
-- When `gh` fails and `pr` uses the GitHub API instead, it finds the repository also if the address of `origin` ends with `/`, uses `ssh.github.com:443`, or has a name for one of several SSH keys, such as `git@github.com-work:owner/repo.git`.
-- `missing` reports the gem `nkf` for code with `require "kconv"`, which fails since Ruby 3.4 without that gem.
-- `version --rails` also compares gems with what the new Rails itself requires. Before, it suggested `jquery-rails` 4.0.1 for Rails 8.0, although Bundler cannot install both, because they need different versions of `rails-dom-testing`.
-- `version` reports `gem "set"` and `gem "pathname"` for Ruby 4.0 and later, too, where they are part of Ruby itself.
-- After a wrong option, gemxray names the command that lists the right ones, such as `gemxray help scan`, instead of printing the list of commands.
-- If the Gemfile declares a gem more than once, the report shows each reason only once.
-- When a log has both the report and the warnings, a warning no longer ends up in the last line of a long report.
-
-## 0.9.0 (2026-12-27)
-
-Versions 0.7.0 and 0.8.0 were not published on RubyGems.org. If you upgrade from 0.6.0, the changes of [0.8.0](#080-2026-12-26) and [0.7.0](#070-2026-12-25) are new to you as well.
-
-### Before you upgrade
-
 - `scan --ci` may fail because of new `warning` findings of `missing`, such as `OpenStruct.new` with Ruby 4.0. If `.gemxray.yml` sets `ruby_version`, `version` also reports locked gems that do not allow that version.
-- A gem that declares no license, but has a license file with an unusual text, may be a finding of `license` now. Read the file, and accept the gem with `overrides.<gem>.ignore: [license]` if its terms are fine.
 - When `security` finds a vulnerability, it now reads `index.rubygems.org` for its suggestion. If your network blocks that host, gemxray prints a warning, which `--strict` turns into a failure.
-
-### Added
-
-- `--rails VERSION` and the setting `rails_version` check against another Rails version. Run `gemxray scan --only version --rails 8.0` before an upgrade to see which gems it makes unnecessary.
-- With `--rails` or `--ruby`, `version` also reports the locked gems that do not allow that version, and names the lowest version that does, or the Ruby version that it needs first. It also tells if that version of Rails needs a newer Ruby or a gem that the Gemfile rules out, whether you can update the gem before the upgrade, and if the Gemfile or another gem requires an older version of it or of a gem that it needs. These findings have the new type `upgrade_blocked`. For a version of Rails that does not exist, gemxray prints a warning.
-- `missing` also reports code that uses a library which Ruby no longer includes without requiring it, such as `OpenStruct.new` with Ruby 4.0 or `CSV.parse` with Ruby 3.4. Run `gemxray scan --only missing --ruby 4.0` to see such code before you upgrade.
-- `missing` also reads `autoload :CSV, "csv"`.
-- `gemxray help scan` lists the options of a command, as `gemxray scan --help` does.
-- gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
-- `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1, and tells if the fixed version needs a version of another gem that `bundle update` cannot reach. For a gem of Rails, it suggests `bundle update --conservative rails` if the Gemfile allows a better version, and names what limits `rails` otherwise.
-- `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
-
-### Fixed
-
-- `unused` no longer reports gems in use as a `danger` in these cases, where `clean --auto-fix` removed them:
-  - The project lies in a directory of installed gems, such as one that `bundle open` shows.
-  - A command such as `ruby -rjwt` follows another one that has its own option `-r`, as in `git diff $(ruby -rjwt list.rb)`, or a line that ends with the name of such a command, as in `apt-get install zip`.
-  - The code requires names from a list in one of these forms: `puts require name`, `not require name`, `require feature_for name`, `require @name`, `self.require name`, or `send(:require, name)`.
-  - The names are in a form such as `"jwt json".split`, `%w/jwt json/`, or `<<~NAMES.split`, or the code has `require %(jwt)`.
-  - The code requires names from a list, and has text such as `"%w["`, a comment block with a word such as "don't", or `?"` before it.
-  - The only use is in a line of a longer string that starts with `#`, as in `# Made by #{Prawn::VERSION}` in a template for generated files.
-- With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
-- `license` tells versions such as `CDDL-1.0` and `CDDL-1.1`, or `MPL-1.0` and `MPL-1.1`, apart. Before, it accepted one if the other was allowed. It also accepts `LGPL3` for `LGPL-3.0`.
-- For a gem that declares no license, `license` and `licenses` compare the license file with the whole standard text. Before, licenses that only start like one of them counted as `MIT`, `BSD-3-Clause`, or `Apache-2.0`, such as those of JSON and Sleepycat, and FSL-1.1. They are unknown now, as are files that also limit the use, for example to personal or noncommercial use.
-- Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
-- `version` no longer calls entries for `prism`, `tsort`, and `win32-registry` unnecessary, because Ruby 4.1 needs them.
-- `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated, and passes over the lines of strings and lists there.
-- `deprecated` finds notices below a title with a word such as "config" or a version, as in `# foo-config`, and notices such as "has been replaced by a new gem".
-- `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
-- `security` no longer suggests `bundle update` for gems from Git or a local directory, because that cannot bring them to a fixed version.
-- gemxray no longer suggests looking for an alternative to a gem that is unused, or in addition to the gem that replaces it.
-- gemxray stops asking GitHub when it answers that requests come too fast.
-
-## 0.8.0 (2026-12-26)
-
-Version 0.7.0 was not published on RubyGems.org. If you upgrade from 0.6.0, its [changes](#070-2026-12-25) are new to you as well.
-
-### Before you upgrade
-
 - If you created `.gemxray.yml` with `gemxray init`, look for entries about `puma`, `bootsnap`, and `tzinfo-data` that you did not add yourself, and remove them. They hide all findings about these gems, even vulnerabilities. `init` now writes its examples as comments.
 - `scan --ci` may fail because of new `warning` findings about gems that only have JavaScript, CSS, or image files, about gems that production does not load, and about gems that another gem or a newer Rails replaced. Correct the Gemfile, or [silence the finding](https://ydah.github.io/gemxray/reference/configuration/#silence-a-finding).
 - gemxray stops at settings of the wrong kind, such as `threshold_days: two`, `security: false`, or `enabled: "no"`, and says what it expects. Write `true` or `false` without quotes.
@@ -131,7 +18,30 @@ Version 0.7.0 was not published on RubyGems.org. If you upgrade from 0.6.0, its 
 
 ### Added
 
-- `version` knows eight more gems whose features are part of Rails by now, such as `activerecord-trilogy-adapter`, `activerecord-explain-analyze`, `activerecord-enhancedsqlite3-adapter`, and `test_after_commit`.
+- `security` also checks Ruby itself, if the Gemfile, `.ruby-version`, `.tool-versions`, `mise.toml`, or a `Dockerfile` names its exact version. It suggests the lowest version without known vulnerabilities.
+- gemxray also finds the version of Ruby in `mise.toml`, and in a `Dockerfile` if no other file names one.
+- `--format markdown` prints the findings as a table, for example for a comment on a pull request. The [guide](https://ydah.github.io/gemxray/reference/ci/#comment-on-the-pull-request) has a step for GitHub Actions.
+- `gemxray why redis` shows where your code uses a gem, and which gems need it. It tells why `unused` does not report the gem, and helps before you remove one. It has `--format json` and `--format yaml` for scripts.
+- If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them.
+- `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem. If your gem uses Zeitwerk, these are all files that its loader does not leave out. Both checks skip code that is not among the `files` of the gemspec.
+- The suggestions of `missing` name the gemspec that lacks the dependency, also that of a gem in the project that the Gemfile uses with `path:`.
+- If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs.
+- These checks of the gemspec, and `scan --since`, also cover projects with several gems, whose Gemfile has lines such as `gemspec path: "core"`.
+- Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
+- `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`.
+- `gemfile_locations` in JSON and YAML lists all entries of a gem that the Gemfile declares more than once.
+- Reports show the line of entries that share it with other code, such as `if ENV["CI"] then gem "simplecov" end` or `%w[rack puma].each { |name| gem name }`, and `# gemxray:ignore` works there. `clean` leaves such entries alone, and now says so.
+- Files that the Gemfile loads with `eval_gemfile` from outside of the project can have `# gemxray:ignore` comments, too, and reports show the lines of their gems. `clean` still leaves these files alone, and lists their gems as skipped.
+- `deprecated` names the replacement for `sassc-rails` (`dartsass-sprockets`) and `coveralls` (`coveralls_reborn`).
+- `--rails VERSION` and the setting `rails_version` check against another Rails version. Run `gemxray scan --only version --rails 8.0` before an upgrade to see which gems it makes unnecessary.
+- With `--rails` or `--ruby`, `version` also reports the locked gems that do not allow that version, and names the lowest version that does, or the Ruby version that it needs first. It also tells if that version of Rails needs a newer Ruby or a gem that the Gemfile rules out, whether you can update the gem before the upgrade, and if the Gemfile or another gem requires an older version of it or of a gem that it needs. These findings have the new type `upgrade_blocked`. For a version of Rails that does not exist, gemxray prints a warning.
+- `missing` also reports code that uses a library which Ruby no longer includes without requiring it, such as `OpenStruct.new` with Ruby 4.0 or `CSV.parse` with Ruby 3.4. Run `gemxray scan --only missing --ruby 4.0` to see such code before you upgrade.
+- `missing` also reads `autoload :CSV, "csv"`.
+- `gemxray help scan` lists the options of a command, as `gemxray scan --help` does.
+- gemxray knows Ruby 4.1. `missing` reports code that requires `prism`, `tsort`, or `win32-registry`, which now have to be in the Gemfile, and `net-ftp` or `net-pop`, which Ruby no longer ships.
+- `security` suggests a fixed version that the Gemfile and the other gems allow if there is one, even if a lower one is fixed, too. It also considers `override "rack", version: ">= 3.1"` from Bundler 4.1, and tells if the fixed version needs a version of another gem that `bundle update` cannot reach. For a gem of Rails, it suggests `bundle update --conservative rails` if the Gemfile allows a better version, and names what limits `rails` otherwise.
+- `security`, `redundant`, and `missing` warn if the lockfile has no gems although the Gemfile has some, because they cannot check much then.
+- `version` knows 14 more gems whose features are part of Rails by now, such as `activerecord-trilogy-adapter`, `activerecord-explain-analyze`, `activerecord-enhancedsqlite3-adapter`, `redis-rails`, and `test_after_commit`.
 - `missing` finds code that works in development and in tests but fails in production, because the Gemfile has the gem only for these groups. For example, a model uses `HTTParty` or `has_ancestry`, but `httparty` or `ancestry` is in `group :test`. These findings are a `warning`. They need a lockfile, and projects with a gemspec are left out.
 - `scan --since origin/main` reports only findings that your changes since then can cause: about gems that you added, removed, or declared differently, gems that your code no longer uses, gems that production now lacks, and gems that a new version of Ruby or Rails replaces. In CI, a pull request no longer fails because of older findings.
 - `deprecated` reports gems that continue under another name and names the new one, such as `factory_bot` for `factory_girl`, `sentry-ruby` for `sentry-raven`, or `datadog` for `ddtrace`.
@@ -146,15 +56,16 @@ Version 0.7.0 was not published on RubyGems.org. If you upgrade from 0.6.0, its 
 - `--format gitlab` prints a Code Quality report, which GitLab shows in merge requests.
 - `--format sarif` prints a report that GitHub code scanning and other tools can import.
 - `licenses --all` includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.
-- `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, ISC, MPL-2.0, and WTFPL. Before, gems such as `standard` counted as unknown.
+- `license` and `licenses` read the license file of a gem whose gemspec declares no license, and recognize the texts of MIT, Apache-2.0, BSD, ISC, MPL-2.0, and WTFPL. The license stays unknown if the file differs from the standard text, for example because it also limits the use. Before, gems such as `standard` counted as unknown.
 - Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors.
 - `clean` names the backup file, and says to run `bundle install` if it did not do so itself.
+- `scan --ci --strict` also fails when a warning says that the scan is incomplete, for example because the advisories could not be downloaded.
 
 ### Faster
 
 - With RubyGems 3.5 or later, `license`, `licenses`, and `deprecated` look up gems that are not installed several times as fast. For these gems, `licenses` now shows the homepage of the version you use, not that of the latest one.
-- The first scan downloads several gems at the same time. With about 100 gems that are not installed, it takes about 10 seconds instead of 16.
-- Scans after the first one take between a third and two thirds less time. gemxray remembers what it found in the code of your gems and reads a gem again only after its files changed. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
+- The first scan takes much less time, which matters most in CI. gemxray downloads several gems at the same time, reads the code of your gems in several processes, and no longer downloads installed gems without Ruby code, such as `rails`, `sorbet-static`, and `grpc-tools`.
+- Scans after the first one take between a third and two thirds less time. gemxray remembers what it found in the code of your gems, and reads a gem again only when it is installed again. So it does not notice if you edit the code of an installed gem. Without a lockfile, it also remembers the latest versions for as long as `cache_ttl` says.
 
 ### Smaller cache
 
@@ -166,6 +77,10 @@ Version 0.7.0 was not published on RubyGems.org. If you upgrade from 0.6.0, its 
 - `unused` accepts gems that only load another gem into Rails, such as `dotenv-rails` and `rails_12factor`.
 - `unused` reads the code of gems that ship with Ruby, and of the few gems with an unusual load path, such as `php-serialize`. Before, it could not tell whether these are used.
 - A gem that another gem installs as well is only a `warning` if the project has an `Appraisals` file, because older versions of the other gem may not install it.
+- `unused` recognizes gems by a call that carries their name, such as `attr_encrypted :token` for `attr_encrypted`.
+- `unused` recognizes `azure-blob` in `config/storage.yml`, `charlock_holmes` by `detect_encoding`, `csv_shaper` by its templates, and `newrelic_rpm` by its configuration.
+- `unused` explains that `net-ssh` uses `ed25519`, `bcrypt_pbkdf`, and `x25519` when they are installed. `clean --auto-fix` no longer removes them.
+- `unused` recognizes the plugins of static sites: gems in `_config.yml` and in the `jekyll_plugins` and `nanoc` groups, and Middleman extensions and engines such as `activate :blog` and `set :markdown_engine, :redcarpet`.
 
 `unused` and `redundant` now find these uses of a gem:
 
@@ -192,7 +107,7 @@ They also inspect gems from public GitHub repositories that are not installed, a
 
 - database adapters when Active Record or Sequel is installed
 - `ed25519` when `ssh_data` is installed, and Markdown libraries such as `bluecloth` when YARD is installed
-- any gem when there is no Ruby code in the directory of the Gemfile, for example with `--gemfile gemfiles/rails.gemfile`
+- any gem when there is no Ruby code in the directory of the Gemfile
 - gems for which another gem looks with `defined?`, such as `elasticsearch` when Searchkick is installed, and `hiredis-client` when `redis-client` is
 - gems that install another gem which your code uses. For example, code that uses `Faraday` fails without `twilio-ruby` if no other gem installs `faraday`. `unused` names the other gem, so that you can add it to the Gemfile
 - gems with a command that someone may run by hand, such as `iodine`
@@ -218,6 +133,36 @@ Other analyzers:
 
 ### Fixed
 
+- Without a lockfile, gemxray sent the names of gems from a private server to RubyGems.org. Now it only looks up gems that come from there.
+- In a Gemfile with a quote that is not closed, gemxray also reads the gems after it.
+- `redundant` no longer reports a gem inside of a `source` block, because the entry decides where the gem comes from.
+- If `.ruby-version` names another version of Ruby than the lockfile, gemxray uses that of `.ruby-version`. Bundler can leave an older one in the lockfile after an update, so `missing` did not report gems such as `csv` that no longer come with Ruby.
+- In a repository with several projects, gemxray also finds a `.ruby-version` above the directory of the project.
+- `missing` also checks projects whose Gemfile has no gems.
+- A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.
+- `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.
+- `clean` no longer says that it removed a gem while a second entry stays, one that shares its line with other code or is in a file outside of the project.
+- `clean` and `pr` no longer edit a Gemfile that another one loads with `eval_gemfile` if it has a lockfile of its own, because that would no longer match.
+- `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
+- `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.
+- If the Gemfile has to change for a fix, `security` suggests a version that is safe for all gems that are released together. Before, it could suggest a version for `activerecord` that left `actionpack` vulnerable.
+- `unused` and `redundant` no longer ask you to remove entries with `force_ruby_platform: true` that choose the build of another gem's dependency.
+- When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away. For a finding with the severity `info`, such as a gem that another one installs but your code uses directly, it says to keep the entry if it is intentional.
+- With `--gemfile api/Gemfile`, the suggested commands work in the current directory: `bundle install --gemfile api/Gemfile` after `clean`, and `bundle update --gemfile api/Gemfile --conservative rack` for a vulnerable gem. Before, Bundler did not find the Gemfile, or used the one in the current directory.
+- `clean` no longer fails if the Gemfile has a comment that is not UTF-8.
+- When `gh` fails and `pr` uses the GitHub API instead, it finds the repository also if the address of `origin` ends with `/`, uses `ssh.github.com:443`, or has a name for one of several SSH keys, such as `git@github.com-work:owner/repo.git`.
+- `missing` reports the gem `nkf` for code with `require "kconv"`, which fails since Ruby 3.4 without that gem.
+- `version` reports `gem "set"` and `gem "pathname"` for Ruby 4.0 and later, too, where they are part of Ruby itself.
+- After a wrong option, gemxray names the command that lists the right ones, such as `gemxray help scan`, instead of printing the list of commands.
+- If the Gemfile declares a gem more than once, the report shows each reason only once.
+- `unused` also finds gems when the project lies in a directory of installed gems, such as one that `bundle open` shows, when the names come from a list such as `%w/jwt json/` or `"jwt json".split`, and when the only use is in a line of a longer string that starts with `#`, as in `# Made by #{Prawn::VERSION}` in a template for generated files.
+- With Bundler 4.1, `unused` no longer reports the plugins of Bundler in the Gemfile, as in `plugin "bundler-example"`, as a `danger`.
+- Text from elsewhere, such as a README that `deprecated` quotes or the name of a license, can no longer control the terminal or start a new line in the output.
+- `redundant` also considers `install_if`, `if`, and blocks such as `platforms :jruby do` or `group(:test) {` in a Gemfile that cannot be evaluated, and passes over the lines of strings and lists there.
+- `deprecated` finds notices below a title with a word such as "config" or a version, as in `# foo-config`, and notices such as "has been replaced by a new gem".
+- `clean` and `pr` can remove entries with a comment that ends with the word "do", as in `gem "rack" # not sure what to do`, and also remove empty blocks with a comment, as in `group :test do # tests`.
+- `security` no longer suggests `bundle update` for gems from Git or a local directory, because that cannot bring them to a fixed version.
+- gemxray stops asking GitHub when it answers that requests come too fast.
 - Without a working network, scans finish within about half a minute. Before, they could take hours behind a firewall that does not answer, and Ctrl-C did not always stop them on Ruby 4.0. gemxray now gives up on a server after a few failures in a row.
 - When a server answers with an error such as 502, gemxray asks once more. Before, a short disturbance caused a warning, which fails `scan --ci --strict`.
 - gemxray inspects gems that are not installed when it cannot write to the home directory, as in many containers. It then uses a temporary directory. Before, it only warned that these gems could not be downloaded.
@@ -262,14 +207,6 @@ Other analyzers:
 - `deprecated` quotes README notices without the brackets of links.
 - When `pr` pushed the branch but could not open the pull request, the error says how to go on.
 - When `unused` could not inspect a gem, it says that the gem may not be installed.
-
-## 0.7.0 (2026-12-25)
-
-- Add `scan --ci --strict`, which also fails when a warning says that the scan is incomplete, for example because the advisories could not be downloaded.
-- `unused` recognizes gems by a call that carries their name, such as `attr_encrypted :token` for `attr_encrypted`.
-- `unused` recognizes `azure-blob` in `config/storage.yml`, `charlock_holmes` by `detect_encoding`, `csv_shaper` by its templates, and `newrelic_rpm` by its configuration.
-- `unused` explains that `net-ssh` uses `ed25519`, `bcrypt_pbkdf`, and `x25519` when they are installed. `clean --auto-fix` no longer removes them.
-- `unused` recognizes the plugins of static sites: gems in `_config.yml` and in the `jekyll_plugins` and `nanoc` groups, and Middleman extensions and engines such as `activate :blog` and `set :markdown_engine, :redcarpet`.
 - `clean --auto-fix` no longer removes gems that a part of another gem requires without declaring them, such as `w3c_validators` for `nanoc-checking`.
 - `deprecated` quotes README notices without HTML tags.
 - `clean --comment` keeps the line endings of a Gemfile with CRLF.
