@@ -301,6 +301,14 @@ RSpec.describe GemXray::GemfileParser do
     expect(unpublished.call(%(source "https://rubygems.org"\ngem "rack"\nraise "x"\n))).to eq([])
   end
 
+  it "reads what it can of a Gemfile that Bundler cannot evaluate" do
+    entries = ->(gemfile) { with_project("Gemfile" => gemfile) { |dir| described_class.new(File.join(dir, "Gemfile")).parse.map { |entry| [entry.name, entry.groups] } } }
+
+    expect(entries.call(%(group :development,\n      :test do\n  gem "one"\nend\ngem "two"\nraise "x"\n))).to eq([["one", %i[development test]], ["two", []]])
+    # The quote that is not closed hides none of the lines after it.
+    expect(entries.call(%(gem "one"\ngem 'two\ngem "three"\n)).map(&:first)).to include("one", "three")
+  end
+
   it "treats mirrors of RubyGems.org like RubyGems.org" do
     published = lambda do |remote|
       lock = "GEM\n  remote: #{remote}\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"

@@ -80,6 +80,38 @@ RSpec.describe GemXray::Editors::GithubPr do
     end
   end
 
+  it "leaves out a lockfile that did not change or that Git ignores" do
+    with_repository do |pull_request, _dir|
+      stub_gh(pull_request, "https://example.test/pr/1\n")
+      allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!)
+
+      expect(pull_request.create([result("one", 2)])[:commits]).to eq(["chore: remove one from Gemfile"])
+    end
+
+    with_repository do |pull_request, dir|
+      git(dir, "switch", "main")
+      git(dir, "rm", "--cached", "Gemfile.lock")
+      File.write(File.join(dir, ".gitignore"), "Gemfile.lock\n")
+      git(dir, "add", ".gitignore")
+      git(dir, "commit", "-m", "ignore")
+      stub_gh(pull_request, "https://example.test/pr/1\n")
+      allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!) { File.write(File.join(dir, "Gemfile.lock"), "new\n") }
+
+      expect(pull_request.create([result("one", 2)])[:commits]).to eq(["chore: remove one from Gemfile"])
+      expect(File.read(File.join(dir, "Gemfile.lock"))).to eq("new\n")
+    end
+  end
+
+  it "says so when none of the gems could be removed" do
+    with_repository do |pull_request, dir|
+      expect { pull_request.create([result("absent", 2)], bundle_install: false) }
+        .to raise_error(GemXray::Error, /\Ano pull request was created\nabsent could not be removed safely; remove by hand\z/)
+      expect(git(dir, "status", "--short", "--branch")).to eq("## feature")
+      expect(git(dir, "branch", "--list", "gemxray/*")).to eq("")
+      expect(git(dir, "ls-remote", "--heads", "origin")).not_to include("gemxray/")
+    end
+  end
+
   it "leaves the repository as it was when bundle install fails" do
     with_repository do |pull_request, dir|
       allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!) do

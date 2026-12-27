@@ -108,8 +108,8 @@ module GemXray
       return block_start_at(lines, index) if lines[index].match?(LIMITING_BLOCK_START)
       return [lines[index]] unless gem_statement_start?(lines[index])
 
-      rest = lines.length - index
-      length = (1..rest).find { |count| syntax_complete?(lines[index, count].join) } || rest
+      # A quote that is not closed must not hide the gems after it.
+      length = (1..(lines.length - index)).find { |count| syntax_complete?(lines[index, count].join) } || 1
       lines[index, length]
     end
 
