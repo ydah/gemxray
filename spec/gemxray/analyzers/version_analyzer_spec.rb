@@ -120,6 +120,7 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
         expect(result).to have_attributes(gem_name: "tables", severity: :warning, type_label: "upgrade-blocked", cleanup_candidate?: false)
         expect(result.reasons.map(&:detail)).to eq(["tables 1.0.0 requires railties < 8, which rules out Rails 8.0", "installed through admin -> tables"])
         expect(result.suggestion).to eq("Update tables to 1.1.0, the lowest version that allows Rails 8.0; you can update it before the upgrade")
+        expect(report.call(rails_version: "8.0", whitelist: ["tables"]).results).to be_empty
         both = report.call(rails_version: "8.0", ruby_version: "4.0").results.first
         expect(both.reasons.map(&:detail)).to include("tables 1.0.0 requires Ruby >= 3.0, < 4, which rules out Ruby 4.0")
         expect(both.suggestion).to eq("Update tables to 2.0.0, the lowest version that allows Ruby 4.0 and Rails 8.0; you can update it before the upgrade")

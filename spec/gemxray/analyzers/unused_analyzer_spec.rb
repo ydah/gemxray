@@ -327,7 +327,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       result, = results = unused.call("app/assets/javascripts/application.js" => "//= require jquery\n//= require ./picker\nlet picker = 1\n", "public/a.js" => "'picker'")
       expect(results.map(&:gem_name)).to eq(["picker-rails"])
       expect(result.severity).to eq(:warning)
-      expect(result.reasons.first.detail).to include('none of the assets of the gem, such as "dots"')
+      expect(result.reasons.first.detail).to include('none of the assets of the gem, such as "dots"', "another gem may load them")
 
       [
         ["app/assets/javascripts/application.js", "//= require picker/core\n"], ["app/assets/stylesheets/a.css", " *= require picker/core\n"],
@@ -519,15 +519,16 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       stub_installed_gems({ "ostruct" => { "ostruct.rb" => "class Unrelated\nend\n" } })
       edge = GemXray::GemfileParser::DependencyEdge.new(name: "ostruct")
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
-        severity = lambda do |tree|
+        result = lambda do |tree|
           analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot(requires: Set.new(["host"])),
                                     stdgems_client: GemXray::StdgemsClient.new,
                                     dependency_resolver: GemXray::DependencyResolver.new(tree))
-          analyzer.analyze([build_gem_entry(name: "host"), build_gem_entry(name: "ostruct")]).first.severity
+          analyzer.analyze([build_gem_entry(name: "host"), build_gem_entry(name: "ostruct")]).first
         end
 
-        expect(severity.call({})).to eq(:warning)
-        expect(severity.call({ "host" => [edge] })).to eq(:danger)
+        unneeded = result.call({})
+        expect([unneeded.severity, unneeded.reasons.first.detail]).to match([:warning, include("it ships with Ruby")])
+        expect(result.call({ "host" => [edge] }).severity).to eq(:danger)
       end
     end
 
@@ -560,6 +561,8 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect([fork.severity, fork.reasons.first.detail]).to match([:info, include("replaces the source of a dependency of host")])
         pin = result.call({ "host" => [edge] }, version: "< 2")
         expect([pin.severity, pin.reasons.first.detail]).to match([:info, include("limits the version of a dependency of host")])
+        build = result.call({ "host" => [edge] }, options: { force_ruby_platform: true })
+        expect([build.severity, build.reasons.first.detail]).to match([:info, include("chooses the build of a dependency of host")])
         expect(result.call({}, version: "< 2").severity).to eq(:danger)
         expect(result.call({}, version: "< 2", locked_versions: {}).reasons.first.detail).to include("only a lockfile shows")
         expect(result.call({}, locked_versions: {}).severity).to eq(:danger)
