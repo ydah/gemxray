@@ -111,6 +111,16 @@ RSpec.describe GemXray::ChangedGems do
 
       expect(changed_since(dir, "HEAD").names).to contain_exactly("old", "added")
     end
+
+    gemspec = %(Gem::Specification.new { |s| s.name = "own"; s.version = "1.0.0"; s.add_dependency "same" }\n)
+    lock = "PATH\n  remote: core\n  specs:\n    own (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  own!\n"
+    with_project("Gemfile" => %(gemspec path: "core"\n), "Gemfile.lock" => lock, "core/own.gemspec" => gemspec) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      File.write(File.join(dir, "core/own.gemspec"), gemspec.sub("same", "new"))
+
+      expect(changed_since(dir, "HEAD").names).to contain_exactly("same", "new")
+    end
   end
 
   it "selects findings of changed gems and of gems that a changed gem makes redundant" do

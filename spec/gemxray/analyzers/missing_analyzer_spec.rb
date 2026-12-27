@@ -97,6 +97,54 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile')
   end
 
+  it "looks at each gem that the Gemfile loads from a directory" do
+    lock = <<~LOCK
+      PATH
+        remote: cli
+        specs:
+          tidy-cli (1.0.0)
+            tidy
+
+      PATH
+        remote: core
+        specs:
+          tidy (1.0.0)
+            web
+
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          csv (3.3.0)
+          paint (1.0.0)
+          web (1.0.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        csv
+        paint
+        tidy!
+        tidy-cli!
+    LOCK
+    gemspec = lambda do |name, dependency|
+      %(Gem::Specification.new { |spec| spec.name = "#{name}"; spec.version = "1.0.0"; spec.files = Dir["lib/**/*.rb"]; spec.add_dependency "#{dependency}" }\n)
+    end
+    stub_installed_gems("paint" => { "paint.rb" => "" }, "web" => { "web.rb" => "" })
+    files = { "Gemfile" => %(gemspec path: "core"\ngemspec path: "cli"\ngem "csv"\ngem "paint"\n), "Gemfile.lock" => lock,
+              "core/tidy.gemspec" => gemspec.call("tidy", "web"), "cli/tidy-cli.gemspec" => gemspec.call("tidy-cli", "tidy") }
+    details = ->(code) { scan(files.merge(code)).to_h { |result| [result.gem_name, result.reasons.map(&:detail)] } }
+
+    expect(details.call("core/lib/tidy.rb" => %(require "web"\n), "cli/lib/tidy/cli.rb" => %(require "tidy"\nrequire "web"\n))).to be_empty
+    expect(details.call("core/lib/tidy.rb" => %(require "csv"\n), "cli/lib/tidy/cli.rb" => %(require "csv"\nrequire "paint"\n))).to eq(
+      "csv" => ["core/lib/tidy.rb", "cli/lib/tidy/cli.rb"].zip(["core/tidy.gemspec", "cli/tidy-cli.gemspec"]).map do |path, file|
+        %(#{path} requires "csv", which Ruby 3.4 does not include and #{file} does not declare)
+      end,
+      "paint" => ['cli/lib/tidy/cli.rb requires "paint", which only the Gemfile installs and cli/tidy-cli.gemspec does not declare']
+    )
+    expect(details.call("cli/spec/cli_spec.rb" => %(require "csv"\nrequire "paint"\n), "lib/tidy.rb" => %(require "paint"\n))).to be_empty
+  end
+
   it "reports gems that the code of a gem always loads, but its gemspec does not declare" do
     stub_installed_gems("web" => { "web.rb" => "" }, "table" => { "table.rb" => "" }, "text" => { "text.rb" => "", "shared.rb" => "" }, "tool" => { "tool.rb" => "", "shared.rb" => "" })
     lock = <<~LOCK

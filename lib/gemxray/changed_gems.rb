@@ -145,8 +145,11 @@ module GemXray
       end
     end
 
+    def parser
+      @parser ||= GemfileParser.new(config.gemfile_path)
+    end
+
     def changed_declarations
-      parser = GemfileParser.new(config.gemfile_path)
       files = [config.gemfile_path, *parser.parse.filter_map(&:gemfile_path)].uniq
       now = declarations(files.map { |path| File.read(path, encoding: "utf-8") })
       earlier_files = files.to_h { |path| [path, earlier(path)] }
@@ -182,8 +185,7 @@ module GemXray
     end
 
     def changed_in_gemspecs
-      Dir.glob("*.gemspec", base: config.project_root).flat_map do |name|
-        path = File.join(config.project_root, name)
+      (Dir.glob("#{config.project_root}/*.gemspec") | parser.own_gemspecs.values).flat_map do |path|
         now, before = [File.read(path, encoding: "utf-8"), earlier(path)].map do |content|
           content.scrub.lines.grep_v(/\A\s*#/).join.scan(CodeScanner::GEMSPEC_DEPENDENCY_PATTERN).flatten
         end

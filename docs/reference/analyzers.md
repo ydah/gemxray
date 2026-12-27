@@ -51,7 +51,7 @@ Reports a gem that another entry in the Gemfile already installs as a dependency
   └─ already installed as a dependency of rails (rails -> actionpack -> nokogiri)
 ```
 
-If your project is a gem, an entry in the Gemfile for a dependency that the gemspec already declares is redundant, too.
+If your project is a gem, an entry in the Gemfile for a dependency that the gemspec already declares is redundant, too. The same goes for gems in directories that the Gemfile loads with `gemspec path: "core"`.
 
 **Severity.** `warning`, or `info` when you may have added the entry on purpose: it has a version requirement or one that the Gemfile chooses with code, such as `ENV["RACK_VERSION"]`, or your code uses the gem directly and nothing else in the project lists it. An entry that takes the gem from Git, a local directory, or another source is not redundant.
 
@@ -98,7 +98,7 @@ Some code uses such a library without a `require`, because another gem used to l
 
 It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 dropped. Methods such as `CGI.escape` still work without the gem.
 
-If your project is a gem, its gemspec has to declare such a library, because an entry in the Gemfile does not help those who install your gem. gemxray therefore also reports code in `app` or `lib` that needs a library that only the Gemfile lists. For all other gems, it reports a `require` in the files that your gem always loads, starting with `lib/<name of the gem>.rb`. Only a `require` that always runs counts, so gemxray passes over files that only some users load, and a `require` in a method, under a condition, or before `rescue LoadError`. If the gemspec lists its `files`, code that is not among them, such as a task for developers, does not count either.
+If your project is a gem, its gemspec has to declare such a library, because an entry in the Gemfile does not help those who install your gem. gemxray therefore also reports code in `app` or `lib` that needs a library that only the Gemfile lists. For all other gems, it reports a `require` in the files that your gem always loads, starting with `lib/<name of the gem>.rb`. Only a `require` that always runs counts, so gemxray passes over files that only some users load, and a `require` in a method, under a condition, or before `rescue LoadError`. If the gemspec lists its `files`, code that is not among them, such as a task for developers, does not count either. If the Gemfile loads gems from directories, as in `gemspec path: "core"`, gemxray looks at each of them.
 
 Finally, it reports gems that your application uses, but that the Gemfile only has in the groups `development` and `test`. Such code passes all tests and fails after the deployment.
 

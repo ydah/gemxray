@@ -14,6 +14,7 @@
 - `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem. Both checks skip code that is not among the `files` of the gemspec.
 - The suggestions of `missing` name the gemspec that lacks the dependency, also that of a gem in the project that the Gemfile uses with `path:`.
 - If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs.
+- These checks of the gemspec, and `scan --since`, also cover projects with several gems, whose Gemfile has lines such as `gemspec path: "core"`.
 - Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
 - `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`. Before, `unused` had no code to look at and warned about every gem that it could not explain otherwise.
 - `gemfile_locations` in JSON and YAML lists all entries of a gem that the Gemfile declares more than once.

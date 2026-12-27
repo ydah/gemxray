@@ -33,7 +33,13 @@ module GemXray
                             (?:/|\.rb\z)|_(?:spec|test)\.rb\z|/(?:spec|test|rails)_helper\.rb\z}x.freeze
       CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
 
-      Gemspec = Struct.new(:file, :name, :files, :installed)
+      Gemspec = Struct.new(:file, :name, :directory, :files, :installed) do
+        # Whether those who install the gem get this file.
+        def ships?(path)
+          location = path.delete_prefix("#{directory}/")
+          location != path && location.start_with?(*SHIPPED_PATHS) && (files.empty? || files.include?(location))
+        end
+      end
 
       def initialize(**)
         super
@@ -42,7 +48,10 @@ module GemXray
 
       def analyze(gems)
         locked = gemfile_parser.locked_versions
-        locked.empty? ? [] : missing_from_bundle(locked) + missing_in_gemspec(locked) + undeclared_in_gemspec(locked) + missing_in_production(gems)
+        return [] if locked.empty?
+
+        in_gemspecs = gemspecs.flat_map { |gemspec| missing_in_gemspec(gemspec, locked) + undeclared_in_gemspec(gemspec, locked) }
+        missing_from_bundle(locked) + in_gemspecs + missing_in_production(gems)
       end
 
       private
@@ -63,16 +72,14 @@ module GemXray
       end
 
       # The Gemfile lists these gems, but those who install the gem of this project do not get them.
-      def missing_in_gemspec(locked)
-        return [] unless gemspec
-
+      def missing_in_gemspec(gemspec, locked)
         ruby_version = gemfile_parser.ruby_version
         names = stdgems_client.bundled_gems_for(ruby_version) + stdgems_client.dropped_gems_for(ruby_version) - TOOLS - gemspec.installed.to_a
         (names & locked.keys).filter_map do |name|
           next if config.whitelisted?(name) || config.ignore_gem?(name)
 
-          feature, path = required_library(name, only: ->(file) { shipped?(file) && !independent?(file) })
-          usage, path = library_call(name, only: method(:shipped?)) unless feature
+          feature, path = required_library(name, only: ->(file) { gemspec.ships?(file) && !independent?(file) })
+          usage, path = library_call(name, only: gemspec.method(:ships?)) unless feature
           next unless path
 
           problem = feature ? "requires \"#{feature}\"" : "uses #{usage}"
@@ -82,12 +89,10 @@ module GemXray
 
       # Other gems that only the Gemfile installs. Many files are for those who have such a gem, as in "require 'tidy/rspec'",
       # so only what the gem always loads counts.
-      def undeclared_in_gemspec(locked)
-        return [] unless gemspec
-
+      def undeclared_in_gemspec(gemspec, locked)
         # The names settle most of them, so that no other gem has to be inspected or even downloaded.
         known = (gemspec.installed.to_a + default_gems).flat_map { |name| [name, name.tr("-", "/")] }.to_set
-        requires = always_loaded_files.flat_map do |path|
+        requires = always_loaded_files(gemspec).flat_map do |path|
           features = plain_requires(path).filter_map { |method, feature| feature if method == "require" }
           features.reject { |feature| prefixes_of(feature, "/").any? { |prefix| known.include?(prefix) } }.map { |feature| [feature, path] }
         end
@@ -110,8 +115,8 @@ module GemXray
       end
 
       # The files that "require 'tidy'" loads, as far as the names are plain strings.
-      def always_loaded_files
-        root = "#{config.project_root}/lib"
+      def always_loaded_files(gemspec)
+        root = "#{gemspec.directory}/lib"
         queue = [gemspec.name, gemspec.name.tr("-", "/")].uniq.map { |name| "#{root}/#{name}.rb" }.select { |path| File.file?(path) }
         loaded = queue.to_set
         until queue.empty?
@@ -156,17 +161,17 @@ module GemXray
         end
       end
 
-      # The gemspec of the project, and what comes with its gem. With several gems, nobody knows whose code a file is.
-      def gemspec
-        return @gemspec if defined?(@gemspec)
+      # The gemspecs of the project, and what comes with their gems. With several gems in a directory, nobody knows whose code a file is.
+      def gemspecs
+        @gemspecs ||= gemfile_parser.own_gemspecs.group_by { |_name, path| File.dirname(path) }.filter_map do |directory, own|
+          next unless own.one? && Dir.glob("*.gemspec", base: directory).one?
 
-        files = Dir.glob("*.gemspec", base: config.project_root)
-        own = gemfile_parser.own_gems
-        return @gemspec = nil unless files.one? && own.one?
-
-        # The lockfile does not have the dependencies that were just added.
-        declared = read("#{config.project_root}/#{files.first}").scan(RUNTIME_DEPENDENCY_PATTERN).flatten
-        @gemspec = Gemspec.new(files.first, own.first, gemfile_parser.files_of(own.first), dependency_resolver.installed_by(own + declared) | declared)
+          name, path = own.first
+          # The lockfile does not have the dependencies that were just added.
+          declared = read(path).scan(RUNTIME_DEPENDENCY_PATTERN).flatten
+          installed = dependency_resolver.installed_by([name] + declared) | declared
+          Gemspec.new(path.delete_prefix("#{config.project_root}/"), name, directory, gemfile_parser.files_of(name), installed)
+        end
       end
 
       # "components/billing/lib/billing.rb" belongs to components/billing/billing.gemspec, if the Gemfile uses that.
@@ -174,11 +179,6 @@ module GemXray
         directory = location[%r{\A(.+?)/(?:#{SHIPPED_PATHS.join('|')})}, 1]
         files = directory ? Dir.glob("#{directory}/*.gemspec", base: config.project_root) : []
         files.first if files.one? && gemfile_parser.local?(GemEntry.new(name: File.basename(files.first, ".gemspec")))
-      end
-
-      def shipped?(path)
-        location = path.delete_prefix("#{config.project_root}/")
-        location.start_with?(*SHIPPED_PATHS) && (gemspec.files.empty? || gemspec.files.include?(location))
       end
 
       # Development and tests load these gems, so the code only fails after it was deployed.
@@ -388,7 +388,8 @@ module GemXray
         location = path.delete_prefix("#{config.project_root}/")
         detail = "#{location} #{problem} and #{lacking}"
         suggestion = "Consider adding gem \"#{name}\" to Gemfile"
-        if gemspec && shipped?(path) && !TOOLS.include?(name)
+        gemspec = gemspecs.find { |candidate| candidate.ships?(path) } unless TOOLS.include?(name)
+        if gemspec
           suggestion = "Consider adding the dependency \"#{name}\" to #{gemspec.file}, because those who install your gem need it, too"
         elsif (file = gemspec_of_component(location))
           suggestion = "Consider adding the dependency \"#{name}\" to #{file}"

@@ -207,21 +207,29 @@ module GemXray
       source.is_a?(Bundler::Source::Path) && !source.is_a?(Bundler::Source::Git)
     end
 
-    # The gems whose gemspecs are in the directory of the project. With "path '.'", Bundler also finds those in directories.
     def own_gems
+      own_gemspecs.keys
+    end
+
+    # Maps the gems that this project develops to the paths of their gemspecs. The Gemfile loads them with "gemspec", or they are in the
+    # directory of the project. With "path '.'", Bundler also finds those in directories.
+    def own_gemspecs
+      parse
       root = self.class.project_root_for(gemfile_path)
-      names = Dir.glob("#{root}/*.gemspec").flat_map do |path|
-        [File.basename(path, ".gemspec"), *File.read(path, encoding: "utf-8").scrub.scan(/\.name\s*=\s*["']([\w.-]+)["']/).flatten]
+      named = Dir.glob("#{root}/*.gemspec").flat_map do |path|
+        names = [File.basename(path, ".gemspec"), *File.read(path, encoding: "utf-8").scrub.scan(/\.name\s*=\s*["']([\w.-]+)["']/).flatten]
+        names.map { |name| [name, path] }
       end
-      (locked_specs.keys & names).select do |name|
+      in_root = named.to_h.slice(*locked_specs.keys).select do |name, _path|
         local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, File.dirname(gemfile_path)) == root
       end
+      in_root.merge(@loaded_gemspecs.to_a.to_h { |spec| [spec.name, File.expand_path(spec.loaded_from)] }.slice(*locked_specs.keys))
     end
 
     # What the gemspec says to publish, relative to its directory. Empty if that is not known.
     def files_of(own_gem)
       parse
-      @gem_files&.fetch(own_gem, nil) || []
+      @loaded_gemspecs.to_a.find { |spec| spec.name == own_gem }&.files || []
     end
 
     def from_git?(gem_entry)
@@ -317,8 +325,8 @@ module GemXray
     def bundler_dependencies
       dsl = evaluate_gemfile(calls: @calls = {})
       @overrides = dsl.overrides if dsl.respond_to?(:overrides)
-      @gem_files = dsl.gemspecs.to_h { |spec| [spec.name, spec.files] }
-      own_names = @gem_files.keys
+      @loaded_gemspecs = dsl.gemspecs
+      own_names = @loaded_gemspecs.map(&:name)
       # Since Bundler 4.1, plugins are dependencies as well. Bundler itself uses them.
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) || (dependency.respond_to?(:plugin?) && dependency.plugin?) }
     rescue StandardError => e
