@@ -21,6 +21,11 @@ module GemXray
       File.basename(gemfile_path) == "gems.rb" ? gemfile_path.sub(/\.rb\z/, ".locked") : "#{gemfile_path}.lock"
     end
 
+    # Appraisal and others keep more Gemfiles, such as gemfiles/rails_8.gemfile, for the code in the directory above.
+    def self.project_root_for(path)
+      path.match?(%r{/gemfiles/[^/]+\.gemfile(?:\.lock)?\z}) ? File.expand_path("../..", path) : File.dirname(path)
+    end
+
     # Bundler takes the paths in a lockfile for relative to the Gemfile of the current directory, and fails if there is none.
     def self.parse_lockfile(content, gemfile_path)
       return Bundler::LockfileParser.new(content) if ENV.key?("BUNDLE_GEMFILE")
@@ -201,14 +206,14 @@ module GemXray
       source.is_a?(Bundler::Source::Path) && !source.is_a?(Bundler::Source::Git)
     end
 
-    # The gems whose gemspecs are next to the Gemfile. With "path '.'", Bundler also finds those in directories.
+    # The gems whose gemspecs are in the directory of the project. With "path '.'", Bundler also finds those in directories.
     def own_gems
-      root = File.dirname(File.expand_path(gemfile_path))
+      root = self.class.project_root_for(gemfile_path)
       names = Dir.glob("#{root}/*.gemspec").flat_map do |path|
         [File.basename(path, ".gemspec"), *File.read(path, encoding: "utf-8").scrub.scan(/\.name\s*=\s*["']([\w.-]+)["']/).flatten]
       end
       (locked_specs.keys & names).select do |name|
-        local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, root) == root
+        local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, File.dirname(gemfile_path)) == root
       end
     end
 
@@ -278,7 +283,7 @@ module GemXray
     def version_file_ruby
       { ".ruby-version" => /\A\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/, ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/ }
         .each do |name, pattern|
-          path = File.join(File.dirname(lockfile_path), name)
+          path = File.join(self.class.project_root_for(lockfile_path), name)
           version = File.read(path)[pattern, 1] if File.file?(path)
           return version if version
         end

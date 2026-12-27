@@ -141,7 +141,7 @@ Prints the list of commands. `--help` and `-h` do the same. `gemxray help scan` 
 
 | Option | Description |
 | --- | --- |
-| `-g`, `--gemfile PATH` | Gemfile to analyze. Its directory becomes the project directory, so gemxray only reads the code in it. The default is `Gemfile`, or `gems.rb` if there is no `Gemfile`. In a Git repository, gemxray also looks in the directories above the current one. |
+| `-g`, `--gemfile PATH` | Gemfile to analyze. Its directory becomes the project directory, so gemxray only reads the code in it. For `gemfiles/*.gemfile`, as Appraisal creates them, it is the directory above `gemfiles`. The default is `Gemfile`, or `gems.rb` if there is no `Gemfile`. In a Git repository, gemxray also looks in the directories above the current one. |
 | `--config PATH` | Settings file to use instead of `.gemxray.yml` in the current directory or next to the Gemfile. |
 | `--only LIST` | Run only these [analyzers](../analyzers/), separated by commas. This also runs an analyzer that the settings turn off. |
 | `--except LIST` | Run all analyzers but these. |

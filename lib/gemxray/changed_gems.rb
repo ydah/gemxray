@@ -111,12 +111,16 @@ module GemXray
       Dir.mktmpdir("gemxray") do |directory|
         root = File.join(directory, directory_in_repository).chomp("/")
         FileUtils.mkdir_p(root)
-        version_files = [File.basename(config.lockfile_path), ".ruby-version", ".tool-versions"]
+        version_files = [config.lockfile_path.delete_prefix("#{config.project_root}/"), ".ruby-version", ".tool-versions"]
         copy_earlier(changed_files("DMT") | version_files.map { |name| "#{directory_in_repository}#{name}" }, directory)
         # Without an earlier version, for example because Git ignores the file, nothing tells that it changed.
         version_files.each do |name|
           current = File.join(config.project_root, name)
-          FileUtils.cp(current, root) if File.file?(current) && !File.exist?(File.join(root, name))
+          copy = File.join(root, name)
+          next if !File.file?(current) || File.exist?(copy)
+
+          FileUtils.mkdir_p(File.dirname(copy))
+          FileUtils.cp(current, copy)
         end
         yield config.in_directory(root)
       end

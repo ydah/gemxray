@@ -60,17 +60,32 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
 
     it "is not certain when there is no code next to the Gemfile" do
       stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
-      files = { "gemfiles/rails.gemfile" => %(gem "fancy"\n), "gemfiles/rails.gemfile.lock" => "GEM\n  specs:\n    fancy (1.0.0)\n", "lib/a.rb" => "Fancy.call\n" }
+      files = { "ci/rails.gemfile" => %(gem "fancy"\n), "ci/rails.gemfile.lock" => "GEM\n  specs:\n    fancy (1.0.0)\n", "lib/a.rb" => "Fancy.call\n" }
       scan = lambda do |extra|
         with_project(files.merge(extra)) do |dir|
-          GemXray::Scanner.new(build_config(dir, only: ["unused"], gemfile_path: File.join(dir, "gemfiles/rails.gemfile"))).run.results.first
+          GemXray::Scanner.new(build_config(dir, only: ["unused"], gemfile_path: File.join(dir, "ci/rails.gemfile"))).run.results.first
         end
       end
 
       expect(scan.call({}).reasons.first.detail).to include("no Ruby code in the directory of the Gemfile")
-      expect(scan.call({ "gemfiles/.github/scripts/a.rb" => "puts 1\n" }).reasons.first.detail).to include("no Ruby code in the directory of the Gemfile")
+      expect(scan.call({ "ci/.github/scripts/a.rb" => "puts 1\n" }).reasons.first.detail).to include("no Ruby code in the directory of the Gemfile")
       expect(scan.call({}).severity).to eq(:warning)
-      expect(scan.call("gemfiles/a.rb" => "").severity).to eq(:danger)
+      expect(scan.call("ci/a.rb" => "").severity).to eq(:danger)
+    end
+
+    it "reads the project above a directory with the Gemfiles of Appraisal" do
+      stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+      lock = "PATH\n  remote: ..\n  specs:\n    tidy (1.0.0)\n      fancy\n\nGEM\n  specs:\n    fancy (1.0.0)\n\nDEPENDENCIES\n  fancy\n  tidy!\n"
+      files = { "gemfiles/rails.gemfile" => %(gemspec path: ".."\ngem "fancy"\n), "gemfiles/rails.gemfile.lock" => lock, "lib/tidy.rb" => %(require "fancy"\n),
+                "tidy.gemspec" => %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.add_dependency "fancy" }\n) }
+      with_project(files) do |dir|
+        config = build_config(dir, only: %w[unused redundant], gemfile_path: File.join(dir, "gemfiles/rails.gemfile"))
+        result, *others = GemXray::Scanner.new(config).run.results
+
+        expect(others).to be_empty
+        expect(result.reasons.map(&:detail)).to eq(["the gemspec of tidy already declares it"])
+        expect(config.in_directory("/copy")).to have_attributes(gemfile_path: "/copy/gemfiles/rails.gemfile", project_root: "/copy")
+      end
     end
 
     it "is not certain while the code of a submodule is missing" do

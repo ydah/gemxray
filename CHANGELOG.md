@@ -10,6 +10,7 @@
 - `unused` and `redundant` no longer ask you to remove entries with `force_ruby_platform: true` that choose the build of another gem's dependency.
 - `redundant` no longer reports development dependencies in a gemspec, because the Gemfile has no entry to remove.
 - If the Gemfile declares a gem more than once, the report shows each reason only once.
+- `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`. Before, `unused` had no code to look at and warned about every gem that it could not explain otherwise.
 - `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
 - `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.
 - Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
