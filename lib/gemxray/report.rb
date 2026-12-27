@@ -32,6 +32,16 @@ module GemXray
       "bundle update --conservative #{names.sort.join(' ')}" if names.length > 1
     end
 
+    # The gems whose versions the Gemfile has to change or limit for the other fixes. A few of them often hold back many.
+    def held_back_by
+      advice = results.select { |result| result.reasons.any? { |reason| reason.type == :security_vulnerability } }.to_h { |result| [result.gem_name, result.advice.to_s] }
+      names = advice.map do |gem_name, text|
+        own = text.match?(/has to change too: (?:.*, )?the Gemfile \(/) ? [gem_name] : []
+        own + text.scan(/the entry of (\S+) in the Gemfile|limit (\S+) in the Gemfile, too|needs (\S+)(?:(?!needs ).)*?, but the Gemfile requires/).flatten.compact
+      end
+      names.count(&:any?) > 1 ? names.flatten.uniq.sort : []
+    end
+
     def to_h
       {
         version: version,

@@ -272,6 +272,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         other
         rails
     LOCK
+    held_back = []
     suggestions = lambda do |rails|
       files = { "Gemfile" => %(source "https://rubygems.org"\ngem "other"\n#{rails}\n), "Gemfile.lock" => lock }
       { "activerecord" => ["~> 6.1.7", ">= 7.1.5"], "actionpack" => [">= 8.0.5"], "other" => [">= 9"] }.each.with_index(1) do |(name, versions), number|
@@ -281,7 +282,9 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         config = build_config(project_dir, only: ["security"], security: { advisory_db_path: File.join(project_dir, "advisory-db") })
         allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new)
         allow(http).to receive_messages(close: nil, failure_messages: [])
-        GemXray::Scanner.new(config).run.results.to_h { |result| [result.gem_name, result.suggestion[/to (.*?)[:;]/, 1]] }
+        report = GemXray::Scanner.new(config).run
+        held_back << report.held_back_by
+        report.results.to_h { |result| [result.gem_name, result.suggestion[/to (.*?)[:;]/, 1]] }
       end
     end
 
@@ -289,6 +292,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(suggestions.call(%(gem "rails", "6.1.3"))).to eq(
       "activerecord" => "8.0.5, #{lowest} in the gems that are released with it", "actionpack" => "8.0.5, #{lowest}", "other" => "9, #{lowest}"
     )
+    expect(held_back.last).to eq(["rails"])
     expect(suggestions.call(%(gem "rails", "~> 6.1.3"))).to include("activerecord" => "6.1.7, #{lowest}")
   end
 

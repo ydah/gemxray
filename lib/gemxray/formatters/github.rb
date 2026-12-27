@@ -33,8 +33,9 @@ module GemXray
         table = rows.empty? ? ["No issues found."] : ["| Severity | Gem | Line | Finding |", "| --- | --- | --- | --- |", *rows]
         warnings = report.warnings.flat_map { |warning| ["", "> Warning: #{markdown(warning)}"] }
         update = ["", "To fix the vulnerabilities that need no other change:", "", "```", report.update_command, "```"] if report.update_command
+        held_back = ["", "To fix the vulnerabilities that need a change to the Gemfile, start with the versions of: #{markdown(report.held_back_by.join(', '))}"] if report.held_back_by.any?
 
-        ["## gemxray", "", *table, *update, *warnings].join("\n") << "\n"
+        ["## gemxray", "", *table, *update, *held_back, *warnings].join("\n") << "\n"
       end
 
       private

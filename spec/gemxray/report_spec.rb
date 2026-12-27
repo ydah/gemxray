@@ -28,6 +28,31 @@ RSpec.describe GemXray::Report do
     )
   end
 
+  describe "#held_back_by" do
+    it "names what the Gemfile has to change for the other fixes" do
+      advice = {
+        "actionpack" => "Update actionpack to 8.0.5; it also needs loofah ~> 2.25, >= 2.25.3, which needs nokogiri >= 1.19.5, but the Gemfile requires ~> 1.13.0; " \
+                        "what requires an older version has to change too: the entry of rails in the Gemfile (~> 6.1.3)",
+        "puma" => "Update puma to 7.2.4; what requires an older version has to change too: the Gemfile (~> 5.0)",
+        "sidekiq" => "Update sidekiq to 6.5.10; it also needs redis >= 4.5.0, < 5, but 6.1.1 is locked, so limit redis in the Gemfile, too",
+        "store" => "Update store to 2.0: bundle update --conservative store",
+        "deep" => "Update deep to 2.0; what requires an older version has to change too: parent (< 2)"
+      }
+      report = lambda do |names, type = :security_vulnerability|
+        results = names.map do |name|
+          GemXray::Result.new(gem_name: name, suggestion: advice.fetch(name), reasons: [GemXray::Result::Reason.new(type: type, detail: "x", severity: :danger)])
+        end
+        described_class.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "", results: results)
+      end
+
+      expect(report.call(advice.keys).held_back_by).to eq(%w[nokogiri puma rails redis])
+      line = "To fix the vulnerabilities that need a change to the Gemfile, start with the versions of: nokogiri, puma, rails, redis"
+      expect(GemXray::Formatters::Terminal.new.render(report.call(advice.keys)).lines.last).to eq(line)
+      expect(report.call(%w[puma store deep]).held_back_by).to be_empty
+      expect(report.call(advice.keys, :upgrade_blocked).held_back_by).to be_empty
+    end
+  end
+
   describe "#summary" do
     it "counts results by severity" do
       summary = report.summary
