@@ -61,6 +61,26 @@ module GemXray
       http.close
     end
 
+    # Tells what keeps the gem from being reported as unused. Returns nil if it is not installed.
+    def explain(gem_name)
+      gemfile_parser.expose_bundle
+      @config = config.ignoring(gemfile_parser.ignored_analyzers)
+      gems = gemfile_parser.parse
+      gem_entry = (gems + gemfile_parser.dependency_entries(gems)).find { |entry| entry.name == gem_name }
+      return unless gem_entry
+
+      finder = UsageFinder.new(**dependencies_of_analyzers)
+      explanation = finder.explain(gem_entry, gems)
+      explanation.warnings = config.warnings + gemfile_parser.warnings + gem_metadata_resolver.warnings + http.failure_messages
+      explanation
+    ensure
+      http.close
+    end
+
+    def installed_gems
+      gemfile_parser.parse.map(&:name) | gemfile_parser.locked_versions.keys
+    end
+
     # For code or versions that are not those of the Gemfile, such as earlier ones.
     def names_found_by(type, gemfile_parser, gems)
       @gemfile_parser = gemfile_parser
@@ -91,22 +111,20 @@ module GemXray
       if selected.intersect?(%i[unused redundant missing])
         code_snapshot = CodeScanner.new(config, gem_names: gemfile_parser.parse.map(&:name)).scan
       end
-      dependency_resolver = DependencyResolver.new(gemfile_parser.dependency_tree)
-      stdgems_client = StdgemsClient.new
-      rails_knowledge = RailsKnowledge.new
+      shared = dependencies_of_analyzers
+      selected.map { |type| ANALYZERS.fetch(type).new(code_snapshot: code_snapshot, **shared) }
+    end
 
-      selected.map do |type|
-        ANALYZERS.fetch(type).new(
-          config: config,
-          gemfile_parser: gemfile_parser,
-          code_snapshot: code_snapshot,
-          dependency_resolver: dependency_resolver,
-          stdgems_client: stdgems_client,
-          rails_knowledge: rails_knowledge,
-          gem_metadata_resolver: gem_metadata_resolver,
-          http: http
-        )
-      end
+    def dependencies_of_analyzers
+      {
+        config: config,
+        gemfile_parser: gemfile_parser,
+        dependency_resolver: DependencyResolver.new(gemfile_parser.dependency_tree),
+        stdgems_client: StdgemsClient.new,
+        rails_knowledge: RailsKnowledge.new,
+        gem_metadata_resolver: gem_metadata_resolver,
+        http: http
+      }
     end
 
     def selected_analyzers

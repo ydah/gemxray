@@ -64,12 +64,16 @@ module GemXray
     end
 
     def names_in(path)
-      content = File.read(path, encoding: "utf-8").scrub
+      content = read(path)
       names = [DIRECTIVE_PATTERN, IMPORT_PATTERN, STRING_PATTERN].flat_map { |pattern| content.scan(pattern).flatten }
       listed = content.scan(LIST_PATTERN).flatten.flat_map(&:split) + content.scan(TAG_PATTERN).flatten.flat_map { |arguments| arguments.scan(/:(\w+)/).flatten }
       (names + listed).uniq.map { |name| self.class.name_of(name.sub(%r{\A~?/?}, "").sub(%r{(?:/\**)+\z}, "")) }
     rescue SystemCallError
       []
+    end
+
+    def read(path)
+      File.read(path, encoding: "utf-8").scrub
     end
   end
 end

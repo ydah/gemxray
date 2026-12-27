@@ -10,6 +10,7 @@
 
 ### Added
 
+- `gemxray why redis` shows where your code uses a gem, and which gems need it. It tells why `unused` does not report the gem, and helps before you remove one.
 - If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them.
 - `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem. If your gem uses Zeitwerk, these are all files that its loader does not leave out. Both checks skip code that is not among the `files` of the gemspec.
 - The suggestions of `missing` name the gemspec that lacks the dependency, also that of a gem in the project that the Gemfile uses with `path:`.

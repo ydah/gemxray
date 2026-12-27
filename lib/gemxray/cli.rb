@@ -7,7 +7,7 @@ module GemXray
     include Concurrent
 
     HelpRequested = Class.new(StandardError)
-    COMMANDS = %w[scan clean pr licenses init version help].freeze
+    COMMANDS = %w[scan clean pr why licenses init version help].freeze
 
     def self.start(argv = ARGV, out: $stdout, err: $stderr, stdin: $stdin)
       new(argv, out: out, err: err, stdin: stdin).run
@@ -27,6 +27,7 @@ module GemXray
       when "scan" then run_scan(@argv)
       when "clean" then run_clean(@argv)
       when "pr" then run_pr(@argv)
+      when "why" then run_why(@argv)
       when "licenses" then run_list_licenses(@argv)
       when "init" then run_init(@argv)
       when "version"
@@ -203,6 +204,24 @@ module GemXray
       0
     end
 
+    def run_why(argv)
+      options = {}
+      names = parse(argv, arguments: 1) do |parser|
+        parser.banner = "Usage: gemxray why GEM [options]"
+        project_options(parser, options)
+      end
+      raise Error, "name a gem, such as: gemxray why rack" if names.empty?
+
+      scanner = Scanner.new(Config.load(options))
+      explanation = scanner.explain(names.first)
+      raise Error, "#{names.first} is not in the bundle#{GemXray.suggestion(names.first, scanner.installed_gems)}" unless explanation
+
+      Formatters::Why.new(explanation).lines.each { |line| out.puts(line) }
+      out.flush
+      print_warnings(explanation)
+      0
+    end
+
     def run_list_licenses(argv)
       options = parse_list_licenses_options(argv)
       with_dependencies = options.delete(:all)
@@ -314,24 +333,29 @@ module GemXray
         parser.banner = "Usage: gemxray licenses [options]"
         parser.on("-a", "--all", "include the gems that others depend on") { options[:all] = true }
         parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format (terminal, json, yaml)") { |value| options[:format] = value }
-        parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
-        parser.on("--config PATH", "path to .gemxray.yml") { |value| options[:config_path] = value }
-        parser.on("--no-cache", "ignore cached responses") { options[:cache_ttl] = 0 }
-        parser.on("-h", "--help", "show help") do
-          out.puts(parser)
-          raise HelpRequested
-        end
+        project_options(parser, options)
       end
 
       options
     end
 
-    def parse(argv, &)
+    def project_options(parser, options)
+      parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
+      parser.on("--config PATH", "path to .gemxray.yml") { |value| options[:config_path] = value }
+      parser.on("--no-cache", "ignore cached responses") { options[:cache_ttl] = 0 }
+      parser.on("-h", "--help", "show help") do
+        out.puts(parser)
+        raise HelpRequested
+      end
+    end
+
+    def parse(argv, arguments: 0, &)
       parser = OptionParser.new(&)
       parser.parse!(argv)
-      return if argv.empty?
+      return argv if argv.length <= arguments
 
-      raise Error, "unexpected argument: #{argv.first}#{' (use --gemfile to name another Gemfile)' if File.file?(argv.first)}"
+      extra = argv[arguments]
+      raise Error, "unexpected argument: #{extra}#{' (use --gemfile to name another Gemfile)' if File.file?(extra)}"
     rescue OptionParser::InvalidArgument => e
       # The help line of the option lists the values.
       raise Error, [e.message, *parser.to_a.grep(/#{e.args.first[/\A(--[\w-]+|-\w)/]}\b/)].join("\n")
@@ -435,6 +459,7 @@ module GemXray
           scan            Analyze Gemfile and report dependency findings
           clean           Interactively remove reported gems from Gemfile
           pr              Create a cleanup branch, commit, and open a GitHub PR
+          why             Show what uses a gem, and which gems need it
           licenses        List licenses for all gems in the Gemfile
           init            Generate .gemxray.yml
           version         Print gemxray version

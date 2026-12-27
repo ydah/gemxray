@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+RSpec.describe GemXray::UsageFinder do
+  let(:gemfile) do
+    <<~RUBY
+      gem "alpha"
+      gem "beta"
+      gem "rake"
+      gem "gamma", group: :jekyll_plugins
+      gem "delta"
+      gem "sass-rails"
+    RUBY
+  end
+  let(:lock) do
+    <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          alpha (1.0.0)
+          beta (1.0.0)
+            alpha
+            omega (>= 1)
+          delta (1.0.0)
+            alpha (~> 1.0)
+          gamma (1.0.0)
+          omega (1.0.0)
+          rake (13.0.0)
+          sass-rails (6.0.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        alpha
+        beta
+        delta
+        gamma
+        rake
+        sass-rails
+    LOCK
+  end
+
+  # Runs "gemxray why" in a project with these files.
+  def why(*arguments, status: 0, **files)
+    out = StringIO.new
+    err = StringIO.new
+    with_project({ "Gemfile" => gemfile, "Gemfile.lock" => lock }.merge(files.transform_keys(&:to_s))) do |dir|
+      Dir.chdir(dir) { expect(GemXray::CLI.start(["why", *arguments], out: out, err: err)).to eq(status) }
+    end
+    status.zero? ? out.string.lines.map(&:chomp) : err.string.lines.first.chomp
+  end
+
+  it "shows the first line of each file that uses the gem, and tests last" do
+    files = {
+      "lib/a.rb": "# require \"alpha\"\nputs 1\n  require \"alpha\" # \e[31m\nrequire \"alpha\"\n",
+      "app/b.rb": "Alpha.run\n", "spec/a_spec.rb": "Alpha.run\n", "lib/c.rb": "puts 1\n"
+    }
+
+    expect(why("alpha", **files)).to eq([
+      "alpha is declared in Gemfile:1", "Used by the code:",
+      "  app/b.rb:1: Alpha.run", %(  lib/a.rb:3: require "alpha" #  [31m), "  spec/a_spec.rb:1: Alpha.run",
+      "Needed by: beta, delta (~> 1.0)"
+    ])
+  end
+
+  it "shows the line with the name when it takes two lines to use the gem" do
+    expect(why("delta", "a.rb": "puts 1\n%w[alpha delta].each do |name|\n  puts name\n  require name\nend\n")).to include("  a.rb:2: %w[alpha delta].each do |name|")
+    expect(why("delta", "a.rb": "names.each { |name| require name }\nputs 1\nnames = %w[alpha delta]\n")).to include("  a.rb:3: names = %w[alpha delta]")
+  end
+
+  it "does not list all files of a gem that is used everywhere" do
+    lines = why("alpha", **(10..40).to_h { |number| [:"lib/a#{number}.rb", "Alpha.run\n"] })
+
+    expect(lines[2..-2]).to eq([*(10..19).map { |number| "  lib/a#{number}.rb:1: Alpha.run" }, "  and other files"])
+  end
+
+  it "finds settings and other files as well" do
+    expect(why("delta", ".github/workflows/ci.yml": "run: |\n  bundle exec delta\n")).to include(%r{\A  .github/workflows/ci.yml:2: bundle exec delta})
+    expect(why("delta", "config/delta.yml": "a: 1\n")).to include("  config/delta.yml")
+    expect(why("sass-rails", "app/assets/a.scss": "a {}\n")).to include("  app/assets/a.scss")
+    expect(why("delta", "app.gemspec": %(spec.add_dependency "delta"\n))).to include(%(  app.gemspec:1: spec.add_dependency "delta"))
+  end
+
+  it "finds where the assets of a gem are loaded" do
+    allow_any_instance_of(GemXray::GemMetadataResolver).to receive(:assets_of) { |_resolver, name| name == "delta" ? ["delta/picker"] : [] }
+    files = { "app/assets/application.js": "//= require jquery\n//= require delta/picker\n", "app/assets/other.css": "a {}\n", "a.rb": "puts 1\n" }
+
+    expect(why("delta", **files)).to eq(["delta is declared in Gemfile:5", "Used by the code:", "  app/assets/application.js:2: //= require delta/picker"])
+  end
+
+  it "tells why a gem counts as used without any code" do
+    expect(why("rake")).to include("Not reported as unused, because gemxray knows it as a tool for development, which the code does not have to mention.")
+    expect(why("rake", Rakefile: "task :a\n")).to include(/\ANot reported/, "Used by the code:", "  Rakefile")
+    expect(why("gamma")).to include("Not reported as unused, because Jekyll and Nanoc load all gems of its group.")
+  end
+
+  it "shows what unused reports, and that the settings hide it" do
+    expect(why("beta", "a.rb": "puts 1\n")).to match(["beta is declared in Gemfile:2", /\AUnused: no require or constant reference was found/])
+    hidden = "The settings or a comment in the Gemfile keep it from being reported as unused."
+    expect(why("beta", "a.rb": "puts 1\n", ".gemxray.yml": "whitelist: [beta]\n")).to eq(["beta is declared in Gemfile:2", "Your code does not use it.", hidden])
+    expect(why("beta", "a.rb": "puts 1\n", Gemfile: gemfile.sub(%("beta"), %("beta" # gemxray:ignore unused)))).to include(/\AUnused:/, hidden)
+  end
+
+  it "accepts gems that others install" do
+    expect(why("omega", "a.rb": "puts 1\n")).to eq(["omega is installed through beta -> omega", "Your code does not use it.", "Needed by: beta (>= 1)"])
+    expect(why("omega", "a.rb": "Omega.run\n")).to include("  a.rb:1: Omega.run")
+  end
+
+  it "explains wrong names" do
+    expect(why("alhpa", status: 1)).to eq("Error: alhpa is not in the bundle (did you mean alpha?)")
+    expect(why(status: 1)).to eq("Error: name a gem, such as: gemxray why rack")
+    expect(why("alpha", "beta", status: 1)).to eq("Error: unexpected argument: beta")
+  end
+end

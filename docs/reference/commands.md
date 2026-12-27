@@ -94,6 +94,29 @@ It then does the following:
 
 If `gh` fails, gemxray uses the GitHub API with the token in `GH_TOKEN` or `GITHUB_TOKEN`. If a step fails before the push, gemxray deletes the new branch. Labels and reviewers come from the [`github` settings](../configuration/#github).
 
+## why
+
+Shows what uses a gem and which gems need it. Run it before you remove a gem, or to find out why `unused` does not report it.
+
+```console
+$ gemxray why redis
+redis is declared in Gemfile:8
+Used by the code:
+  config/initializers/sidekiq.rb:4: config.redis = { url: ENV["REDIS_URL"] }
+Needed by: redis-actionpack (>= 4, < 6), sidekiq (>= 4.5.0, < 5)
+```
+
+- The places are those that count for the [`unused`](../analyzers/#unused) analyzer, so both always agree. It shows the first line in each file, for up to 10 files. Files outside of tests come first.
+- If nothing uses the gem, you see the finding that `unused` reports for it.
+- Gems that are only installed because others need them work as well. The first line then shows what installs them.
+- `Needed by` lists the gems in the lockfile that depend on it.
+
+| Option | Description |
+| --- | --- |
+| `-g`, `--gemfile PATH` | Gemfile to read. |
+| `--config PATH` | Settings file to use. |
+| `--no-cache` | Ignore cached responses. |
+
 ## licenses
 
 Lists the version and license of every gem in the Gemfile.

@@ -349,7 +349,8 @@ module GemXray
     def initialize(config, gem_names: MENTION_ALIASES.keys)
       @config = config
       @alias_patterns = ALIAS_PATTERNS.slice(*gem_names, *MENTION_ALIASES.values_at(*gem_names).flatten)
-      @asset_gems = Set.new
+      # One file for each extension is enough.
+      @asset_files = {}
       @unreadable = []
       @followed = Set.new
     end
@@ -362,7 +363,7 @@ module GemXray
         requires: collect(payloads, :requires) | collect(payloads, :listed_requires),
         constants: collect(payloads, :constants).merge(constants_in_erb),
         dependency_names: collect(payloads, :dependency_names),
-        mentions: collect(payloads, :mentions).merge(@asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
+        mentions: collect(payloads, :mentions).merge(asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
                                                 .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files + plugins_in_files),
         method_names: collect(payloads, :method_names),
         matchers: collect(payloads, :matchers),
@@ -439,7 +440,7 @@ module GemXray
         next [path] if SCAN_EXTENSIONS.include?(extension)
 
         if ASSET_GEMS.key?(extension)
-          @asset_gems.merge(ASSET_GEMS.fetch(extension))
+          @asset_files[extension] ||= path
           next []
         end
         pruned?(path) ? [] : source_files_at(path)
@@ -496,6 +497,10 @@ module GemXray
     def mention_files
       own_configs = [Config::DEFAULT_CONFIG_PATH, File.basename(config.config_path)]
       root_glob(MENTION_FILES).reject { |path| own_configs.include?(File.basename(path)) }
+    end
+
+    def asset_gems
+      ASSET_GEMS.values_at(*@asset_files.keys).flatten
     end
 
     def gems_with_files

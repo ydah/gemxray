@@ -27,6 +27,7 @@ $ gemxray scan --only version --rails 8.0       # gems that block an upgrade
 $ gemxray clean --dry-run                       # preview what would be removed
 $ gemxray clean                                 # choose what to remove
 $ gemxray pr                                    # open a cleanup pull request
+$ gemxray why redis                             # show what uses a gem
 $ gemxray licenses                              # list the license of every gem
 ```
 

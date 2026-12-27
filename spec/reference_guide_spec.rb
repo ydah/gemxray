@@ -6,7 +6,7 @@ RSpec.describe "Reference Guide" do
   end
 
   it "describes every option" do
-    options = %w[scan clean pr licenses init].flat_map do |command|
+    options = %w[scan clean pr why licenses init].flat_map do |command|
       out = StringIO.new
       GemXray::CLI.start([command, "--help"], out: out)
       out.string.scan(/--(?:\[no-\])?([a-z-]+)/).flatten
