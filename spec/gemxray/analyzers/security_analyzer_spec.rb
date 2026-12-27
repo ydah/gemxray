@@ -295,7 +295,10 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       )
 
       File.write(File.join(project_dir, "advisory-db/gems/rack/2020-4.yml"), "---\ngem: rack\ncve: 2020-4\ntitle: Open\n")
-      expect(analyzer.analyze(parser.parse).first.suggestion).to include("Consider replacing rack")
+      expect(analyzer.analyze(parser.parse).first.suggestion).to eq(
+        "Consider replacing rack, because no version of it without known vulnerabilities is listed; until then, bundle update --conservative rack " \
+        "reduces the known vulnerabilities from 3 to 1; to accept the risk, set security.ignore: [CVE-2020-4]"
+      )
     end
   end
 
@@ -600,10 +603,10 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
   end
 
   describe "indirect dependencies" do
-    def scan_rack(gemfile, specs)
+    def scan_rack(gemfile, specs, more = {})
       direct = gemfile.scan(/gem "([^"]+)"/).flatten.map { |name| "  #{name}\n" }.join
       lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n#{specs.gsub(/^/, '    ')}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n#{direct}"
-      files = { "Gemfile" => %(source "https://rubygems.org"\n#{gemfile}), "Gemfile.lock" => lock }
+      files = { "Gemfile" => %(source "https://rubygems.org"\n#{gemfile}), "Gemfile.lock" => lock }.merge(more)
       with_project(files.merge(advisory_db_files(gem_name: "rack", patched_versions: [">= 2.1.0"]))) do |dir|
         config = build_config(dir, only: ["security"], security: { advisory_db_path: File.join(dir, "advisory-db") })
         return Dir.chdir(dir) { GemXray::Scanner.new(config).run }.results.first
@@ -619,6 +622,16 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
 
       result = scan_rack(%(gem "console", group: :development\n), "console (1.0.0)\n  rack\nrack (2.0.8)\n")
       expect(result.reasons.map(&:detail)).to include("installed through console -> rack")
+    end
+
+    it "suggests to replace the entry that installs a gem without a fix" do
+      specs = "proofer (1.0.0)\n  reader\nreader (2.0.0)\n"
+      open = { "advisory-db/gems/reader/2026-1.yml" => "---\ngem: reader\ncve: 2026-1\ntitle: Open\n" }
+
+      expect(scan_rack(%(gem "proofer"\n), specs, open).suggestion).to eq(
+        "Consider replacing proofer, which installs reader, because no version of it without known vulnerabilities is listed; " \
+        "to accept the risk, set security.ignore: [CVE-2026-1]"
+      )
     end
 
     it "tells how many vulnerabilities an update fixes that the requirements allow" do

@@ -171,18 +171,30 @@ module GemXray
         "#{gem_entry.name} #{version} is affected by #{advisory.identifier}#{title}#{score}; patched versions: #{advisory.patched_versions_text}"
       end
 
+      # Only an entry of the Gemfile can be replaced.
+      def replacement_for(gem_entry, gems)
+        parent = path_to(gem_entry, gems)&.first
+        "Consider replacing #{"#{parent}, which installs " if parent}#{gem_entry.name}, because no version of it without known vulnerabilities is listed"
+      end
+
+      # Leaves out what an update fixes.
+      def acceptance_of(version, known)
+        open = known.select { |advisory| advisory.vulnerable?(version) && advisory.named_fixes.empty? }.map(&:identifier)
+        "to accept the risk, set security.ignore: [#{open.join(', ')}]" if open.any?
+      end
+
       # +shared+ tells that the gem itself has a lower fix, but not those that are released with it.
       def suggestion_for(gem_entry, fix, requirements, version, known, gems, shared: false)
         limits = fix ? lasting(requirements, released_together([gem_entry.name]), [fix], gems) : {}
         needs = fix ? needs_for(gem_entry, fix, gems) : []
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities#{' in the gems that are released with it' if shared}"
-        suggestion = "Consider replacing #{gem_entry.name}, no version without known vulnerabilities is listed" unless fix
+        suggestion = replacement_for(gem_entry, gems) unless fix
         # Bundler only takes what is there.
         return "#{suggestion}; it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes" if gemfile_parser.from_git?(gem_entry)
         return "#{suggestion}; it is in a local directory, so change it there" if gemfile_parser.local?(gem_entry)
         return "#{suggestion}: #{update_command(gem_entry, gems)}" if fix && limits.empty? && needs.empty?
 
-        [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements, version, known, gems)].compact.join("; ")
+        [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements, version, known, gems), (acceptance_of(version, known) unless fix)].compact.join("; ")
       end
 
       # The gems of Rails need each other in the same version, which their limits tell already. One of them is enough for other gems.

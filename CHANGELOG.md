@@ -61,6 +61,7 @@
 - Projects with `source "https://gem.coop"` get the same results as with RubyGems.org, which it mirrors.
 - `clean` names the backup file, and says to run `bundle install` if it did not do so itself.
 - `scan --ci --strict` also fails when a warning says that the scan is incomplete, for example because the advisories could not be downloaded.
+- If a vulnerability has no fix, `security` names the entry of the Gemfile that installs the gem, and the setting that accepts the risk. Before, it said to replace gems that are not in your Gemfile.
 
 ### Faster
 
