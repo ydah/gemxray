@@ -33,6 +33,18 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "keeps the output of commands in the Gemfile out of the report" do
+    with_project("Gemfile" => %(system("echo from a command")\nSTDOUT.puts "from the constant"\ngem "rack"\n)) do |dir|
+      scan = lambda do
+        described_class.new(File.join(dir, "Gemfile")).parse
+        STDOUT.puts "report"
+      end
+
+      expect { expect(&scan).to output("report\n").to_stdout_from_any_process }
+        .to output(/from a command\s+from the constant/).to_stderr_from_any_process
+    end
+  end
+
   it "keeps what the Gemfile prints out of the report" do
     gemfile = %(puts "settings are missing"\n$stdout.print "more"\nsource "https://rubygems.org"\ngem "rack"\n)
     with_project("Gemfile" => gemfile) do |dir|

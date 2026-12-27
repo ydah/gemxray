@@ -428,10 +428,19 @@ module GemXray
     # Reports go to standard output, where text from the Gemfile would break JSON.
     def printing_to_stderr
       stdout = $stdout
+      # Commands that the Gemfile runs write to the descriptor.
+      descriptor = STDOUT.dup
+      STDOUT.flush
+      STDOUT.reopen(STDERR)
       $stdout = $stderr
       yield
     ensure
       $stdout = stdout
+      if descriptor
+        STDOUT.flush
+        STDOUT.reopen(descriptor)
+        descriptor.close
+      end
     end
 
     def bundler_dependencies
