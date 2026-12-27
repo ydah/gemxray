@@ -121,12 +121,28 @@ module GemXray
         loaded = queue.to_set
         until queue.empty?
           path = queue.shift
-          plain_requires(path).each do |method, feature|
-            file = "#{File.expand_path(feature, method == 'require' ? root : File.dirname(path)).delete_suffix('.rb')}.rb"
-            queue << file if File.file?(file) && loaded.add?(file)
+          files = plain_requires(path).map do |method, feature|
+            "#{File.expand_path(feature, method == 'require' ? root : File.dirname(path)).delete_suffix('.rb')}.rb"
           end
+          queue.concat((files + eager_loaded_by_zeitwerk(path)).select { |file| File.file?(file) && loaded.add?(file) })
         end
         loaded.to_a
+      end
+
+      # When Rails starts in production, it loads all files that the loaders of gems manage.
+      def eager_loaded_by_zeitwerk(path)
+        code = read(path).gsub(/^\s*#.*/, "")
+        return [] unless code.match?(/\bZeitwerk::Loader\.for_gem\b/)
+
+        directory = File.dirname(path)
+        left_out = code.scan(/\.(?:ignore|do_not_eager_load)\b.*/).map { |call| call.scan(%r{["']\#\{__dir__\}/([^"'\#]+)["']}).flatten }
+        # The other ways to name files are too many to follow.
+        return [] if left_out.any?(&:empty?)
+
+        patterns = left_out.flatten.flat_map { |name| ["#{directory}/#{name.chomp('/')}", "#{directory}/#{name.chomp('/')}/**"] }
+        code_snapshot.files.select do |file|
+          file.start_with?("#{path.delete_suffix('.rb')}/") && file.end_with?(".rb") && patterns.none? { |pattern| File.fnmatch?(pattern, file) }
+        end
       end
 
       # Each "require" that runs whenever the file is loaded, and not only in a method or under a condition:

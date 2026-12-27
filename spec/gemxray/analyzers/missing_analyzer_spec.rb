@@ -97,6 +97,27 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile')
   end
 
+  it "looks at all files of a gem that Zeitwerk loads, except for those that the gem leaves out" do
+    lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n      zeitwerk\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    paint (1.0.0)\n    " \
+           "zeitwerk (2.7.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  paint\n  tidy!\n"
+    stub_installed_gems("paint" => { "paint.rb" => "" }, "zeitwerk" => { "zeitwerk.rb" => "" })
+    path = lambda do |code, file = "lib/tidy/print/color.rb"|
+      gemspec = %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.add_dependency "zeitwerk" }\n)
+      scan({ "Gemfile" => %(gemspec\ngem "paint"\n), "Gemfile.lock" => lock, "tidy.gemspec" => gemspec,
+             "lib/tidy.rb" => %(require "zeitwerk"\n#{code}\nloader.setup\n), file => %(require "paint"\n) }).first&.reasons&.first&.detail.to_s[/\S+/]
+    end
+    loader = "loader = Zeitwerk::Loader.for_gem\n"
+
+    expect(path.call(loader)).to eq("lib/tidy/print/color.rb")
+    expect(path.call(%(#{loader}loader.ignore("\#{__dir__}/tidy/other.rb", "\#{__dir__}/tidy/pri")))).to eq("lib/tidy/print/color.rb")
+    expect(path.call(loader, "lib/other.rb")).to be_nil
+    expect(path.call("# #{loader}")).to be_nil
+    expect(path.call(%(#{loader}loader.ignore("\#{__dir__}/tidy/print")))).to be_nil
+    expect(path.call(%(#{loader}loader.do_not_eager_load "\#{__dir__}/tidy/other", "\#{__dir__}/tidy/print/color.rb"))).to be_nil
+    expect(path.call(%(#{loader}loader.ignore("\#{__dir__}/tidy/*/color.rb")))).to be_nil
+    expect(path.call("#{loader}loader.ignore(optional_files)")).to be_nil
+  end
+
   it "looks at each gem that the Gemfile loads from a directory" do
     lock = <<~LOCK
       PATH
