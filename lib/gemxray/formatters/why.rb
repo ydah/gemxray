@@ -14,9 +14,33 @@ module GemXray
         [heading, *usage_lines, *finding_lines, *gem_lines, *ignored_line].map { |line| line.gsub(/\p{Cf}/, "") }
       end
 
+      # The names are those of "gemxray scan --format json".
+      def to_h
+        {
+          gem_name: explanation.gem_name,
+          gemfile_locations: explanation.locations.map(&:to_h),
+          installed_through: explanation.installed_through,
+          usages: shown_usages.map { |usage| { path: usage.path, line: usage.line, text: shortened(usage.text) } },
+          more_usages: more_usages?,
+          reason: explanation.reason,
+          finding: explanation.finding&.to_h,
+          needed_by: explanation.needed_by.sort.map { |name, requirement| { gem_name: name, requirement: requirement.to_s } },
+          ignored: explanation.ignored,
+          warnings: explanation.warnings
+        }
+      end
+
       private
 
       attr_reader :explanation
+
+      def shown_usages
+        explanation.usages.first(UsageFinder::MAX_USAGES)
+      end
+
+      def more_usages?
+        explanation.usages.length > UsageFinder::MAX_USAGES
+      end
 
       def heading
         path = explanation.installed_through
@@ -27,12 +51,11 @@ module GemXray
       end
 
       def usage_lines
-        shown = explanation.usages.first(UsageFinder::MAX_USAGES)
         [
           *("Not reported as unused, because #{explanation.reason}." if explanation.reason),
-          *("Used by the code:" if shown.any?),
-          *shown.map { |usage| "  #{[GemXray.display_path(usage.path), usage.line, *shortened(usage.text)].compact.join(':')}" },
-          *("  and other files" if explanation.usages.length > shown.length)
+          *("Used by the code:" if shown_usages.any?),
+          *shown_usages.map { |usage| "  #{[GemXray.display_path(usage.path), usage.line, *(" #{shortened(usage.text)}" if usage.text)].compact.join(':')}" },
+          *("  and other files" if more_usages?)
         ]
       end
 
@@ -40,7 +63,7 @@ module GemXray
         return if text.nil?
 
         plain = GemXray.plain(text)
-        " #{plain.length > MAX_WIDTH ? "#{plain[0, MAX_WIDTH]}..." : plain}"
+        plain.length > MAX_WIDTH ? "#{plain[0, MAX_WIDTH]}..." : plain
       end
 
       def finding_lines

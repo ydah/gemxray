@@ -232,7 +232,7 @@ bundle exec gemxray pr --only unused --severity danger
 
 ### `why`
 
-`why GEM` shows where your code uses a gem and which gems need it. If nothing uses it, you see what `unused` reports. It also accepts gems that are only installed because others need them.
+`why GEM` shows where your code uses a gem and which gems need it. If nothing uses it, you see what `unused` reports. It also accepts gems that are only installed because others need them. Add `--format json` or `--format yaml` for scripts.
 
 ```bash
 bundle exec gemxray why redis

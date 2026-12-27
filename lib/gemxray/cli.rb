@@ -209,15 +209,18 @@ module GemXray
       options = {}
       names = parse(argv, arguments: 1) do |parser|
         parser.banner = "Usage: gemxray why GEM [options]"
+        data_format_option(parser, options)
         project_options(parser, options)
       end
       raise Error, "name a gem, such as: gemxray why rack" if names.first.to_s.empty?
 
-      scanner = Scanner.new(Config.load(options))
+      config = Config.load(options)
+      scanner = Scanner.new(config)
       explanation = scanner.explain(names.first)
       raise Error, "#{names.first} is not in the bundle#{GemXray.suggestion(names.first, scanner.installed_gems)}" unless explanation
 
-      Formatters::Why.new(explanation).lines.each { |line| out.puts(line) }
+      formatter = Formatters::Why.new(explanation)
+      print_data(config.format, formatter.to_h) { out.puts(formatter.lines) }
       out.flush
       print_warnings(explanation)
       0
@@ -248,14 +251,7 @@ module GemXray
       end.sort_by(&:name)
       [*gemfile_parser.warnings, *http.failure_messages].each { |warning| err.puts("Warning: #{GemXray.plain(warning)}") }
 
-      case config.format
-      when "json"
-        out.puts(JSON.pretty_generate(entries.map { |e| license_entry_to_h(e) }))
-      when "yaml"
-        out.puts(Formatters::Yaml.dump(entries.map { |e| license_entry_to_h(e) }))
-      else
-        render_license_table(entries)
-      end
+      print_data(config.format, entries.map { |e| license_entry_to_h(e) }) { render_license_table(entries) }
       0
     ensure
       http&.close
@@ -333,11 +329,23 @@ module GemXray
       parse(argv) do |parser|
         parser.banner = "Usage: gemxray licenses [options]"
         parser.on("-a", "--all", "include the gems that others depend on") { options[:all] = true }
-        parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format (terminal, json, yaml)") { |value| options[:format] = value }
+        data_format_option(parser, options)
         project_options(parser, options)
       end
 
       options
+    end
+
+    def data_format_option(parser, options)
+      parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format (terminal, json, yaml)") { |value| options[:format] = value }
+    end
+
+    def print_data(format, data)
+      case format
+      when "json" then out.puts(JSON.pretty_generate(data))
+      when "yaml" then out.puts(Formatters::Yaml.dump(data))
+      else yield
+      end
     end
 
     def project_options(parser, options)

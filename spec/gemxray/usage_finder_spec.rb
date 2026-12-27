@@ -88,6 +88,22 @@ RSpec.describe GemXray::UsageFinder do
     expect(why("delta", **files)).to eq(["delta is declared in Gemfile:5", "Used by the code:", "  app/assets/application.js:2: //= require delta/picker"])
   end
 
+  it "prints the same as data for other tools" do
+    json = ->(*arguments, **files) { JSON.parse(why(*arguments, "--format", "json", **files).join("\n")) }
+    many = (10..40).to_h { |number| [:"lib/a#{number}.rb", "Alpha.run('\xFF')\n"] }
+
+    data = json.call("alpha", **many)
+    expect(data).to include("gem_name" => "alpha", "installed_through" => nil, "more_usages" => true, "finding" => nil, "ignored" => false, "warnings" => [/could not be downloaded/])
+    expect(data["gemfile_locations"]).to match([{ "path" => end_with("/Gemfile"), "line" => 1, "end_line" => 1 }])
+    expect(data["usages"].length).to eq(10)
+    expect(data["usages"].first).to match("path" => end_with("/lib/a10.rb"), "line" => 1, "text" => start_with("Alpha.run("))
+
+    expect(json.call("rake", Rakefile: "task :a\n")).to include("reason" => /tool for development/, "usages" => [include("line" => nil, "text" => nil)])
+    expect(json.call("beta", "a.rb": "puts 1\n")).to include("usages" => [], "finding" => include("gem_name" => "beta", "severity" => be_a(String)))
+    expect(json.call("omega")).to include("installed_through" => %w[beta omega], "needed_by" => [{ "gem_name" => "beta", "requirement" => be_a(String) }])
+    expect(YAML.safe_load(why("omega", "--format", "yaml").join("\n"))).to eq(json.call("omega"))
+  end
+
   it "tells why a gem counts as used without any code" do
     expect(why("rake")).to include("Not reported as unused, because gemxray knows it as a tool for development, which the code does not have to mention.")
     expect(why("rake", Rakefile: "task :a\n")).to include(/\ANot reported/, "Used by the code:", "  Rakefile")
