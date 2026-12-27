@@ -106,6 +106,7 @@ RSpec.describe GemXray::CodeScanner do
         %(puts "not yet 100%!"\nNAMES = ["jwt"]\nNAMES.each { |name| require name }), %(sh %(ruby -e '["jwt"].each { |name| require name }')),
         %(Time.now.strftime("%W/%Y")\nNAMES = ["jwt"]\nNAMES.each { |name| require name }\nputs "lib/"), "%w[save! ox jwt].each { |name| require name }",
         %(a = "%w["\nb = '%{'\n["ox", "jwt"].each { |name| require name }), %(=begin\ndon't\n=end\nc = ?"\n["ox", 'jwt'].each { |name| require name }),
+        %(a = "%w["\n[:jwt].each { |name| require name.to_s }), %(a = "%w["\n{ jwt: 1 }.each_key { |name| require name.to_s }),
         "[:jwt].each { |name| require [name].join }", "<<~NAMES.split.each { |name| require name }\n  ox\n  jwt\nNAMES"
       ].each { |code| expect(seen.call(code)).to be(true), code }
       expect(seen.call(%(LABELS = %w[jwt]\nraise "we require a value"))).to be(false)

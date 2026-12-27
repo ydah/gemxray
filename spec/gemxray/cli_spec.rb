@@ -477,6 +477,39 @@ RSpec.describe GemXray::CLI do
     expect(left.call("\nno\nx\n")).to eq(%w[chronic crack rrule])
   end
 
+  it "explains the answers only if there is more than one question" do
+    output = lambda do |*names|
+      with_project("Gemfile" => names.map { |name| "gem \"#{name}\"\n" }.join, "a.rb" => "1") do |project_dir|
+        stub_installed_gems(names.to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
+        out = StringIO.new
+        described_class.start(["clean", "--only", "unused", "--gemfile", File.join(project_dir, "Gemfile")], out: out, err: StringIO.new, stdin: StringIO.new("n\nn\n"))
+        out.string
+      end
+    end
+
+    expect(output.call("chronic")).to start_with("[1/1] chronic")
+    expect(output.call("chronic", "crack")).to start_with("y: remove, a: remove this gem and all that follow")
+  end
+
+  it "scans when no command is given" do
+    with_project("Gemfile" => "") do |project_dir|
+      out = StringIO.new
+
+      expect(Dir.chdir(project_dir) { described_class.start([], out: out, err: StringIO.new, stdin: StringIO.new) }).to eq(0)
+      expect(out.string).to include("No issues found.")
+    end
+  end
+
+  it "creates no pull request without anything to remove" do
+    with_project("Gemfile" => "") do |project_dir|
+      expect(GemXray::Editors::GithubPr).not_to receive(:new)
+      err = StringIO.new
+
+      expect(described_class.start(["pr", "--gemfile", File.join(project_dir, "Gemfile")], out: StringIO.new, err: err, stdin: StringIO.new)).to eq(1)
+      expect(err.string).to end_with("Error: no PR candidates were found\n")
+    end
+  end
+
   it "rejects unknown commands instead of scanning" do
     err = StringIO.new
 
@@ -579,6 +612,23 @@ RSpec.describe GemXray::CLI do
       expect(out.string).to include("Gem")
       expect(out.string).to include("License(s)")
       expect(out.string).to include("MIT")
+    end
+  end
+
+  it "lists the licenses of the locked versions in aligned columns" do
+    lockfile = "GEM\n  remote: https://rubygems.org/\n  specs:\n    a-gem-with-a-long-name (1.0.0.beta1)\n    ox (2.14.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  a-gem-with-a-long-name\n  ox\n"
+    with_project("Gemfile" => %(gem "a-gem-with-a-long-name"\ngem "ox", "~> 2.0"\n), "Gemfile.lock" => lockfile) do |project_dir|
+      fetcher = instance_double(GemXray::LicenseFetcher)
+      allow(GemXray::LicenseFetcher).to receive(:new).and_return(fetcher)
+      allow(fetcher).to receive(:fetch) do |name, version:, **|
+        GemXray::LicenseFetcher::GemLicenseInfo.new(name: name, version: version, licenses: ["MIT"], source: :local, homepage: nil)
+      end
+      out = StringIO.new
+      described_class.start(["licenses", "--gemfile", File.join(project_dir, "Gemfile")], out: out, err: StringIO.new, stdin: StringIO.new)
+
+      expect(out.string.lines(chomp: true)).to include(
+        "Gem                     Version      License(s)", "a-gem-with-a-long-name  1.0.0.beta1  MIT", "ox                      2.14.0       MIT"
+      )
     end
   end
 
