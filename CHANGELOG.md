@@ -147,6 +147,7 @@ Other analyzers:
 - gemxray also reads `.gemxray.yaml`. Before, it ignored the settings there without a word.
 - gemxray stops if `.gemxray.yml` is a link to a file that does not exist. Before, it went on without settings, so `clean` could remove gems that they protect.
 - Text from commands in the Gemfile, as in `system("git fetch")`, no longer ends up in the report, where it broke JSON and other formats.
+- `--format github` and `--format sarif` name files relative to the repository on Windows runners, too.
 - `clean --dry-run`, warnings, and errors no longer show the user name and password in a URL, such as `git: "https://user:password@example.com/shop.git"`.
 - gemxray reads a `.gemxray.yml` in UTF-16. Windows PowerShell writes it that way after `gemxray scan --format overrides > .gemxray.yml`.
 - A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.

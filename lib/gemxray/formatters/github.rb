@@ -10,7 +10,8 @@ module GemXray
       # Findings are matched against paths relative to the repository root.
       def self.relative_path(path)
         root = ENV.values_at("GITHUB_WORKSPACE", "CI_PROJECT_DIR").find { |value| !value.to_s.empty? } || Dir.pwd
-        path.delete_prefix("#{root}/")
+        # On Windows, the variable has backslashes.
+        path.delete_prefix("#{File.expand_path(root)}/")
       end
 
       # The path, the line, and the last line. Nobody would see a finding in a file outside of the repository, which other projects may share.

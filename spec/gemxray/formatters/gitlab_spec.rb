@@ -38,6 +38,12 @@ RSpec.describe GemXray::Formatters::Gitlab do
     expect(render(result("rack", *reasons)).map { |finding| finding["description"] }).to eq(["rack 1.0 is affected by CVE-1-1 (and 2 more). Do something"])
   end
 
+  it "knows the repository by a path with the separators of the system" do
+    ENV["GITHUB_WORKSPACE"] = "#{Dir.pwd}/".tr("/", File::ALT_SEPARATOR || "/")
+
+    expect(render(result("foo", [:unused, :danger, "x"])).first.dig("location", "path")).to eq("Gemfile")
+  end
+
   it "names files relative to the repository and tells several Gemfiles apart" do
     ENV["CI_PROJECT_DIR"] = "/builds/app"
     first, second = %w[/builds/app /builds/app/engine].map { |directory| render(result("foo", [:unused, :danger, "x"]), directory: directory).first }
