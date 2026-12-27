@@ -303,12 +303,12 @@ module GemXray
 
       def defined_in_project?(name)
         definition = /\b(?:class|module)[ \t]+(?:\w+::)*#{name}\b|\b#{name}[ \t]*=(?![=~>])/
-        code_snapshot.files.any? do |file|
+        code_snapshot.constants_by_file.any? do |file, constants|
           # The initializer of a gem usually has the name of the gem.
           next true if File.basename(file, ".rb").delete("_").casecmp?(name) && !file.include?("/config/")
 
-          # Most files do not have the name at all, which is quicker to see.
-          File.binread(file).include?(name) && read(file).match?(definition)
+          # Opening thousands of files takes much longer than looking at the constants that the scan has found in them.
+          constants.any? { |constant| constant.include?(name) } && read(file).match?(definition)
         end
       end
 
