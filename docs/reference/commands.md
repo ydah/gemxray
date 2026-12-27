@@ -171,7 +171,7 @@ Prints the list of commands. `--help` and `-h` do the same. `gemxray help scan` 
 
 | Option | Description |
 | --- | --- |
-| `-g`, `--gemfile PATH` | Gemfile to analyze. Its directory becomes the project directory, so gemxray only reads the code in it. For `gemfiles/*.gemfile`, as Appraisal creates them, it is the directory above `gemfiles`, if that has a `Gemfile`, a gemspec, an `Appraisals` file, or the Git repository. The default is `Gemfile`, or `gems.rb` if there is no `Gemfile`. In a Git repository, gemxray also looks in the directories above the current one. |
+| `-g`, `--gemfile PATH` | Gemfile to analyze. Its directory becomes the project directory, so gemxray only reads the code in it. For `gemfiles/*.gemfile`, as Appraisal creates them, it is the directory above `gemfiles`, if that has a `Gemfile`, a gemspec, an `Appraisals` file, or the Git repository. The default is `Gemfile`, or `gems.rb` if there is no `Gemfile`. In a Git repository, gemxray also looks in the directories above the current one. gemxray ignores `BUNDLE_GEMFILE`, because that often names the Gemfile with your tools. |
 | `--config PATH` | Settings file to use instead of `.gemxray.yml` in the current directory or next to the Gemfile. |
 | `--only LIST` | Run only these [analyzers](../analyzers/), separated by commas. This also runs an analyzer that the settings turn off. |
 | `--except LIST` | Run all analyzers but these. |
@@ -196,6 +196,8 @@ $ gemxray scan --only version,missing --ruby 4.0 --rails 8.0
 3. Look for a replacement for gems that have `No newer version`, unless the finding says to remove them. They hold up the upgrade. For gems that have `No build`, wait for one or compile the source.
 4. Upgrade Ruby or Rails together with the gems whose finding says `update it as part of the upgrade`. Change the limits in the Gemfile that the finding of `rails` names.
 5. Remove the entries that `version` calls unnecessary with the new version.
+
+If your project keeps the new versions in a `Gemfile.next`, check that as well with `gemxray scan --gemfile Gemfile.next`. It can be a link to the Gemfile.
 
 gemxray looks at one gem at a time. Run `bundle lock` after you edit the Gemfile to see whether all versions fit together.
 

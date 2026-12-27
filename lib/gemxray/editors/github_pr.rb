@@ -183,8 +183,9 @@ module GemXray
         raise Error, "#{command.first} is not installed"
       end
 
+      # Gemfile.next is often a link to the Gemfile, and Git only sees a change in the file behind it.
       def relative_path(path)
-        Pathname.new(path).relative_path_from(Pathname.new(config.project_root)).to_s
+        Pathname.new(path).realdirpath.relative_path_from(Pathname.new(config.project_root).realpath).to_s
       end
 
       def tracked_changes?(*paths)

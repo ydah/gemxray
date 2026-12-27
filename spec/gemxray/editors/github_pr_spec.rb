@@ -65,6 +65,24 @@ RSpec.describe GemXray::Editors::GithubPr do
     end
   end
 
+  it "commits the file behind a Gemfile that is a link", skip: Gem.win_platform? do
+    with_repository do |_pull_request, dir|
+      File.symlink("Gemfile", File.join(dir, "Gemfile.next"))
+      git(dir, "add", "Gemfile.next")
+      git(dir, "commit", "-m", "link")
+      git(dir, "branch", "-f", "main")
+      pull_request = described_class.new(build_config(dir, gemfile_path: File.join(dir, "Gemfile.next")))
+      stub_gh(pull_request, "https://example.test/pr/1\n")
+
+      pull_request.create([result("one", 2)], bundle_install: false)
+
+      branch = "origin/gemxray/cleanup-#{today}"
+      expect(git(dir, "show", "#{branch}:Gemfile")).not_to include("one")
+      expect(git(dir, "show", "#{branch}:Gemfile.next")).to eq("Gemfile")
+      expect([git(dir, "status", "--porcelain"), git(dir, "branch", "--show-current")]).to eq(["", "feature"])
+    end
+  end
+
   it "commits the refreshed lockfile" do
     with_repository do |pull_request, dir|
       stub_gh(pull_request, "https://example.test/pr/1\n")
