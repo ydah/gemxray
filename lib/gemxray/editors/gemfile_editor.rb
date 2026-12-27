@@ -29,6 +29,11 @@ module GemXray
         edit(safe, **options).tap { |outcome| outcome.skipped.concat(unsafe.map(&:gem_name)) }
       end
 
+      # Not when an entry shares its lines with other code, or is in a file that other projects may use as well.
+      def removable?(result)
+        declared_everywhere?(result, Hash.new { |contents, path| contents[path] = File.readlines(path, encoding: "utf-8") })
+      end
+
       def bundle_install!
         # Under "bundle exec", the environment points at the bundle that runs gemxray.
         stdout, stderr, status = Bundler.with_unbundled_env do
@@ -42,6 +47,10 @@ module GemXray
       private
 
       attr_reader :gemfile_path
+
+      def parser
+        @parser ||= GemfileParser.new(gemfile_path)
+      end
 
       # An entry is either removed everywhere it is declared or left alone.
       def edit(results, dry_run:, comment:, backup: true)
@@ -68,7 +77,7 @@ module GemXray
 
       def declared_everywhere?(result, files)
         result.locations.any? && result.locations.all? do |location|
-          declares?(files[path_of(location)][(location.line - 1)..(location.end_line - 1)], result.gem_name)
+          parser.editable?(path_of(location)) && declares?(files[path_of(location)][(location.line - 1)..(location.end_line - 1)], result.gem_name)
         end
       end
 
@@ -115,7 +124,6 @@ module GemXray
 
       # For example, "gem 'a', (version = '1')" also sets a variable for the next lines.
       def check_other_gems(edited, removed)
-        parser = GemfileParser.new(gemfile_path)
         before, after = [{}, edited].map { |contents| parser.declarations(contents) }
         left = removed & after.to_h.keys
         raise Error, "#{edited.keys.join(' and ')} was not changed, because another entry for #{left.join(', ')} would stay; remove the gems by hand" if left.any?

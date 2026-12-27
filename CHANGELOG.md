@@ -19,6 +19,7 @@
 - `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`. Before, `unused` had no code to look at and warned about every gem that it could not explain otherwise.
 - `gemfile_locations` in JSON and YAML lists all entries of a gem that the Gemfile declares more than once.
 - Reports show the line of entries that share it with other code, such as `if ENV["CI"] then gem "simplecov" end` or `%w[rack puma].each { |name| gem name }`, and `# gemxray:ignore` works there. `clean` leaves such entries alone, and now says so.
+- Files that the Gemfile loads with `eval_gemfile` from outside of the project can have `# gemxray:ignore` comments, too, and reports show the lines of their gems. `clean` still leaves these files alone, and lists their gems as skipped.
 - `missing` takes less time in projects with thousands of files.
 
 ### Fixed

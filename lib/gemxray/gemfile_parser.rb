@@ -63,11 +63,18 @@ module GemXray
           source_metadata(gemfile_path).select(&:evaluated).map { |entry| build_entry_from_metadata(entry, []) }
         else
           dependencies.group_by { |dependency| [dependency.name, declaring_file(dependency)] }.flat_map do |(name, path), group|
-            declarations = editable?(path) ? metadata[path].fetch(name, []) + calls_within_lines(group, path, metadata[path]) : []
+            declarations = File.file?(path) ? metadata[path].fetch(name, []) + calls_within_lines(group, path, metadata[path]) : []
             build_entries(group, path, declarations)
           end
         end
       end
+    end
+
+    # Files outside of the project may be shared with other projects, and a Gemfile with a lockfile of its own would no longer match that.
+    def editable?(path)
+      return true if path == gemfile_path
+
+      path.start_with?("#{project_root}/") && File.file?(path) && !File.file?(self.class.lockfile_path_for(path))
     end
 
     # What Bundler makes of the declarations of each gem, with other contents for some paths, such as those of an earlier version.
@@ -447,13 +454,6 @@ module GemXray
     def declaring_file(dependency)
       path = dependency.gemfile if dependency.respond_to?(:gemfile)
       path ? File.expand_path(path.to_s) : gemfile_path
-    end
-
-    # Files outside of the project may be shared with other projects, and a Gemfile with a lockfile of its own would no longer match that.
-    def editable?(path)
-      return true if path == gemfile_path
-
-      path.start_with?("#{project_root}/") && File.file?(path) && !File.file?(self.class.lockfile_path_for(path))
     end
 
     def build_entry_from_metadata(metadata_entry, default_groups)

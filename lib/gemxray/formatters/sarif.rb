@@ -86,8 +86,8 @@ module GemXray
 
       # Results without a location are not shown, so gems outside the Gemfile are reported on its first line.
       def location(result)
-        path = Github.relative_path(result.gemfile_path || @gemfile_path)
-        region = { startLine: result.gemfile_line || 1, endLine: result.gemfile_end_line || 1 }
+        path, line, end_line = Github.place_of(result, @gemfile_path)
+        region = { startLine: line || 1, endLine: end_line || 1 }
         { physicalLocation: { artifactLocation: { uri: URI::DEFAULT_PARSER.escape(path) }, region: region } }
       end
 

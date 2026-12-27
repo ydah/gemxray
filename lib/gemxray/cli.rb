@@ -127,14 +127,14 @@ module GemXray
       config = Config.load(options)
       report = scan(config, cleanup_only: true)
       print_warnings(report)
-      candidates = without_orphans(select_for_cleanup(report.results.select(&:cleanup_candidate?), config))
+      editor = Editors::GemfileEditor.new(config.gemfile_path)
+      candidates = without_orphans(select_for_cleanup(report.results.select(&:cleanup_candidate?), config, editor))
 
       if candidates.empty?
         out.puts("No removable gems were selected.")
         return 0
       end
 
-      editor = Editors::GemfileEditor.new(config.gemfile_path)
       outcome = editor.apply(candidates, dry_run: config.dry_run?, comment: config.comment?, backup: true)
       print_outcome(candidates, outcome, config)
       finish_clean(editor, outcome, config) if outcome.removed.any? && !config.dry_run?
@@ -151,15 +151,23 @@ module GemXray
       end
     end
 
-    def select_for_cleanup(results, config)
-      config.auto_fix? ? results.select(&:auto_removable?) : interactive_selection(results)
+    def select_for_cleanup(results, config, editor)
+      return results.select(&:auto_removable?) if config.auto_fix?
+
+      removable, others = results.partition { |result| editor.removable?(result) }
+      print_skipped(others.map(&:gem_name))
+      interactive_selection(removable)
+    end
+
+    def print_skipped(names)
+      out.puts("Skipped: #{names.join(', ')} (could not be removed safely; remove by hand)") if names.any?
     end
 
     def print_outcome(candidates, outcome, config)
       out.puts("Candidates: #{candidates.map(&:gem_name).join(', ')}")
       out.puts(outcome.preview) if config.dry_run? && !outcome.preview.to_s.empty?
       out.puts("#{config.dry_run? ? 'Would remove' : 'Removed'}: #{outcome.removed.join(', ')}") unless outcome.removed.empty?
-      out.puts("Skipped: #{outcome.skipped.join(', ')} (could not be removed safely; remove by hand)") unless outcome.skipped.empty?
+      print_skipped(outcome.skipped)
     end
 
     def run_pr(argv)

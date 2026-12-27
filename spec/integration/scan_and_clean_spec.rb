@@ -80,6 +80,33 @@ RSpec.describe "scan and clean integration" do
     end
   end
 
+  it "knows the entries in a file outside of the project, but neither changes them nor sends annotations there" do
+    files = { "app/Gemfile" => %(eval_gemfile "../shared.rb"\ngem "own"\n), "app/app.rb" => "puts 1\n",
+              "shared.rb" => %(gem "ignored" # gemxray:ignore unused\ngem "shared"\n) }
+    with_project(files) do |project_dir|
+      root = File.realpath(project_dir)
+      run = lambda do |*arguments|
+        out = StringIO.new
+        err = StringIO.new
+        Dir.chdir("#{root}/app") { GemXray::CLI.start([*arguments, "--only", "unused"], out: out, err: err, stdin: StringIO.new("n\n")) }
+        expect(err.string).not_to include("no effect")
+        out.string
+      end
+      variables = %w[GITHUB_WORKSPACE CI_PROJECT_DIR GITHUB_STEP_SUMMARY].to_h { |name| [name, ENV.delete(name)] }
+
+      expect(run.call("scan").scan(/^\[\w+\] (.*)/).flatten).to contain_exactly("shared (unused) ../shared.rb:2", "own (unused) Gemfile:2")
+      expect(run.call("scan", "--format", "github")).to include("file=Gemfile,title=shared", "file=Gemfile,line=2,endLine=2,title=own")
+      # It does not ask about the shared one.
+      expect(run.call("clean")).to start_with("Skipped: shared (could not be removed safely; remove by hand)\n[1/1] own")
+      expect(File.read("#{root}/shared.rb")).to eq(files["shared.rb"])
+
+      ENV["GITHUB_WORKSPACE"] = root
+      expect(run.call("scan", "--format", "github")).to include("file=shared.rb,line=2,endLine=2,title=shared", "file=app/Gemfile,line=2")
+    ensure
+      variables&.each { |name, value| ENV[name] = value }
+    end
+  end
+
   it "leaves an evaluated Gemfile alone that has a lockfile of its own" do
     files = { "Gemfile" => %(gem "both"\n), "common.rb" => %(gem "extra"\n), "app.rb" => "puts 1\n",
               "gemfiles/next.gemfile" => %(eval_gemfile "../Gemfile"\neval_gemfile "../common.rb"\ngem "own"\n) }

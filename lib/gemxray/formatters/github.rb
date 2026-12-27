@@ -13,6 +13,14 @@ module GemXray
         path.delete_prefix("#{root}/")
       end
 
+      # The path, the line, and the last line. Nobody would see a finding in a file outside of the repository, which other projects may share.
+      def self.place_of(result, gemfile_path)
+        path = relative_path(result.gemfile_path || gemfile_path)
+        return [relative_path(gemfile_path)] if result.gemfile_path && result.gemfile_path != gemfile_path && Pathname(path).absolute?
+
+        [path, result.gemfile_line, result.gemfile_end_line]
+      end
+
       def initialize(gemfile_path:)
         @gemfile_path = gemfile_path
       end
@@ -46,7 +54,8 @@ module GemXray
       end
 
       def annotation(result)
-        properties = { file: self.class.relative_path(result.gemfile_path || @gemfile_path), line: result.gemfile_line, endLine: result.gemfile_end_line,
+        file, line, end_line = self.class.place_of(result, @gemfile_path)
+        properties = { file: file, line: line, endLine: end_line,
                        title: "#{result.gem_name} (#{result.type_label})" }.compact
         message = [*result.reasons.map(&:detail), result.suggestion].join("\n")
         attributes = properties.map { |key, value| "#{key}=#{escape_property(value)}" }.join(",")

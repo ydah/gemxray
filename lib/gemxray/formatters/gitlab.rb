@@ -16,14 +16,14 @@ module GemXray
       private
 
       def finding(result, type, reasons)
-        path = Github.relative_path(result.gemfile_path || @gemfile_path)
+        path, line = Github.place_of(result, @gemfile_path)
         {
           description: description(result, reasons),
           check_name: rule_id(type),
           # Findings with the same fingerprint are shown once, but a repository can have several Gemfiles.
           fingerprint: Digest::SHA256.hexdigest("#{path} #{fingerprint(result.gem_name, type, reasons)}"),
           severity: LEVELS.fetch(severity_of(result, reasons)),
-          location: { path: path, lines: { begin: result.gemfile_line || 1 } }
+          location: { path: path, lines: { begin: line || 1 } }
         }
       end
 
