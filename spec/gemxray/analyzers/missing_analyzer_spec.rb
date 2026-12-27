@@ -30,6 +30,14 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(result.suggestion).to include("adding gem \"csv\"")
   end
 
+  it "needs a lockfile that fits the Gemfile, even if both have no gems" do
+    code = { "a.rb" => %(require "csv"\n) }
+    empty = "GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n"
+
+    expect(scan(code.merge("Gemfile" => "", "Gemfile.lock" => empty)).map(&:gem_name)).to eq(["csv"])
+    expect(scan(code.merge("Gemfile.lock" => empty))).to be_empty
+  end
+
   it "recognizes features whose paths differ from the gem name" do
     files = { "lib/mail.rb" => %(require "net/smtp"\nrequire "bigdecimal/util"\nrequire "kconv"\n) }
 

@@ -247,6 +247,19 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "compares the version of Ruby at the top of the repository" do
+    files = { ".ruby-version" => "3.4.1\n", "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/a.rb" => %(require "csv"\n) }
+    with_project(files) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      expect(scan_since("#{dir}/web", "HEAD", "missing")).to eq([])
+
+      commit(dir, ".ruby-version" => "3.3.1\n")
+      commit(dir, ".ruby-version" => "3.4.1\n")
+      expect(scan_since("#{dir}/web", "HEAD^", "missing")).to eq(["csv"])
+    end
+  end
+
   it "reads new files and directories outside of the project" do
     files = { "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/.ruby-version" => "3.4.1\n", "shared/a.rb" => "1\n" }
     with_project(files) do |dir|

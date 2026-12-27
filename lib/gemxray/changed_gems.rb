@@ -110,13 +110,17 @@ module GemXray
     def with_earlier_files
       Dir.mktmpdir("gemxray") do |directory|
         root = File.join(directory, directory_in_repository).chomp("/")
-        FileUtils.mkdir_p(root)
-        version_files = [config.lockfile_path.delete_prefix("#{config.project_root}/"), *GemfileParser::VERSION_FILES.keys]
-        copy_earlier(changed_files("DMT") | version_files.map { |name| "#{directory_in_repository}#{name}" }, directory)
+        # The parser looks for the files with the version of Ruby up to the top of the repository.
+        FileUtils.mkdir_p([root, File.join(directory, ".git")])
+        parents = Pathname("/#{directory_in_repository}").ascend.map { |path| path.to_s.delete_prefix("/") }
+        version_files = ["#{directory_in_repository}#{config.lockfile_path.delete_prefix("#{config.project_root}/")}"] +
+                        parents.product(GemfileParser::VERSION_FILES.keys).map { |parent, name| File.join(parent, name).delete_prefix("/") }
+        copy_earlier(changed_files("DMT") | version_files, directory)
+        top = File.expand_path("../" * directory_in_repository.count("/"), config.project_root)
         # Without an earlier version, for example because Git ignores the file, nothing tells that it changed.
         version_files.each do |name|
-          current = File.join(config.project_root, name)
-          copy = File.join(root, name)
+          current = File.join(top, name)
+          copy = File.join(directory, name)
           next if !File.file?(current) || File.exist?(copy)
 
           FileUtils.mkdir_p(File.dirname(copy))

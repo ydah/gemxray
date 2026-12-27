@@ -217,6 +217,20 @@ RSpec.describe GemXray::GemfileParser do
     expect(version.call("3.4.0p0 (jruby 10.0.8.0)", ".ruby-version" => "jruby-10.0.8.0")).to eq("3.4.0")
   end
 
+  it "looks for version files up to the top of the repository" do
+    version = lambda do |files|
+      with_project({ "repository/web/api/Gemfile" => "" }.merge(files)) do |dir|
+        described_class.new(File.join(dir, "repository/web/api/Gemfile")).pinned_ruby
+      end
+    end
+    repository = { "repository/.git/HEAD" => "", ".ruby-version" => "3.1.1" }
+
+    expect(version.call(repository.merge("repository/mise.toml" => %(ruby = "3.3.1")))).to eq(["3.3.1", ["../../mise.toml"]])
+    expect(version.call(repository.merge("repository/.ruby-version" => "3.3.1", "repository/web/.tool-versions" => "ruby 3.4.9"))).to eq(["3.4.9", ["../.tool-versions"]])
+    expect(version.call(repository)).to be_nil
+    expect(version.call(".ruby-version" => "3.1.1", "repository/.ruby-version" => "3.3.1")).to be_nil
+  end
+
   it "names the declared and locked gems that RubyGems.org does not serve" do
     lock = <<~LOCK
       GEM

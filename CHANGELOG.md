@@ -14,6 +14,8 @@
 ### Fixed
 
 - If `.ruby-version` names another version of Ruby than the lockfile, gemxray uses that of `.ruby-version`. Bundler can leave an older one in the lockfile after an update, so `missing` did not report gems such as `csv` that no longer come with Ruby.
+- In a repository with several projects, gemxray also finds a `.ruby-version` above the directory of the project.
+- `missing` also checks projects whose Gemfile has no gems.
 - A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.
 - For `activerecord-enhancedsqlite3-adapter`, `version` mentions that Rails 8 has no isolated connection pools, in case you use those of the gem.
 

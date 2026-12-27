@@ -50,7 +50,7 @@ module GemXray
 
       def analyze(gems)
         locked = gemfile_parser.locked_versions
-        return [] if locked.empty?
+        return [] if gemfile_parser.lockfile_problem(gems)
 
         in_gemspecs = gemspecs.flat_map { |gemspec| missing_in_gemspec(gemspec, locked) + undeclared_in_gemspec(gemspec, locked) }
         missing_from_bundle(locked) + in_gemspecs + missing_in_production(gems)

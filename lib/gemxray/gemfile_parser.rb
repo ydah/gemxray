@@ -345,13 +345,20 @@ module GemXray
     def version_file_rubies
       # An earlier lockfile is in a copy of the project.
       root = File.expand_path(Pathname(project_root).relative_path_from(File.dirname(gemfile_path)), File.dirname(lockfile_path))
-      VERSION_FILES.filter_map do |name, pattern|
-        path = File.join(root, name)
-        # PowerShell writes UTF-16 by default.
-        content = File.read(path, mode: "rb:bom|utf-8").encode("utf-8", invalid: :replace).scrub if File.file?(path)
-        version = content[pattern, 1] if content
-        [version, name] if version
+      directories = Pathname(root).ascend.to_a
+      # Version managers also look above the project, where a repository with several projects may have the file.
+      top = directories.index { |directory| directory.join(".git").exist? } || 0
+      directories.first(top + 1).each do |directory|
+        found = VERSION_FILES.filter_map do |name, pattern|
+          path = directory.join(name)
+          # PowerShell writes UTF-16 by default.
+          content = path.read(mode: "rb:bom|utf-8").encode("utf-8", invalid: :replace).scrub if path.file?
+          version = content[pattern, 1] if content
+          [version, path.relative_path_from(root).to_s] if version
+        end
+        return found if found.any?
       end
+      []
     end
 
     def serves_rubygems_org?(uri)
