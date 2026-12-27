@@ -548,6 +548,24 @@ RSpec.describe GemXray::CodeScanner do
       expect(mentioned.call(%(path = "db/app.sqlite3"\n))).to eq([])
     end
 
+    it "recognizes the driver by the URL of the database" do
+      names = %w[mysql2 pg sqlite3 tiny_tds trilogy]
+      mentioned = lambda do |path, content|
+        with_project("Gemfile" => "", path => content) do |dir|
+          snapshot = described_class.new(build_config(dir), gem_names: names).scan
+          names.select { |name| snapshot.mentioned?(name) }
+        end
+      end
+
+      expect(mentioned.call("app.rb", %(Sequel.connect(ENV.fetch("DATABASE_URL", "postgres://localhost/app"))\n))).to eq(["pg"])
+      expect(mentioned.call("app.rb", "Sequel.connect(adapter: :postgres)\n")).to eq(["pg"])
+      expect(mentioned.call(".env.example", "DATABASE_URL=mysql2://localhost/app\n")).to eq(["mysql2"])
+      expect(mentioned.call(".env", "# DATABASE_URL=postgres://localhost/app\nDATABASE_URL=sqlite://app.db\n")).to eq(["sqlite3"])
+      expect(mentioned.call("compose.yml", "      DATABASE_URL: postgis://db/app\n")).to eq(["pg"])
+      expect(mentioned.call(".github/workflows/ci.yml", "      DATABASE_URL: tinytds://db/app\n")).to eq(["tiny_tds"])
+      expect(mentioned.call(".env", "DATABASE_HOST=postgres.example.com\nMYSQL2=1\n")).to eq([])
+    end
+
     it "recognizes calls that carry the name of the gem" do
       with_project("Gemfile" => "", "app/models/user.rb" => "class User\n  attr_encrypted :token\n  # acts_as_list\n  nested_form_for self\nend\n") do |dir|
         snapshot = described_class.new(build_config(dir)).scan

@@ -111,6 +111,8 @@ Needed by: redis-actionpack (>= 4, < 6), sidekiq (>= 4.5.0, < 5)
 - Gems that are only installed because others need them work as well. The first line then shows what installs them.
 - `Needed by` lists the gems in the lockfile that depend on it.
 
+`why` hides the values in `.env*` files, and the user name and password in URLs.
+
 With `--format json`, scripts can read the answer. `usages` has the places in the code, `reason` tells why the gem counts as used without any, `finding` is what `unused` reports, and `needed_by` lists all gems that depend on it. This prints only the places:
 
 ```console

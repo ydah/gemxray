@@ -66,7 +66,7 @@ module GemXray
       "kitchen-" => "{,.}kitchen{,.*}.yml"
     }.freeze
     # Only the commands in these files count. An npm package in package.json often has the name of a gem.
-    COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml {,docker-}compose*.{yml,yaml}].freeze
+    COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml {,docker-}compose*.{yml,yaml} .env*].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {
@@ -176,6 +176,11 @@ module GemXray
     SETTING_PATTERN = /\.\w*(?:adapter|backend|compressor|delivery_method|driver|engine|parser|store) *= *:(\w+)/.freeze
     # establish_connection(adapter: "sqlite3"), Savon.client(adapter: :excon)
     ADAPTER_PATTERN = /\badapter["']?(?::|\s*=>)\s*(?:["'](\w+)["']|:(\w+))/.freeze
+    # DATABASE_URL=postgres://localhost/app
+    DATABASE_URL_PATTERN = %r{\b(mysql2?|postg(?:res(?:ql)?|is)|sqlite3?|tinytds|trilogy)://}.freeze
+    DATABASE_DRIVERS = {
+      "mysql" => "mysql2", "postgis" => "pg", "postgres" => "pg", "postgresql" => "pg", "sqlite" => "sqlite3", "tinytds" => "tiny_tds"
+    }.freeze
     BUNDLE_EXEC_PATTERN = /\bbundle["', ]+exec["', ]+([\w-]+)/.freeze
     # YARD loads yard-junk for "--plugin junk".
     YARD_PLUGIN_PATTERN = /--plugin[ =]([\w-]+)/.freeze
@@ -590,10 +595,11 @@ module GemXray
 
     # The first checks are much faster, and few files contain these words.
     def adapters_in(content)
-      [
+      names = [
         *(content.scan(ADAPTER_PATTERN).flatten.compact + content.scan(FARADAY_ADAPTER_PATTERN).flatten if content.include?("adapter")),
-        *("sqlite3" if content.include?("sqlite://"))
+        *(content.scan(DATABASE_URL_PATTERN).flatten if content.include?("://"))
       ]
+      names + DATABASE_DRIVERS.values_at(*names).compact
     end
 
     def aliases_in(content)
@@ -605,13 +611,13 @@ module GemXray
       return [] unless content
 
       name = File.basename(path).delete_prefix(".")
-      strip_comment_lines(content).scan(MENTION_PATTERN).uniq + yard_plugins_in(content) + commands_in(content) << File.basename(name, ".*")
+      strip_comment_lines(content).scan(MENTION_PATTERN).uniq + yard_plugins_in(content) + commands_in(content) + adapters_in(content) << File.basename(name, ".*")
     end
 
     # The npm package i18n-js works with the files that the gem of the same name exports.
     def scan_commands(path)
-      content = read_source(path).to_s
-      commands_in(content) + content.scan(/"(i18n-js)"\s*:/).flatten
+      content = strip_comment_lines(read_source(path).to_s)
+      commands_in(content) + adapters_in(content) + content.scan(/"(i18n-js)"\s*:/).flatten
     end
 
     def commands_in(content)

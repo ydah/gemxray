@@ -88,6 +88,17 @@ RSpec.describe GemXray::UsageFinder do
     expect(why("delta", **files)).to eq(["delta is declared in Gemfile:5", "Used by the code:", "  app/assets/application.js:2: //= require delta/picker"])
   end
 
+  it "does not show passwords" do
+    url = "postgres://shop:hunter2@db/shop"
+    files = { Gemfile: %(gem "pg"\n), "Gemfile.lock": "", ".env": "DATABASE_URL=#{url}\n", "db.rb": %(Sequel.connect("#{url}")\n) }
+    [[], ["--format", "json"]].each do |options|
+      output = why("pg", *options, **files).join("\n")
+
+      expect(output).to include("DATABASE_URL=...", "postgres://***@db/shop")
+      expect(output).not_to include("hunter2")
+    end
+  end
+
   it "prints the same as data for other tools" do
     json = ->(*arguments, **files) { JSON.parse(why(*arguments, "--format", "json", **files).join("\n")) }
     many = (10..40).to_h { |number| [:"lib/a#{number}.rb", "Alpha.run('\xFF')\n"] }

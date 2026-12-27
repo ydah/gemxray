@@ -27,6 +27,7 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 - a `require` of the gem or of a file in it
 - a constant that the gem defines, such as `Faraday`
 - a call to a method that is characteristic of the gem, such as a declaration in a model
+- the kind of database in a URL such as `DATABASE_URL=postgres://localhost/app`, also in `.env*` files, for `pg`, `mysql2`, `sqlite3`, `tiny_tds`, and `trilogy`
 - the gem's name or its commands in files such as `config/*.yml`, `bin/*`, `Procfile`, `Dockerfile`, `_config.yml`, `config.rb`, and CI workflows
 - a dependency in a gemspec of the project
 - a command such as `bundle exec erblint` in `package.json` or a `Makefile`
