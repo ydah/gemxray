@@ -5,7 +5,7 @@ module GemXray
     attr_reader :name, :version, :groups, :line_number, :end_line, :source_line, :autorequire, :options, :gemfile_path, :untaken_lines
 
     def initialize(name:, version: nil, groups: [], line_number: nil, end_line: nil, source_line: nil, autorequire: nil,
-                   options: {}, gemfile_path: nil, untaken_lines: [])
+                   options: {}, gemfile_path: nil, untaken_lines: [], version_varies: false)
       @name = name
       @version = normalize_version(version)
       @groups = Array(groups).map(&:to_sym).uniq
@@ -18,10 +18,16 @@ module GemXray
       @options = options
       @gemfile_path = gemfile_path
       @untaken_lines = untaken_lines
+      @version_varies = version_varies
     end
 
     def pinned_version?
       !version.nil?
+    end
+
+    # Whether the Gemfile can ask for another version elsewhere, for example with an environment variable.
+    def version_varies?
+      @version_varies
     end
 
     def development_group?

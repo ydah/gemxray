@@ -108,6 +108,39 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(redundant_names.call(%(gem "rack", group: :test\ngem "rack-test"\n))).to eq(["rack"])
   end
 
+  it "takes versions that the Gemfile chooses with code for intentional" do
+    lock = <<~LOCK
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          json (2.9.0)
+          text (1.0.0)
+            json
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        json
+        text
+    LOCK
+    severities = lambda do |entry|
+      with_project("Gemfile" => "gem \"text\"\n#{entry}\n", "Gemfile.lock" => lock, "app.rb" => %(require "text"\n)) do |project_dir|
+        results = GemXray::Scanner.new(build_config(project_dir, only: %w[redundant unused version], ruby_version: "3.4")).run.results
+        results.find { |result| result.gem_name == "json" }.reasons.to_h { |reason| [reason.type, reason.severity] }
+      end
+    end
+
+    [
+      %(gem "json", ENV["GEMXRAY_JSON"]), %(gem("json", *ENV["GEMXRAY_JSON"], require: false)), %(version = nil\ngem "json", version),
+      %(if ENV["GEMXRAY_JSON"]\n  gem "json", "~> 2.8.0"\nelse\n  gem "json"\nend), %(gem "json", # the newest\n  ENV["GEMXRAY_JSON"]),
+      %(gem "json", ENV["GEMXRAY_JSON"]\n<<<<<<< HEAD)
+    ].each { |entry| expect(severities.call(entry)).to eq({ redundant: :info, unused: :info }), entry }
+    [%(gem "json"), %(gem "json", require: false), %(gem "json", :require => false), %(gem "json", platforms: :ruby)].each do |entry|
+      expect(severities.call(entry)).to include(redundant: :warning, version_redundant: :warning), entry
+    end
+  end
+
   it "reports entries that the gemspec of the project already declares" do
     stub_installed_gems("table" => { "table.rb" => "module Table\nend\n" })
     lock = <<~LOCK

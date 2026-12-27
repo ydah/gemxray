@@ -19,7 +19,14 @@ module GemXray
       :statement,
       :evaluated,
       keyword_init: true
-    )
+    ) do
+      # As in: gem "rack", ENV["RACK_VERSION"]
+      def computed_version?
+        statement.to_s.match?(COMPUTED_VERSION_PATTERN)
+      end
+    end
+    # The argument after the name is neither a string nor an option.
+    COMPUTED_VERSION_PATTERN = /\A\s*gem[\s(]\s*["'][\w.-]+["']\s*,\s*(?:#.*\s*)*(?!["':#\s]|\w+:(?!:)|\w+\s*=>)/.freeze
     # Not "gem 'a' + suffix".
     NAME_PATTERN = /\A\s*gem[\s(]\s*["']([\w.-]+)["']\s*(?=[,)#]|(?:if|unless)\b|\z)/.freeze
 

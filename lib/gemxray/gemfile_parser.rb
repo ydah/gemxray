@@ -347,7 +347,8 @@ module GemXray
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
         options: { **declaration.options, platforms: dependency.platforms, **(left_out?(dependency) ? { left_out: true } : {}) },
         gemfile_path: path,
-        untaken_lines: untaken.map { |other| [other.line_number, other.end_line] }
+        untaken_lines: untaken.map { |other| [other.line_number, other.end_line] },
+        version_varies: declaration.computed_version? || untaken.any? { |other| other.version || other.computed_version? }
       )
     end
 
@@ -381,7 +382,8 @@ module GemXray
           **options, platforms: metadata_entry.platforms + Array(options[:platforms] || options[:platform]),
           **(metadata_entry.conditional || options.key?(:install_if) ? { left_out: true } : {})
         },
-        gemfile_path: gemfile_path
+        gemfile_path: gemfile_path,
+        version_varies: metadata_entry.computed_version?
       )
     end
 

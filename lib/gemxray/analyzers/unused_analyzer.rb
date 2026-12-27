@@ -119,7 +119,9 @@ module GemXray
       def adjusted_dependency(gem_entry, parent)
         return "it replaces the source of a dependency of #{parent}" if gemfile_parser.sets_source?(gem_entry)
 
-        "it limits the version of a dependency of #{parent}" if gem_entry.pinned_version?
+        return "it limits the version of a dependency of #{parent}" if gem_entry.pinned_version?
+
+        "it can limit the version of a dependency of #{parent}" if gem_entry.version_varies?
       end
 
       def unconfirmed_dependency(gem_entry)

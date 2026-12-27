@@ -34,6 +34,7 @@ module GemXray
       # A project that uses a gem should list it, but once is enough.
       def intention_of(gem_entry, declared:)
         return "version is pinned in Gemfile (#{gem_entry.version})" if gem_entry.pinned_version?
+        return "the Gemfile can ask for another version" if gem_entry.version_varies?
 
         "your project uses it directly" if !declared && code_snapshot && used_directly?(gem_entry)
       end

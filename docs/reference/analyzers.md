@@ -53,7 +53,7 @@ Reports a gem that another entry in the Gemfile already installs as a dependency
 
 If your project is a gem, an entry in the Gemfile for a dependency that the gemspec already declares is redundant, too.
 
-**Severity.** `warning`, or `info` when you may have added the entry on purpose: it has a version requirement, or your code uses the gem directly and nothing else in the project lists it. An entry that takes the gem from Git, a local directory, or another source is not redundant.
+**Severity.** `warning`, or `info` when you may have added the entry on purpose: it has a version requirement or one that the Gemfile chooses with code, such as `ENV["RACK_VERSION"]`, or your code uses the gem directly and nothing else in the project lists it. An entry that takes the gem from Git, a local directory, or another source is not redundant.
 
 **What to do.** Keep the entry if your code uses the gem directly, so that the gem stays when the other one drops it. Otherwise, remove the entry if you don't care which version you get.
 
