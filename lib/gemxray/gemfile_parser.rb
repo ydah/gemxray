@@ -128,7 +128,12 @@ module GemXray
     end
 
     def ruby_version
-      @ruby_version ||= lockfile_parser&.ruby_version.to_s[/\d+\.\d+(?:\.\d+)?/] || version_file_rubies.dig(0, 0) || RUBY_VERSION
+      @ruby_version ||= begin
+        locked = lockfile_parser&.ruby_version.to_s[/\d+\.\d+(?:\.\d+)?/]
+        used = version_file_rubies.dig(0, 0)
+        # Bundler leaves an earlier version in the lockfile as long as the Gemfile allows both. But "3.4" is less exact than "3.4.9".
+        locked && (used.nil? || "#{locked}.".start_with?("#{used}.")) ? locked : used || RUBY_VERSION
+      end
     end
 
     # The exact version that the project runs with, and the files that name it. The lockfile may name an earlier one,

@@ -9,10 +9,11 @@
 ### Added
 
 - `security` also checks Ruby itself, if the Gemfile, `.ruby-version`, `.tool-versions`, or `mise.toml` names its exact version. It suggests the lowest version without known vulnerabilities.
-- gemxray reads the version of Ruby from `mise.toml`, too, if the lockfile, `.ruby-version`, and `.tool-versions` do not name one.
+- gemxray reads the version of Ruby from `mise.toml`, too, if there is none in `.ruby-version` and `.tool-versions`.
 
 ### Fixed
 
+- If `.ruby-version` names another version of Ruby than the lockfile, gemxray uses that of `.ruby-version`. Bundler can leave an older one in the lockfile after an update, so `missing` did not report gems such as `csv` that no longer come with Ruby.
 - A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.
 - For `activerecord-enhancedsqlite3-adapter`, `version` mentions that Rails 8 has no isolated connection pools, in case you use those of the gem.
 

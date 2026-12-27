@@ -202,6 +202,21 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "prefers version files to an outdated Ruby version in the lockfile" do
+    version = lambda do |locked, files|
+      with_project({ "Gemfile" => "", "Gemfile.lock" => "GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n\nRUBY VERSION\n   ruby #{locked}\n" }.merge(files)) do |dir|
+        described_class.new(File.join(dir, "Gemfile")).ruby_version
+      end
+    end
+
+    expect(version.call("3.3.1p55", ".ruby-version" => "3.4.9")).to eq("3.4.9")
+    expect(version.call("3.3.1p55", ".ruby-version" => "3.4")).to eq("3.4")
+    expect(version.call("3.4.9p82", ".ruby-version" => "3.4")).to eq("3.4.9")
+    expect(version.call("3.4.9p82", ".ruby-version" => "3.4.1")).to eq("3.4.1")
+    expect(version.call("3.4.9p82", {})).to eq("3.4.9")
+    expect(version.call("3.4.0p0 (jruby 10.0.8.0)", ".ruby-version" => "jruby-10.0.8.0")).to eq("3.4.0")
+  end
+
   it "names the declared and locked gems that RubyGems.org does not serve" do
     lock = <<~LOCK
       GEM

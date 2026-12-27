@@ -82,7 +82,7 @@ It also reports `rails` if that version of Rails needs a newer Ruby than you hav
 
 **What to do.** Update the gems that block an upgrade first. For a default gem, remove the entry unless you want a newer release than the one in Ruby. For a Rails feature, move your code to the built-in one first.
 
-gemxray takes the Ruby version from the lockfile, `.ruby-version`, `.tool-versions`, or `mise.toml`, and the Rails version from the lockfile or the Gemfile. Use `--ruby` or `--rails` to [check another version](../commands/#before-a-ruby-or-rails-upgrade).
+gemxray takes the Ruby version from `.ruby-version`, `.tool-versions`, `mise.toml`, or the lockfile, and the Rails version from the lockfile or the Gemfile. Use `--ruby` or `--rails` to [check another version](../commands/#before-a-ruby-or-rails-upgrade).
 
 ## missing
 
