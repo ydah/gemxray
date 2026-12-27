@@ -45,6 +45,7 @@ $ gemxray scan --only security --format json
       ],
       "gemfile_path": "/app/Gemfile",
       "gemfile_line": 10,
+      "gemfile_locations": [{ "path": "/app/Gemfile", "line": 10, "end_line": 10 }],
       "gemfile_group": null,
       "suggestion": "Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities: bundle update --conservative rubyzip"
     }
@@ -54,7 +55,7 @@ $ gemxray scan --only security --format json
 }
 ```
 
-`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. `cvss` is only there if the vulnerability has a score. `warnings` repeats what was printed to standard error.
+`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. `gemfile_locations` lists all entries of a gem that is declared more than once, and the last line of each. `cvss` is only there if the vulnerability has a score. `warnings` repeats what was printed to standard error.
 
 To list the names of all gems that need action:
 

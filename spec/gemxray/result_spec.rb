@@ -49,7 +49,7 @@ RSpec.describe GemXray::Result do
       merged = build.call(5, "not used").merge!(build.call(9, "not used", "another reason"))
 
       expect(merged.reasons.map(&:detail)).to eq(["not used", "another reason"])
-      expect(merged.locations.map(&:line)).to eq([5, 9])
+      expect(merged.to_h.fetch(:gemfile_locations).map { |location| location.fetch(:line) }).to eq([5, 9])
     end
 
     it "leaves out general advice that something better replaces" do
@@ -79,6 +79,8 @@ RSpec.describe GemXray::Result do
       expect(suggestion.call(%i[unused danger])).to eq("Consider removing this entry from Gemfile")
       expect(suggestion.call(%i[redundant warning])).to eq("Consider removing this entry from Gemfile")
       expect(suggestion.call(%i[unused warning], %i[redundant warning])).to eq("Remove this entry from Gemfile if you find no use of the gem")
+      expect(suggestion.call(%i[unused info], %i[redundant info])).to eq("Keep this entry in Gemfile if it is intentional")
+      expect(suggestion.call(%i[redundant info], %i[redundant warning])).to eq("Consider removing this entry from Gemfile")
     end
 
     it "defaults end_line to gemfile_line" do

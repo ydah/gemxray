@@ -88,6 +88,7 @@ module GemXray
     def suggestion
       return advice if advice
       return "Review this entry in Gemfile" if cleanup_reasons.empty?
+      return "Keep this entry in Gemfile if it is intentional" if cleanup_reasons.all? { |reason| reason.severity == :info }
       return "Remove this entry from Gemfile if you find no use of the gem" if reasons.any? { |reason| reason.type == :unused && reason.severity != :danger }
 
       "Consider removing this entry from Gemfile"
@@ -147,6 +148,7 @@ module GemXray
         reasons: reasons.map(&:to_h),
         gemfile_path: gemfile_path,
         gemfile_line: gemfile_line,
+        gemfile_locations: locations.map { |location| { path: location.path, line: location.line, end_line: location.end_line } },
         gemfile_group: gemfile_group,
         suggestion: suggestion
       }
