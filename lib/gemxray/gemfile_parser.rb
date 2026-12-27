@@ -21,6 +21,18 @@ module GemXray
       File.basename(gemfile_path) == "gems.rb" ? gemfile_path.sub(/\.rb\z/, ".locked") : "#{gemfile_path}.lock"
     end
 
+    # Bundler takes the paths in a lockfile for relative to the Gemfile of the current directory, and fails if there is none.
+    def self.parse_lockfile(content, gemfile_path)
+      return Bundler::LockfileParser.new(content) if ENV.key?("BUNDLE_GEMFILE")
+
+      begin
+        ENV["BUNDLE_GEMFILE"] = File.expand_path(gemfile_path)
+        Bundler::LockfileParser.new(content)
+      ensure
+        ENV.delete("BUNDLE_GEMFILE")
+      end
+    end
+
     # An earlier lockfile can be elsewhere, together with the file that tells the version of Ruby.
     def initialize(gemfile_path, ruby_version: nil, rails_version: nil, lockfile_path: nil)
       @gemfile_path = File.expand_path(gemfile_path)
@@ -408,7 +420,7 @@ module GemXray
     def lockfile_parser
       return nil unless File.exist?(lockfile_path)
 
-      @lockfile_parser ||= Bundler::LockfileParser.new(Bundler.read_file(lockfile_path))
+      @lockfile_parser ||= self.class.parse_lockfile(Bundler.read_file(lockfile_path), gemfile_path)
     rescue StandardError => e
       # Going on without the lockfile would report no vulnerabilities, although nothing was checked.
       raise Error, "#{File.basename(lockfile_path)} could not be read: #{first_line(e.message)}"

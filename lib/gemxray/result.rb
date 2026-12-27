@@ -64,7 +64,8 @@ module GemXray
     end
 
     def merge!(other)
-      other.reasons.each do |reason|
+      # A gem can be in the Gemfile more than once.
+      (other.reasons - reasons).each do |reason|
         add_reason(type: reason.type, detail: reason.detail, severity: reason.severity, cvss: reason.cvss)
       end
       # GitHub cuts long annotations, so what matters most comes first.

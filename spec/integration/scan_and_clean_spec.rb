@@ -184,15 +184,22 @@ RSpec.describe "scan and clean integration" do
       "engines/broken/broken.gemspec" => %(raise "cannot be loaded"\n)
     }
     with_project(files) do |dir|
-      scan, licenses = Bundler.with_unbundled_env do
-        [%w[scan --only unused], %w[licenses]].map do |arguments|
-          Open3.capture2e(RbConfig.ruby, File.join(GemXray.root, "exe/gemxray"), *arguments, "--gemfile", File.join(dir, "Gemfile")).first
+      git = ->(*arguments) { system("git", "-c", "user.name=x", "-c", "user.email=x@example.com", *arguments, chdir: dir, exception: true, out: File::NULL) }
+      git.call("init", "-q")
+      git.call("add", "-A")
+      git.call("commit", "-q", "-m", "one")
+      # To read a lockfile with local directories, Bundler looks for a Gemfile in the current directory and those above.
+      elsewhere = Dir.mktmpdir("elsewhere", SPEC_HOME)
+      scan, licenses, since = Bundler.with_unbundled_env do
+        [%w[scan --only unused], %w[licenses], %w[scan --only unused --since HEAD]].map do |arguments|
+          Open3.capture2e(RbConfig.ruby, File.join(GemXray.root, "exe/gemxray"), *arguments, "--gemfile", File.join(dir, "Gemfile"), chdir: elsewhere).first
         end
       end
 
       expect(scan).not_to include("local_one")
       expect(scan).to include("broken (unused)", "the gem could not be inspected and may not be installed")
       expect(licenses).to match(/local_one\s+1\.0\s+MIT/)
+      expect(since).to include("No issues found")
     end
   end
 

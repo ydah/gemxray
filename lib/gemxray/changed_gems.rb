@@ -188,7 +188,7 @@ module GemXray
     end
 
     def locked_names(content)
-      Bundler::LockfileParser.new(content).specs.map(&:name).uniq
+      GemfileParser.parse_lockfile(content, config.gemfile_path).specs.map(&:name).uniq
     rescue StandardError => e
       raise Error, "cannot compare the lockfiles: #{e.message.lines.first.to_s.strip}"
     end

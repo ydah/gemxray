@@ -44,6 +44,14 @@ RSpec.describe GemXray::Result do
       expect(merged.suggestion).to eq("Update rack; Replace rack")
     end
 
+    it "names a reason once when the gem is declared more than once" do
+      build = ->(line, *details) { build_result(gemfile_line: line, reasons: details.map { |detail| described_class::Reason.new(type: :unused, detail: detail, severity: :warning) }) }
+      merged = build.call(5, "not used").merge!(build.call(9, "not used", "another reason"))
+
+      expect(merged.reasons.map(&:detail)).to eq(["not used", "another reason"])
+      expect(merged.locations.map(&:line)).to eq([5, 9])
+    end
+
     it "leaves out general advice that something better replaces" do
       suggestion = lambda do |*findings|
         findings.map do |type, severity, text|
