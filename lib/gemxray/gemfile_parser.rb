@@ -10,6 +10,8 @@ module GemXray
       ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/,
       **%w[mise.toml .mise.toml].to_h { |name| [name, /^\s*ruby\s*=\s*["'](\d+\.\d+(?:\.\d+)?)/] }
     }.freeze
+    # "ARG RUBY_VERSION=3.4.9" is what Rails generates.
+    IMAGE_PATTERN = %r{^\s*(?:ARG\s+RUBY_VERSION=["']?|FROM\s+(?:--\S+\s+)*(?:\S+/)?ruby:)(\d+\.\d+\.\d+)}i.freeze
     DependencyEdge = Struct.new(:name, :requirement, keyword_init: true)
 
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
@@ -136,22 +138,17 @@ module GemXray
       end
     end
 
-    # The exact version that the project runs with, and the files that name it. The lockfile may name an earlier one,
-    # because Bundler does not update it as long as the Gemfile allows both.
-    def pinned_ruby
+    # The exact versions that the project runs with, and the files that name them: { "3.4.9" => [".ruby-version", "Dockerfile"] }
+    # The lockfile may name an earlier one, because Bundler does not update it as long as the Gemfile allows both.
+    def pinned_rubies
       parse
-      if @gemfile_ruby
-        return unless @gemfile_ruby.engine == "ruby"
+      return {} if @gemfile_ruby && @gemfile_ruby.engine != "ruby"
 
-        exact = @gemfile_ruby.versions.first[/\A(?:=\s*)?(\d+\.\d+\.\d+)\z/, 1] if @gemfile_ruby.versions.one?
+      files = Dir.glob("Dockerfile*", base: project_root).sort.select { |name| File.file?(File.join(project_root, name)) }
+      in_images = files.flat_map do |name|
+        File.read(File.join(project_root, name), encoding: "utf-8").scrub.scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
       end
-      exact ||= version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
-      return unless exact
-
-      files = version_file_rubies.select { |version, _name| version == exact }.map(&:last)
-      # The Gemfile may read one of the others.
-      files.unshift(File.basename(gemfile_path)) if files.empty? || File.read(gemfile_path, encoding: "utf-8").include?(exact)
-      [exact, files]
+      [pinned_ruby, *in_images].compact.each_with_object({}) { |(version, names), all| all[version] = all.fetch(version, []) + names }
     end
 
     def rails_version(entries = parse)
@@ -340,6 +337,19 @@ module GemXray
       source = dependency.source
       address = source.is_a?(Bundler::Source::Rubygems) ? source.remotes.map(&:to_s) : source&.options&.transform_values(&:to_s)
       [dependency.requirement.to_s, dependency.groups, dependency.platforms, dependency.autorequire, dependency.should_include?, address].inspect
+    end
+
+    def pinned_ruby
+      if @gemfile_ruby
+        exact = @gemfile_ruby.versions.first[/\A(?:=\s*)?(\d+\.\d+\.\d+)\z/, 1] if @gemfile_ruby.versions.one?
+      end
+      exact ||= version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
+      return unless exact
+
+      files = version_file_rubies.select { |version, _name| version == exact }.map(&:last)
+      # The Gemfile may read one of the others.
+      files.unshift(File.basename(gemfile_path)) if files.empty? || File.read(gemfile_path, encoding: "utf-8").include?(exact)
+      [exact, files]
     end
 
     def version_file_rubies

@@ -46,9 +46,9 @@ module GemXray
           build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known, gems, shared: shared))
             .then { |result| with_path(result, gem_entry, gems) }
         end
-        ruby = vulnerable_ruby(fetcher, ignored, known_for.values.flatten, hidden)
+        rubies = vulnerable_rubies(fetcher, ignored, known_for.values.flatten, hidden)
         warn_about(hidden)
-        [*results, *ruby]
+        results + rubies
       rescue SecurityAdvisoryFetcher::UnavailableError => e
         warnings << e.message
         []
@@ -57,23 +57,25 @@ module GemXray
       private
 
       # Ruby comes with gems such as "resolv". Bundler loads those of the lockfile instead, so their own version counts.
-      def vulnerable_ruby(fetcher, ignored, checked, hidden)
-        version, files = gemfile_parser.pinned_ruby
-        return unless version
+      def vulnerable_rubies(fetcher, ignored, checked, hidden)
+        rubies = gemfile_parser.pinned_rubies
+        return [] if rubies.empty?
 
         known = fetcher.fetch(SecurityAdvisoryFetcher::RUBY).reject { |advisory| advisory.identifiers.intersect?(ignored | checked.flat_map(&:identifiers)) }
-        advisories = known.select { |advisory| advisory.vulnerable?(version) }
-        return if advisories.empty?
+        rubies.filter_map do |version, files|
+          advisories = known.select { |advisory| advisory.vulnerable?(version) }
+          next if advisories.empty?
 
-        ruby = GemEntry.new(name: "ruby", version: version)
-        if skipped?(ruby)
-          hidden << ruby.name
-          return
+          ruby = GemEntry.new(name: "ruby", version: version)
+          if skipped?(ruby)
+            hidden << ruby.name
+            next
+          end
+
+          fix = lowest_fix(version, known, [])
+          advice = fix ? "to #{fix}, the lowest listed version without known vulnerabilities" : "as soon as a version without known vulnerabilities is listed"
+          build_security_result(ruby, version, advisories, "Update Ruby in #{files.join(' and ')} #{advice}")
         end
-
-        fix = lowest_fix(version, known, [])
-        advice = fix ? "to #{fix}, the lowest listed version without known vulnerabilities" : "as soon as a version without known vulnerabilities is listed"
-        build_security_result(ruby, version, advisories, "Update Ruby in #{files.join(' and ')} #{advice}")
       end
 
       def only_for_jruby?(advisory)

@@ -134,7 +134,7 @@ It also checks Ruby itself, and reports it under the name `ruby`:
   → Update Ruby in .ruby-version to 3.4.13, the lowest listed version without known vulnerabilities
 ```
 
-This needs the exact version, from a line such as `ruby "3.4.12"` in the Gemfile, or from `.ruby-version`, `.tool-versions`, or `mise.toml`. The version in the lockfile does not count, because Bundler can leave an older one there after you update Ruby. JRuby and TruffleRuby are not checked. If your Ruby comes from a Linux distribution that adds the fixes to an older version, use `overrides.ruby.ignore: [security]`.
+This needs the exact version, from a line such as `ruby "3.4.12"` in the Gemfile, or from `.ruby-version`, `.tool-versions`, or `mise.toml`. A `Dockerfile` with `ARG RUBY_VERSION=3.4.12` or `FROM ruby:3.4.12` counts as well, so you also notice an image that still has an old version. The version in the lockfile does not count, because Bundler can leave an older one there after you update Ruby. JRuby and TruffleRuby are not checked. If your Ruby comes from a Linux distribution that adds the fixes to an older version, use `overrides.ruby.ignore: [security]`.
 
 It also prints a warning if the Gemfile or the lockfile has a source with an `http://` or `git://` address. Such connections are not encrypted, so gems can be replaced on the way.
 

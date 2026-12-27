@@ -8,7 +8,7 @@
 
 ### Added
 
-- `security` also checks Ruby itself, if the Gemfile, `.ruby-version`, `.tool-versions`, or `mise.toml` names its exact version. It suggests the lowest version without known vulnerabilities.
+- `security` also checks Ruby itself, if the Gemfile, `.ruby-version`, `.tool-versions`, `mise.toml`, or a `Dockerfile` names its exact version. It suggests the lowest version without known vulnerabilities.
 - gemxray reads the version of Ruby from `mise.toml`, too, if there is none in `.ruby-version` and `.tool-versions`.
 
 ### Fixed

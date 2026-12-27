@@ -220,15 +220,27 @@ RSpec.describe GemXray::GemfileParser do
   it "looks for version files up to the top of the repository" do
     version = lambda do |files|
       with_project({ "repository/web/api/Gemfile" => "" }.merge(files)) do |dir|
-        described_class.new(File.join(dir, "repository/web/api/Gemfile")).pinned_ruby
+        described_class.new(File.join(dir, "repository/web/api/Gemfile")).pinned_rubies
       end
     end
     repository = { "repository/.git/HEAD" => "", ".ruby-version" => "3.1.1" }
 
-    expect(version.call(repository.merge("repository/mise.toml" => %(ruby = "3.3.1")))).to eq(["3.3.1", ["../../mise.toml"]])
-    expect(version.call(repository.merge("repository/.ruby-version" => "3.3.1", "repository/web/.tool-versions" => "ruby 3.4.9"))).to eq(["3.4.9", ["../.tool-versions"]])
-    expect(version.call(repository)).to be_nil
-    expect(version.call(".ruby-version" => "3.1.1", "repository/.ruby-version" => "3.3.1")).to be_nil
+    expect(version.call(repository.merge("repository/mise.toml" => %(ruby = "3.3.1")))).to eq("3.3.1" => ["../../mise.toml"])
+    expect(version.call(repository.merge("repository/.ruby-version" => "3.3.1", "repository/web/.tool-versions" => "ruby 3.4.9"))).to eq("3.4.9" => ["../.tool-versions"])
+    expect(version.call(repository)).to eq({})
+    expect(version.call(".ruby-version" => "3.1.1", "repository/.ruby-version" => "3.3.1")).to eq({})
+  end
+
+  it "finds the versions of Ruby in Dockerfiles" do
+    rubies = lambda do |dockerfile, files = {}|
+      with_project({ "Gemfile" => "", "Dockerfile" => dockerfile }.merge(files)) { |dir| described_class.new(File.join(dir, "Gemfile")).pinned_rubies }
+    end
+
+    expect(rubies.call("ARG RUBY_VERSION=3.4.9\nFROM docker.io/library/ruby:$RUBY_VERSION-slim AS base\n")).to eq("3.4.9" => ["Dockerfile"])
+    expect(rubies.call("FROM ruby:3.4.9 AS build\nfrom --platform=linux/amd64 ruby:3.4.9-slim\n", ".ruby-version" => "3.4.9")).to eq("3.4.9" => [".ruby-version", "Dockerfile"])
+    expect(rubies.call("FROM cimg/ruby:3.3.1", ".ruby-version" => "3.4.9", "Dockerfile.dev" => "FROM ruby:3.4.9@sha256:0")).to eq("3.4.9" => [".ruby-version", "Dockerfile.dev"], "3.3.1" => ["Dockerfile"])
+    expect(rubies.call("# FROM ruby:3.4.9\nFROM ruby:3.4\nFROM jruby:9.4.5\nFROM node:22.1.0\nARG NODE_VERSION=22.1.0\n")).to eq({})
+    expect(rubies.call("FROM ruby:3.4.9", "Gemfile" => %(ruby "3.1.4", engine: "jruby", engine_version: "9.4.5.0"))).to eq({})
   end
 
   it "names the declared and locked gems that RubyGems.org does not serve" do

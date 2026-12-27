@@ -124,6 +124,14 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(findings(advisory("2026-3").merge(".ruby-version" => "3.4.13")).first.first.suggestion).to end_with("as soon as a version without known vulnerabilities is listed")
     end
 
+    it "is also checked in the version that a Dockerfile installs" do
+      files = advisories.merge(".ruby-version" => "3.4.13", "Dockerfile" => "ARG RUBY_VERSION=3.4.12\n")
+
+      expect(reported(files)).to eq([["ruby", 1, "Update Ruby in Dockerfile to 3.4.13"]])
+      expect(reported(files.merge(".ruby-version" => "3.4.12"))).to eq([["ruby", 1, "Update Ruby in .ruby-version and Dockerfile to 3.4.13"]])
+      expect(reported(files.merge(".ruby-version" => "3.4.9")).map(&:last)).to eq(["Update Ruby in .ruby-version to 3.4.13", "Update Ruby in Dockerfile to 3.4.13"])
+    end
+
     it "is not checked if its exact version is unknown" do
       lockfile = "GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n\nRUBY VERSION\n   ruby 3.4.9p82\n"
 
