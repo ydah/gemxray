@@ -338,9 +338,10 @@ module GemXray
           (calls[[name.to_s, File.expand_path(@gemfile.to_s)]] ||= []) << lines if lines.any?
           super(name, *arguments)
         end
-        # The Gemfile calls this as well, with a path that is relative to its own.
+        # The Gemfile calls this as well, with a path that is relative to its own. Bundler 2.4 and older would show that path in backtraces.
         dsl.define_singleton_method(:eval_gemfile) do |path, content = nil|
-          super(path, content || contents[File.expand_path(path, *@gemfile&.dirname&.to_s)])
+          path = File.expand_path(path, *@gemfile&.dirname&.to_s)
+          super(path, content || contents[path])
         end
         printing_to_stderr { dsl.eval_gemfile(gemfile_path) }
         dsl
