@@ -305,7 +305,10 @@ module GemXray
         definition = /\b(?:class|module)[ \t]+(?:\w+::)*#{name}\b|\b#{name}[ \t]*=(?![=~>])/
         code_snapshot.files.any? do |file|
           # The initializer of a gem usually has the name of the gem.
-          (File.basename(file, ".rb").delete("_").casecmp?(name) && !file.include?("/config/")) || read(file).match?(definition)
+          next true if File.basename(file, ".rb").delete("_").casecmp?(name) && !file.include?("/config/")
+
+          # Most files do not have the name at all, which is quicker to see.
+          File.binread(file).include?(name) && read(file).match?(definition)
         end
       end
 
@@ -334,9 +337,8 @@ module GemXray
         pattern = LIBRARY_CALLS[name]
         return unless pattern
 
-        code_snapshot.constants_by_file.each do |path, constants|
-          next if only && !only.call(path)
-          next if constants.none? { |constant| constant[/\A\w+/]&.casecmp?(LIBRARY_CONSTANTS.fetch(name, name)) } || independent?(path)
+        files_by_namespace.fetch(LIBRARY_CONSTANTS.fetch(name, name).downcase, []).each do |path|
+          next if (only && !only.call(path)) || independent?(path)
 
           usage = code_in(path)[pattern, 1]
           next if usage.nil? || in_module_of_gem?(path) || (name != "cgi" && defined_in_project?(usage[/\A\w+/]))
@@ -344,6 +346,13 @@ module GemXray
           return optional?(name) ? nil : [usage, path]
         end
         nil
+      end
+
+      # { "csv" => ["app/models/report.rb"] } for CSV::Row
+      def files_by_namespace
+        @files_by_namespace ||= code_snapshot.constants_by_file.each_with_object(Hash.new { |hash, key| hash[key] = [] }) do |(path, constants), files|
+          constants.map { |constant| constant[/\A\w+/].to_s.downcase }.uniq.each { |namespace| files[namespace] << path }
+        end
       end
 
       def independent?(path)

@@ -17,6 +17,7 @@
 - Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
 - `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`. Before, `unused` had no code to look at and warned about every gem that it could not explain otherwise.
 - `gemfile_locations` in JSON and YAML lists all entries of a gem that the Gemfile declares more than once.
+- `missing` takes less time in projects with thousands of files.
 
 ### Fixed
 
