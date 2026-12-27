@@ -144,6 +144,45 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "tells what to do if no build for the platforms of the project allows the new Ruby yet" do
+      lockfile = lambda do |*versions|
+        <<~LOCK
+          GEM
+            remote: https://rubygems.org/
+            specs:
+          #{versions.map { |version| "    parser (#{version})" }.join("\n")}
+
+          PLATFORMS
+            arm64-darwin
+            x86_64-linux
+
+          DEPENDENCIES
+            parser
+        LOCK
+      end
+      builds = lambda do |version, limit|
+        ["#{version} |checksum:a,ruby:>= 3.0", *%w[arm64-darwin x86_64-linux].map { |platform| "#{version}-#{platform} |checksum:b,ruby:#{limit}>= 3.0" }].join("\n")
+      end
+      http = FakeHttp.new("https://index.rubygems.org/info/parser" => builds.call("1.0.0", "< 4.1.dev&"))
+      allow(GemXray::HttpClient).to receive(:new).and_return(http)
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      suggestion = lambda do |*versions|
+        with_project("Gemfile" => %(gem "parser"\n), "Gemfile.lock" => lockfile.call(*versions)) do |dir|
+          Dir.chdir(dir) { GemXray::Scanner.new(build_config(dir, only: ["version"], ruby_version: "4.1")).run.results.first&.suggestion }
+        end
+      end
+      locked = %w[1.0.0-arm64-darwin 1.0.0-x86_64-linux]
+
+      expect(suggestion.call(*locked)).to eq(
+        "No build of parser allows Ruby 4.1 yet, so wait for one, or compile 1.0.0, the newest version, with `bundle lock --add-platform ruby`"
+      )
+      expect(suggestion.call("1.0.0", *locked)).to be_nil
+      http.routes["https://index.rubygems.org/info/parser"] += "\n#{builds.call('1.1.0', '')}"
+      expect(suggestion.call(*locked)).to start_with("Update parser to 1.1.0, the lowest version that allows Ruby 4.1")
+      http.routes["https://index.rubygems.org/info/parser"] = "#{builds.call('1.0.0', '< 4.1.dev&')}\n1.2.0 |checksum:c,ruby:>= 3.0"
+      expect(suggestion.call(*locked)).to start_with("No build of parser allows Ruby 4.1, so compile 1.2.0, the newest version, with")
+    end
+
     it "tells what to do if a newer Ruby is needed, or if the gem is a part of the project" do
       lockfile = <<~LOCK
         PATH
