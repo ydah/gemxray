@@ -6,6 +6,9 @@ require "pathname"
 module GemXray
   module Editors
     class GithubPr
+      # Also ssh://git@ssh.github.com:443/owner/repo.git, and names for several SSH keys such as git@github.com-work:owner/repo.git
+      REMOTE_PATTERN = %r{\A(?:\w+://)?(?:[^@/]+@)?(?:www\.|ssh\.)?github\.com(?:-[\w.-]+)?(?::\d+/|[:/])([^/]+/[^/]+?)(?:\.git)?/?\z}i.freeze
+
       attr_reader :config, :warnings
 
       def initialize(config)
@@ -230,7 +233,7 @@ module GemXray
         return ENV["GITHUB_REPOSITORY"] unless ENV["GITHUB_REPOSITORY"].to_s.empty?
 
         remote = run!("git", "remote", "get-url", "origin").strip
-        remote[%r{github\.com[:/](.+?)(?:\.git)?$}, 1] || raise(Error, "cannot determine GitHub repository from git remote")
+        remote[REMOTE_PATTERN, 1] || raise(Error, "cannot determine GitHub repository from git remote")
       end
 
       def branch_name_for(gem_name = nil)

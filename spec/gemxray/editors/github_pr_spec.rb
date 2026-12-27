@@ -158,6 +158,26 @@ RSpec.describe GemXray::Editors::GithubPr do
     end
   end
 
+  it "finds the repository in the address of the remote" do
+    in_ci = ENV.delete("GITHUB_REPOSITORY")
+    with_repository do |pull_request, dir|
+      repository = lambda do |address|
+        git(dir, "remote", "set-url", "origin", address)
+        pull_request.send(:repository_slug)
+      end
+
+      %w[
+        https://github.com/owner/my.repo https://github.com/owner/my.repo.git https://github.com/owner/my.repo/ https://user:token@github.com/owner/my.repo.git
+        git@github.com:owner/my.repo.git ssh://git@github.com/owner/my.repo.git ssh://git@ssh.github.com:443/owner/my.repo.git git@github.com-work:owner/my.repo.git
+      ].each { |address| expect(repository.call(address)).to eq("owner/my.repo"), address }
+      %w[https://gitlab.com/owner/repo.git https://notgithub.com/owner/repo https://example.com/github.com/owner/repo].each do |address|
+        expect { repository.call(address) }.to raise_error(GemXray::Error, /cannot determine GitHub repository/), address
+      end
+    end
+  ensure
+    ENV["GITHUB_REPOSITORY"] = in_ci
+  end
+
   it "refuses to start with uncommitted changes" do
     with_repository do |pull_request, dir|
       File.write(File.join(dir, "Gemfile"), "changed")
