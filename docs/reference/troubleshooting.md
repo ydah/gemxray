@@ -65,7 +65,7 @@ Responses about gems are kept for one day in `~/.gemxray/cache`, or not at all i
 $ gemxray scan --no-cache
 ```
 
-The code of gems stays longer, because a released version never changes. gemxray removes what it has not used for 30 days. You can delete the directory at any time.
+The code of gems stays longer, because a released version never changes. gemxray reads it again when the gem is installed again, but does not notice if you edit it. gemxray removes what it has not used for 30 days. You can delete the directory at any time.
 
 ## The Gemfile could not be evaluated
 

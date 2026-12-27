@@ -46,6 +46,9 @@ RSpec.describe GemXray::Cache do
       expect(File).not_to be_symlink(File.join(dir, "http/link"))
       expect { described_class.clean(directory: File.join(dir, "none")) }.not_to raise_error
       expect { described_class.used(File.join(dir, "none")) }.not_to raise_error
+      recent = File.join(dir, "outside/file")
+      File.utime(Time.now - 60, Time.now - 60, recent)
+      expect { described_class.used(recent) }.not_to(change { File.mtime(recent) })
     end
   end
 

@@ -60,6 +60,29 @@ RSpec.describe GemXray::GemMetadataResolver do
     expect(inspect_gem.call.last).to be(true)
   end
 
+  it "only checks whether RubyGems installed a gem again" do
+    Dir.mktmpdir("gems") do |dir|
+      code = File.join(dir, "gems/fancy-1.0.0/lib/fancy.rb")
+      gemspec = File.join(dir, "specifications/fancy-1.0.0.gemspec")
+      [code, gemspec].each { |path| FileUtils.mkdir_p(File.dirname(path)) }
+      install = lambda do |content, time|
+        File.write(code, content)
+        File.write(gemspec, "")
+        File.utime(time, time, gemspec)
+      end
+      spec = Gem::Specification.new("fancy", "1.0.0") { |config| config.loaded_from = gemspec }
+      allow(Gem::Specification).to receive(:find_all_by_name).and_return([spec])
+
+      install.call("module Fancy\nend\n", Time.at(1_000_000_000))
+      expect(described_class.new.constant_candidates_for("fancy")).to eq(["Fancy"])
+      expect(Dir).not_to receive(:glob).with("**/*.rb", anything)
+      expect(described_class.new.constant_candidates_for("fancy")).to eq(["Fancy"])
+      RSpec::Mocks.space.proxy_for(Dir).reset
+      install.call("module Other\nend\n", Time.at(1_000_000_100))
+      expect(described_class.new.constant_candidates_for("fancy")).to include("Other")
+    end
+  end
+
   it "inspects a gem from GitHub that is not installed" do
     Dir.mktmpdir("github") do |dir|
       FileUtils.mkdir_p(File.join(dir, "lib"))

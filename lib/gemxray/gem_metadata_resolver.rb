@@ -151,8 +151,18 @@ module GemXray
       # The files of a package in the cache never change after its manifest was written.
       return cached_profile(source, [[source.full_gem_path, MANIFEST]]) { inspect_files(source, files_of(source)) } if source.is_a?(RemotePackage)
 
+      # Neither do those of an installed gem, unless RubyGems installs it again. Looking at all of them takes longer than the rest of a scan.
+      if installed_by_rubygems?(source)
+        return cached_profile(source, [[source.loaded_from, ""], [source.full_gem_path, ""]]) { inspect_files(source, files_of(source)) }
+      end
+
       files = files_of(source)
       cached_profile(source, files) { inspect_files(source, files) }
+    end
+
+    # Bundler finds gems with "path:" or "git:" elsewhere, and their code can change.
+    def installed_by_rubygems?(source)
+      source.is_a?(Gem::Specification) && !source.loaded_from.nil? && source.loaded_from == source.spec_file && !source.default_gem?
     end
 
     def files_of(source)
@@ -174,7 +184,7 @@ module GemXray
     # The result also depends on the constants of the running Ruby.
     def fingerprint_of(source, files)
       stats = files.map do |root, path|
-        stat = File.stat(File.join(root, path))
+        stat = File.stat(path.empty? ? root : File.join(root, path))
         [path, stat.size, stat.mtime.to_r.to_s]
       rescue SystemCallError
         [path]

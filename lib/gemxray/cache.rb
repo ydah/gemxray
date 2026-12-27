@@ -42,7 +42,8 @@ module GemXray
 
     # Marks an entry as used, so that it is neither removed now nor while it is being read.
     def used(path)
-      File.utime(nil, nil, path)
+      # Writing to hundreds of entries takes a while, and once a day is enough.
+      File.utime(nil, nil, path) if Time.now - File.mtime(path) > INTERVAL
     rescue SystemCallError
       nil
     end

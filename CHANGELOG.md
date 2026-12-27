@@ -23,6 +23,7 @@
 - Files that the Gemfile loads with `eval_gemfile` from outside of the project can have `# gemxray:ignore` comments, too, and reports show the lines of their gems. `clean` still leaves these files alone, and lists their gems as skipped.
 - `deprecated` names the replacement for `sassc-rails` (`dartsass-sprockets`) and `coveralls` (`coveralls_reborn`).
 - `missing` takes less time in projects with thousands of files.
+- `unused` takes less time in projects with hundreds of gems. If you edit the code of an installed gem, gemxray no longer notices.
 
 ### Fixed
 
