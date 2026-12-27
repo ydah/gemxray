@@ -125,7 +125,7 @@ module GemXray
       @ruby_version ||= lockfile_parser&.ruby_version.to_s[/\d+\.\d+(?:\.\d+)?/] || version_file_rubies.dig(0, 0) || RUBY_VERSION
     end
 
-    # The exact version that the project runs with, and the file that says so. The lockfile may name an earlier one,
+    # The exact version that the project runs with, and the files that name it. The lockfile may name an earlier one,
     # because Bundler does not update it as long as the Gemfile allows both.
     def pinned_ruby
       parse
@@ -133,9 +133,14 @@ module GemXray
         return unless @gemfile_ruby.engine == "ruby"
 
         exact = @gemfile_ruby.versions.first[/\A(?:=\s*)?(\d+\.\d+\.\d+)\z/, 1] if @gemfile_ruby.versions.one?
-        return [exact, File.basename(gemfile_path)] if exact
       end
-      version_file_rubies.find { |version, _name| version.count(".") == 2 }
+      exact ||= version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
+      return unless exact
+
+      files = version_file_rubies.select { |version, _name| version == exact }.map(&:last)
+      # The Gemfile may read one of the others.
+      files.unshift(File.basename(gemfile_path)) if files.empty? || File.read(gemfile_path, encoding: "utf-8").include?(exact)
+      [exact, files]
     end
 
     def rails_version(entries = parse)

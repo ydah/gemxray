@@ -58,7 +58,7 @@ module GemXray
 
       # Ruby comes with gems such as "resolv". Bundler loads those of the lockfile instead, so their own version counts.
       def vulnerable_ruby(fetcher, ignored, checked, hidden)
-        version, file = gemfile_parser.pinned_ruby
+        version, files = gemfile_parser.pinned_ruby
         return unless version
 
         known = fetcher.fetch(SecurityAdvisoryFetcher::RUBY).reject { |advisory| advisory.identifiers.intersect?(ignored | checked.flat_map(&:identifiers)) }
@@ -73,7 +73,7 @@ module GemXray
 
         fix = lowest_fix(version, known, [])
         advice = fix ? "to #{fix}, the lowest listed version without known vulnerabilities" : "as soon as a version without known vulnerabilities is listed"
-        build_security_result(ruby, version, advisories, "Update Ruby in #{file} #{advice}")
+        build_security_result(ruby, version, advisories, "Update Ruby in #{files.join(' and ')} #{advice}")
       end
 
       def only_for_jruby?(advisory)

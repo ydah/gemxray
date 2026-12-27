@@ -103,7 +103,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
 
     def reported(files, **options)
-      findings(files, **options).first.map { |result| [result.gem_name, result.reasons.length, result.suggestion[/\AUpdate Ruby in \S+ to [\d.]+/]] }
+      findings(files, **options).first.map { |result| [result.gem_name, result.reasons.length, result.suggestion[/\AUpdate Ruby in .* to [\d.]+/]] }
     end
 
     let(:advisories) { advisory("2026-1", "~> 3.3.14", "~> 3.4.13", ">= 4.0.10").merge(advisory("2026-2", "~> 3.3.12", ">= 3.4.10")) }
@@ -118,6 +118,8 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(reported(advisories.merge(".tool-versions" => "nodejs 24.1.0\nruby 3.2.11\n"))).to eq([["ruby", 2, "Update Ruby in .tool-versions to 3.3.14"]])
       expect(reported(advisories.merge("Gemfile" => %(ruby "3.3.13"), ".ruby-version" => "3.4.9"))).to eq([["ruby", 1, "Update Ruby in Gemfile to 3.3.14"]])
       expect(reported(advisories.merge("Gemfile" => %(ruby "~> 3.3"), ".ruby-version" => "3.3.13"))).to eq([["ruby", 1, "Update Ruby in .ruby-version to 3.3.14"]])
+      expect(reported(advisories.merge("Gemfile" => %(ruby file: ".ruby-version"), ".ruby-version" => "3.3.13"))).to eq([["ruby", 1, "Update Ruby in .ruby-version to 3.3.14"]])
+      expect(reported(advisories.merge("Gemfile" => %(ruby "3.3.13"), ".ruby-version" => "3.3.13"))).to eq([["ruby", 1, "Update Ruby in Gemfile and .ruby-version to 3.3.14"]])
       expect(reported(advisories.merge(".ruby-version" => "3.4.13"))).to eq([])
       expect(findings(advisory("2026-3").merge(".ruby-version" => "3.4.13")).first.first.suggestion).to end_with("as soon as a version without known vulnerabilities is listed")
     end
