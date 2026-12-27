@@ -269,9 +269,8 @@ module GemXray
       end
 
       path = File.expand_path(Config::DEFAULT_CONFIG_PATH)
-      if File.exist?(path) && !options[:force]
-        raise Error, "#{Config::DEFAULT_CONFIG_PATH} already exists"
-      end
+      existing = Config::CONFIG_PATHS.find { |name| File.exist?(name) }
+      raise Error, "#{existing} already exists" if existing && !options[:force]
 
       File.write(path, Config::TEMPLATE)
       out.puts("created #{Config::DEFAULT_CONFIG_PATH}")

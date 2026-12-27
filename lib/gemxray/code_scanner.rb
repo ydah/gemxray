@@ -494,7 +494,7 @@ module GemXray
 
     # gemxray's own config names gems to ignore them, which is not a sign of usage.
     def mention_files
-      own_configs = [Config::DEFAULT_CONFIG_PATH, File.basename(config.config_path)]
+      own_configs = [*Config::CONFIG_PATHS, File.basename(config.config_path)]
       root_glob(MENTION_FILES).reject { |path| own_configs.include?(File.basename(path)) }
     end
 

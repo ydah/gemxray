@@ -590,6 +590,16 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "leaves an existing config alone unless it is told to replace it" do
+    with_project(".gemxray.yaml" => "whitelist: [rack]\n") do |project_dir|
+      init = ->(*options) { described_class.start(["init", *options], out: StringIO.new, err: @err = StringIO.new, stdin: StringIO.new) }
+      Dir.chdir(project_dir) do
+        expect([init.call, @err.string, Dir.children(".")]).to eq([1, "Error: .gemxray.yaml already exists\n", [".gemxray.yaml"]])
+        expect([init.call("--force"), init.call, @err.string]).to eq([0, 1, "Error: .gemxray.yml already exists\n"])
+      end
+    end
+  end
+
   it "lists licenses for all gems in terminal format" do
     with_project(sample_project_files) do |project_dir|
       fetcher = instance_double(GemXray::LicenseFetcher)

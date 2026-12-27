@@ -54,6 +54,28 @@ RSpec.describe GemXray::Config do
       end
     end
 
+    it "also reads .gemxray.yaml" do
+      with_project("api/Gemfile" => "", "api/.gemxray.yaml" => "whitelist: [rack]\n") do |dir|
+        Dir.chdir(dir) do
+          load = -> { described_class.load(gemfile_path: "api/Gemfile").whitelist }
+
+          expect(load.call).to eq(["rack"])
+          File.write("api/.gemxray.yml", "whitelist: [rake]\n")
+          expect(load.call).to eq(["rake"])
+          File.write(".gemxray.yaml", "whitelist: [puma]\n")
+          expect(load.call).to eq(["puma"])
+        end
+      end
+    end
+
+    it "does not take a broken link for missing settings", skip: Gem.win_platform? do
+      with_project("Gemfile" => "") do |dir|
+        File.symlink("nowhere.yml", File.join(dir, ".gemxray.yml"))
+
+        expect { Dir.chdir(dir) { described_class.load } }.to raise_error(GemXray::Error, ".gemxray.yml is a link to a file that does not exist")
+      end
+    end
+
     it "merges CLI options over defaults" do
       config = described_class.load(
         gemfile_path: "/tmp/Gemfile",

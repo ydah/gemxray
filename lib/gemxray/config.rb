@@ -6,6 +6,7 @@ require "yaml"
 module GemXray
   class Config
     DEFAULT_CONFIG_PATH = ".gemxray.yml"
+    CONFIG_PATHS = [DEFAULT_CONFIG_PATH, ".gemxray.yaml"].freeze
     DEFAULTS = {
       gemfile_path: nil,
       format: "terminal",
@@ -127,8 +128,8 @@ module GemXray
 
     # Settings next to the Gemfile count too, because they may protect gems from being removed.
     def self.default_config_path(gemfile_path)
-      nearby = File.join(File.dirname(gemfile_path), DEFAULT_CONFIG_PATH)
-      !File.file?(DEFAULT_CONFIG_PATH) && File.file?(nearby) ? nearby : DEFAULT_CONFIG_PATH
+      nearby = CONFIG_PATHS.map { |name| File.join(File.dirname(gemfile_path), name) }
+      (CONFIG_PATHS + nearby).find { |path| File.file?(path) } || DEFAULT_CONFIG_PATH
     end
 
     # Looks in the directories above as well, but not outside the Git repository.
@@ -139,7 +140,8 @@ module GemXray
     end
 
     def self.load_file_config(path)
-      return {} unless path && File.exist?(path)
+      raise Error, "#{path} is a link to a file that does not exist" if File.symlink?(path) && !File.exist?(path)
+      return {} unless File.exist?(path)
 
       # In PowerShell, "gemxray scan --format overrides > .gemxray.yml" writes UTF-16.
       options = symbolize_keys(YAML.safe_load(File.read(path, mode: "rb:bom|utf-8").encode("utf-8", invalid: :replace), aliases: true) || {})

@@ -297,7 +297,7 @@ bundle exec gemxray scan --help
 
 ## Configuration
 
-`gemxray` reads `.gemxray.yml` from the working directory, or else from the directory of the Gemfile, unless you pass `--config PATH`.
+`gemxray` reads `.gemxray.yml` or `.gemxray.yaml` from the working directory, or else from the directory of the Gemfile, unless you pass `--config PATH`.
 
 The effective config is built in this order:
 
