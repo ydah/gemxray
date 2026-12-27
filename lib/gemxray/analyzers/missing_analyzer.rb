@@ -25,7 +25,6 @@ module GemXray
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
       # The code of a gem that its users get.
       SHIPPED_PATHS = %w[app/ lib/].freeze
-      RUNTIME_DEPENDENCY_PATTERN = /^[^#\n]*\badd_(?:runtime_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
       # These files cope with a library that is not there, or are for other projects.
       INDEPENDENT_PATTERN = /\b(?:Load|Name)Error\b|\bdefined\?|\bRUBY_VERSION\b/.freeze
 

@@ -54,6 +54,14 @@ module GemXray
       end
 
       def analyze(gems)
+        unused_in_gemfile(gems) + unused_in_gemspecs(gems)
+      end
+
+      private
+
+      attr_reader :asset_references
+
+      def unused_in_gemfile(gems)
         unused = concurrent_filter_map(gems) do |gem_entry|
           gem_entry unless skipped?(gem_entry) || known_dev_tool?(gem_entry.name) || gem_used?(gem_entry, gems)
         end
@@ -73,9 +81,51 @@ module GemXray
         end
       end
 
-      private
+      # Everyone who installs the gem of this project gets these as well.
+      def unused_in_gemspecs(gems)
+        gemfile_parser.own_gemspecs.values.uniq.flat_map do |path|
+          next [] if only_bundles_others?(File.dirname(path))
 
-      attr_reader :asset_references
+          declared = runtime_dependencies(path)
+          unused = concurrent_filter_map(declared) do |gem_entry|
+            next if gems.any? { |other| other.name == gem_entry.name } || skipped?(gem_entry) || known_dev_tool?(gem_entry.name)
+
+            gem_entry unless used_by_code?(gem_entry, gems)
+          end
+          kept = dependency_resolver ? dependency_resolver.installed_by((declared - unused).map(&:name)) : []
+          concurrent_filter_map(unused) { |gem_entry| unused_dependency(gem_entry, kept, declared, gems) }
+        end
+      end
+
+      # Like the gem "rails", which has no code of its own.
+      def only_bundles_others?(directory)
+        Dir.glob("{app,exe,lib}/**/*", base: directory).none? do |file|
+          path = File.join(directory, file)
+          File.file?(path) && File.basename(file) != "version.rb" && File.read(path, encoding: "utf-8").scrub.match?(/^\s*def\b/)
+        end
+      end
+
+      def runtime_dependencies(path)
+        File.readlines(path, encoding: "utf-8").each.with_index(1).filter_map do |line, number|
+          name = line.scrub[RUNTIME_DEPENDENCY_PATTERN, 1]
+          GemEntry.new(name: name, line_number: number, gemfile_path: path) if name
+        end
+      end
+
+      def unused_dependency(gem_entry, kept, declared, gems)
+        # It may limit the version of what another dependency installs.
+        return if kept.include?(gem_entry.name)
+
+        blind_spot = needed_dependency(gem_entry, kept) ||
+                     ("Rails applications may load it on their own" if autoloaded_gem?(gem_entry)) ||
+                     usage_blind_spot(gem_entry, gems + declared - [gem_entry], installed_anyway: false)
+        gemspec = File.basename(gem_entry.gemfile_path)
+        build_result(
+          gem_entry: gem_entry, type: :unused_dependency, severity: blind_spot ? :info : :warning,
+          detail: "#{gemspec} declares it, but #{detail_for(gem_entry, blind_spot)}",
+          suggestion: "Consider removing the dependency from #{gemspec}, so that those who install your gem do not get it"
+        )
+      end
 
       # Like for redundant gems, a version or source for a dependency of another gem is probably there on purpose.
       def severity_of(gem_entry, adjustment, blind_spot)
@@ -222,11 +272,14 @@ module GemXray
       def gem_used?(gem_entry, gems)
         gem_entry.groups.intersect?(PLUGIN_GROUPS) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
-          used_directly?(gem_entry) ||
-          uses_assets?(gem_entry) ||
+          used_by_code?(gem_entry, gems) ||
           (autoloaded_gem?(gem_entry) && unused_assets(gem_entry).empty?) ||
-          used_through_component?(gem_entry.name, gems) ||
           loads_railtie?(gem_entry, gems)
+      end
+
+      # Bundler loads entries of the Gemfile, but not the dependencies of a gemspec, so only this counts for them.
+      def used_by_code?(gem_entry, gems)
+        used_directly?(gem_entry) || uses_assets?(gem_entry) || used_through_component?(gem_entry.name, gems)
       end
 
       # Rails makes the assets of these gems available, but an application has to load them.

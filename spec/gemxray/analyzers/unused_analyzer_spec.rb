@@ -23,7 +23,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
 
   def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, parse: [], **collaborators)
     parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions, ruby_version: "3.4.0", local?: false,
-                                                            evaluated?: true, parse: parse)
+                                                            evaluated?: true, parse: parse, own_gemspecs: {})
     allow(parser).to receive(:sets_source?) { |entry| entry.options.key?(:github) }
     described_class.new(
       config: config,
@@ -35,6 +35,40 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   describe "#analyze" do
+    describe "dependencies of a gemspec" do
+      def scan(dependencies, code, **files)
+        specs = "    fetch (1.0.0)\n      wire\n    paint (1.0.0)\n    wire (1.0.0)\n"
+        lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n#{dependencies.map { |name| "      #{name}\n" }.join}\n" \
+               "GEM\n  remote: https://rubygems.org/\n  specs:\n#{specs}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  tidy!\n"
+        gemspec = %(Gem::Specification.new do |spec|\n  spec.name = "tidy"\n  spec.version = "1.0.0"\n) +
+                  dependencies.map { |name| %(  spec.add_dependency "#{name}"\n) }.join + "end\n"
+        stub_installed_gems({ "fetch" => { "fetch.rb" => "module Fetch\nend\n" }, "paint" => { "paint.rb" => "module Paint\nend\n" }, "wire" => { "wire.rb" => "module Wire\nend\n" } })
+        files = { "Gemfile" => "gemspec\n", "Gemfile.lock" => lock, "tidy.gemspec" => gemspec, "lib/tidy.rb" => code }.merge(files.transform_keys(&:to_s))
+        with_project(files) { |dir| GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results }
+      end
+
+      it "reports those that the code does not use, but leaves them to people" do
+        result, *others = scan(%w[fetch paint], "module Tidy\n  def self.get = Fetch.get\nend\n")
+
+        expect(others).to be_empty
+        expect(result).to have_attributes(gem_name: "paint", severity: :warning, type_label: "unused-dependency", gemfile_line: 5, cleanup_candidate?: false,
+                                          suggestion: "Consider removing the dependency from tidy.gemspec, so that those who install your gem do not get it")
+        expect(result.reasons.first.detail).to eq("tidy.gemspec declares it, but no require or constant reference was found in the scanned code")
+        expect(scan(%w[fetch paint], "def tidy = Fetch.get(Paint)\n")).to be_empty
+      end
+
+      it "passes over limits for other dependencies, and gems that only bundle others" do
+        expect(scan(%w[fetch wire], "def tidy = Fetch.get\n")).to be_empty
+        expect(scan(%w[fetch paint], "module Tidy\nend\n", "lib/tidy/version.rb": "def version = 1\n")).to be_empty
+      end
+
+      it "has doubts if the code uses what only this dependency installs" do
+        result = scan(%w[fetch], "def tidy = Wire.open\n").first
+
+        expect([result.severity, result.reasons.first.detail]).to match([:info, end_with("verify manually because your code uses wire, which would no longer be installed")])
+      end
+    end
+
     it "inspects the locked version of a gem, even if others are installed" do
       specs = { "1.0.0" => "OldStore", "2.0.0" => "NewStore" }.map do |version, constant|
         directory = Dir.mktmpdir("gems", SPEC_HOME)
@@ -458,7 +492,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       stub_installed_gems(%w[mini_racer ejs].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
       with_project("Gemfile" => "") do |dir|
         result = lambda do |locked, name = "mini_racer"|
-          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false, local?: false, evaluated?: true)
+          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false, local?: false, own_gemspecs: {}, evaluated?: true)
           allow(parser).to receive(:resolved_version) { |name| Gem::Version.new("1.0.0") if locked.include?(name) }
           described_class.new(config: build_config(dir), gemfile_parser: parser, code_snapshot: build_snapshot,
                               gem_metadata_resolver: GemXray::GemMetadataResolver.new)

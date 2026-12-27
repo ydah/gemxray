@@ -89,23 +89,32 @@ module GemXray
 
     def explain(gem_entry, gems)
       direct = gems.include?(gem_entry)
+      declared = direct ? [] : declared_in_gemspecs(gem_entry.name)
       reason = reason_without_code(gem_entry, gems) if direct
       # What counts without any code has no place there, but the code may use the gem as well.
-      @usage = direct && reason.nil? ? -> { gem_used?(gem_entry, gems) } : -> { used_directly?(gem_entry) || code_snapshot.dependency_used?(gem_entry.name) }
+      @usage = lambda do
+        next gem_used?(gem_entry, gems) if direct && reason.nil?
+
+        used_directly?(gem_entry) || (declared.empty? && code_snapshot.dependency_used?(gem_entry.name))
+      end
       look_at(nil)
       usages = @usage.call ? find_usages(gem_entry) : []
       look_at(nil)
-      finding = analyze(gems).find { |result| result.gem_name == gem_entry.name } if direct && reason.nil? && usages.empty?
+      finding = analyze(gems).find { |result| result.gem_name == gem_entry.name } if (direct || declared.any?) && reason.nil? && usages.empty?
 
       Explanation.new(
-        gem_name: gem_entry.name, locations: gems.select { |entry| entry.name == gem_entry.name }.flat_map { |entry| locations_of(entry) },
+        gem_name: gem_entry.name, locations: (declared + gems.select { |entry| entry.name == gem_entry.name }).flat_map { |entry| locations_of(entry) },
         usages: usages, reason: reason, finding: finding, installed_through: path_to(gem_entry, gems),
         needed_by: dependency_resolver.requirements_on(gem_entry.name),
-        ignored: direct && (skipped?(gem_entry) || config.ignored_analyzers(gem_entry.name).include?(:unused))
+        ignored: (direct || declared.any?) && (skipped?(gem_entry) || config.ignored_analyzers(gem_entry.name).include?(:unused))
       )
     end
 
     private
+
+    def declared_in_gemspecs(gem_name)
+      gemfile_parser.own_gemspecs.values.uniq.flat_map { |path| runtime_dependencies(path) }.select { |entry| entry.name == gem_name }
+    end
 
     def locations_of(gem_entry)
       build_result(gem_entry: gem_entry, type: :unused, severity: :info, detail: "").locations

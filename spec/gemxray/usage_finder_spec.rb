@@ -88,6 +88,19 @@ RSpec.describe GemXray::UsageFinder do
     expect(why("delta", **files)).to eq(["delta is declared in Gemfile:5", "Used by the code:", "  app/assets/application.js:2: //= require delta/picker"])
   end
 
+  it "names the gemspec that declares a gem, and what unused says about it" do
+    gemspec = %(Gem::Specification.new do |spec|\n  spec.name = "tidy"\n  spec.version = "1.0.0"\n  spec.add_dependency "paint"\nend\n)
+    lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n      paint\n\nGEM\n  specs:\n    paint (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  tidy!\n"
+    files = { Gemfile: "gemspec\n", "Gemfile.lock": lock, "tidy.gemspec": gemspec }
+    stub_installed_gems({ "paint" => { "paint.rb" => "module Paint\nend\n" } })
+
+    expect(why("paint", **files, "lib/tidy.rb": "def tidy = 1\n")).to eq(
+      ["paint is declared in tidy.gemspec:4",
+       "Unused: tidy.gemspec declares it, but no require or constant reference was found in the scanned code", "Needed by: tidy"]
+    )
+    expect(why("paint", **files, "lib/tidy.rb": "def tidy = Paint\n")).to include("  lib/tidy.rb:1: def tidy = Paint")
+  end
+
   it "does not show passwords" do
     url = "postgres://shop:hunter2@db/shop"
     files = { Gemfile: %(gem "pg"\n), "Gemfile.lock": "", ".env": "DATABASE_URL=#{url}\n", "db.rb": %(Sequel.connect("#{url}")\n) }

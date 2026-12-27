@@ -11,6 +11,7 @@ module GemXray
         stimulus-rails importmap-rails propshaft web-console solid_queue
         solid_cache solid_cable tzinfo-data
       ].freeze
+      RUNTIME_DEPENDENCY_PATTERN = /^[^#\n]*\badd_(?:runtime_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
       MAX_LISTED_LIMITS = 3
       MAX_DEPTH_OF_NEEDS = 3
 

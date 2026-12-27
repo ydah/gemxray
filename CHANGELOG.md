@@ -54,6 +54,7 @@
 - With the new setting `security.danger_cvss: 7.0`, vulnerabilities with a lower CVSS score are only a `warning`. `scan --ci --fail-on danger` then fails for serious ones only.
 - `security` shows the CVSS score of each vulnerability, such as `CVSS 9.8 critical`, and lists the most severe ones first. JSON and YAML reports have the score as `cvss`.
 - `--format gitlab` prints a Code Quality report, which GitLab shows in merge requests.
+- If your project is a gem, `unused` reports dependencies in its gemspec that the code does not use, as the new type `unused_dependency`. Everyone who installs your gem gets them.
 - `--format junit` prints the findings as test results, which CircleCI, Jenkins, and others show.
 - `--format sarif` prints a report that GitHub code scanning and other tools can import.
 - `licenses --format csv` prints the list for a spreadsheet.
