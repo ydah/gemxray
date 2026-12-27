@@ -128,6 +128,16 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(path.call("#{loader}loader.ignore(optional_files)")).to be_nil
   end
 
+  it "does not guess whose code it is if a directory has several gems" do
+    lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    csv (3.3.0)\n\n" \
+           "PLATFORMS\n  ruby\n\nDEPENDENCIES\n  csv\n  tidy!\n"
+    gemspec = ->(name) { %(Gem::Specification.new { |spec| spec.name = "#{name}"; spec.version = "1.0.0" }\n) }
+    files = { "Gemfile" => %(gemspec name: "tidy"\ngem "csv"\n), "Gemfile.lock" => lock, "tidy.gemspec" => gemspec.call("tidy"), "lib/tidy.rb" => %(require "csv"\n) }
+
+    expect(scan(files).map(&:gem_name)).to eq(["csv"])
+    expect(scan(files.merge("tidy-rails.gemspec" => gemspec.call("tidy-rails")))).to be_empty
+  end
+
   it "looks at the commands of a gem and at what they always load" do
     lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    csv (3.3.0)\n    paint (1.0.0)\n\n" \
            "PLATFORMS\n  ruby\n\nDEPENDENCIES\n  csv\n  paint\n  tidy!\n"

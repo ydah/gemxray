@@ -156,6 +156,13 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
       expect(advisory.vulnerable?("1.6.13")).to be false
     end
 
+    it "rates the score" do
+      text = ->(cvss) { described_class.new(title: "Leak", patched_versions: [], unaffected_versions: [], cvss: cvss).cvss_text }
+
+      expect([10.0, 9.0, 8.9, 7.0, 6.9, 4.0, 3.9, nil].map(&text))
+        .to eq(["CVSS 10.0 critical", "CVSS 9.0 critical", "CVSS 8.9 high", "CVSS 7.0 high", "CVSS 6.9 medium", "CVSS 4.0 medium", "CVSS 3.9 low", nil])
+    end
+
     it "normalizes CVE identifiers" do
       advisory = described_class.new(
         gem_name: "rack",

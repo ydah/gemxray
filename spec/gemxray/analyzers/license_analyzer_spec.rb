@@ -42,6 +42,19 @@ RSpec.describe GemXray::Analyzers::LicenseAnalyzer do
       end
     end
 
+    it "asks for the license of the locked version" do
+      with_project("Gemfile" => "") do |dir|
+        fetcher = stub_fetcher(licenses: ["MIT"])
+        parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true, local?: false, github_revisions: {})
+        allow(parser).to receive(:resolved_version) { |name| "2.1.0" if name == "locked" }
+        gems = %w[locked declared].map { |name| build_gem_entry(name: name, version: "2.0") }
+        described_class.new(config: build_config(dir, license: { enabled: true }), gemfile_parser: parser).analyze(gems)
+
+        expect(fetcher).to have_received(:fetch).with("locked", hash_including(version: "2.1.0"))
+        expect(fetcher).to have_received(:fetch).with("declared", hash_including(version: "2.0"))
+      end
+    end
+
     it "names the licenses that are allowed, too, and how to accept the others" do
       with_project("Gemfile" => "") do |dir|
         stub_fetcher(licenses: %w[Ruby GPL-2.0])

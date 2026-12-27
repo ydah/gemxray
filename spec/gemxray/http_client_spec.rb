@@ -244,6 +244,26 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "keeps neither errors nor anything without a cache" do
+    with_server("/a" => [403, "no"], "/b" => [200, "b"], "/c" => [404, ""]) do |base|
+      Dir.mktmpdir do |dir|
+        kept = lambda do |path, cache_ttl|
+          described_class.new(cache_dir: dir, cache_ttl: cache_ttl).get("#{base}#{path}")
+          Dir.children(dir).size
+        end
+
+        expect([kept.call("/a", 60), kept.call("/b", 0), kept.call("/b", 60), kept.call("/c", 60)]).to eq([0, 0, 1, 2])
+      end
+    end
+  end
+
+  it "mentions the token only for the limit of GitHub" do
+    limit = "rate limit exceeded"
+    allow(client).to receive(:failures).and_return({ ["api.github.com", limit] => 2, ["rubygems.org", limit] => 1, ["api.github.com", "HTTP 500"] => 1 })
+
+    expect(client.failure_messages.map { |message| message.include?("set GITHUB_TOKEN") }).to eq([true, false, false])
+  end
+
   it "serves fresh responses from the disk cache" do
     Dir.mktmpdir do |dir|
       with_server("/a" => [200, "é"]) do |base, requests|
