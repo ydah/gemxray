@@ -90,6 +90,69 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  describe "Ruby itself" do
+    def advisory(cve, *patched)
+      { "advisory-db/rubies/ruby/CVE-#{cve}.yml" => { "engine" => "ruby", "cve" => cve, "title" => "Overflow", "patched_versions" => patched }.to_yaml }
+    end
+
+    def findings(files, **options)
+      with_project({ "Gemfile" => "", "advisory-db/gems/rack/none" => "" }.merge(files)) do |project_dir|
+        analyzer, parser = build_security_analyzer(project_dir, **options)
+        [analyzer.analyze(parser.parse), analyzer.warnings]
+      end
+    end
+
+    def reported(files, **options)
+      findings(files, **options).first.map { |result| [result.gem_name, result.reasons.length, result.suggestion[/\AUpdate Ruby in \S+ to [\d.]+/]] }
+    end
+
+    let(:advisories) { advisory("2026-1", "~> 3.3.14", "~> 3.4.13", ">= 4.0.10").merge(advisory("2026-2", "~> 3.3.12", ">= 3.4.10")) }
+
+    it "is checked in the version that the project sets" do
+      results, = findings(advisories.merge(".ruby-version" => "3.4.9\n"))
+
+      expect(results.map { |result| [result.gem_name, result.severity, result.locations] }).to eq([["ruby", :danger, []]])
+      expect(results.first.reasons.map(&:detail)).to include("ruby 3.4.9 is affected by CVE-2026-1 (Overflow); patched versions: ~> 3.3.14 or ~> 3.4.13 or >= 4.0.10")
+      expect(results.first.suggestion).to eq("Update Ruby in .ruby-version to 3.4.13, the lowest listed version without known vulnerabilities")
+      expect(reported(advisories.merge(".ruby-version" => "ruby-3.4.12"))).to eq([["ruby", 1, "Update Ruby in .ruby-version to 3.4.13"]])
+      expect(reported(advisories.merge(".tool-versions" => "nodejs 24.1.0\nruby 3.2.11\n"))).to eq([["ruby", 2, "Update Ruby in .tool-versions to 3.3.14"]])
+      expect(reported(advisories.merge("Gemfile" => %(ruby "3.3.13"), ".ruby-version" => "3.4.9"))).to eq([["ruby", 1, "Update Ruby in Gemfile to 3.3.14"]])
+      expect(reported(advisories.merge("Gemfile" => %(ruby "~> 3.3"), ".ruby-version" => "3.3.13"))).to eq([["ruby", 1, "Update Ruby in .ruby-version to 3.3.14"]])
+      expect(reported(advisories.merge(".ruby-version" => "3.4.13"))).to eq([])
+      expect(findings(advisory("2026-3").merge(".ruby-version" => "3.4.13")).first.first.suggestion).to end_with("as soon as a version without known vulnerabilities is listed")
+    end
+
+    it "is not checked if its exact version is unknown" do
+      lockfile = "GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n\nRUBY VERSION\n   ruby 3.4.9p82\n"
+
+      expect(reported(advisories)).to eq([])
+      expect(reported(advisories.merge(".ruby-version" => "3.4"))).to eq([])
+      expect(reported(advisories.merge(".ruby-version" => "jruby-9.4.5.0"))).to eq([])
+      expect(reported(advisories.merge("Gemfile" => %(ruby "3.1.4", engine: "jruby", engine_version: "9.4.5.0"), ".ruby-version" => "3.4.9"))).to eq([])
+      expect(reported(advisories.merge("Gemfile" => %(ruby "~> 3.4"), "Gemfile.lock" => lockfile))).to eq([])
+    end
+
+    it "leaves the gems that come with it to the versions in the lockfile" do
+      files = advisory("2026-1", ">= 3.4.10").merge(advisory_db_files(gem_name: "resolv", cve: "2026-1", patched_versions: [">= 0.6.2"]), ".ruby-version" => "3.4.9")
+      lockfile = ->(name) { { "Gemfile.lock" => "GEM\n  specs:\n    #{name} (0.6.2)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  #{name}\n" } }
+
+      expect(reported(files.merge(lockfile.call("resolv")))).to eq([])
+      expect(reported(files.merge(lockfile.call("rack"))).map(&:first)).to eq(["ruby"])
+    end
+
+    it "follows the settings" do
+      files = advisories.merge(".ruby-version" => "3.4.9")
+      security = ->(dir) { { enabled: true, advisory_db_path: File.join(dir, "advisory-db"), ignore: ["CVE-2026-1"] } }
+      suggestion = with_project({ "Gemfile" => "" }.merge(files, "advisory-db/gems/rack/none" => "")) do |dir|
+        analyzer, parser = build_security_analyzer(dir, security: security.call(dir))
+        analyzer.analyze(parser.parse).first.suggestion
+      end
+
+      expect(suggestion).to start_with("Update Ruby in .ruby-version to 3.4.10,")
+      expect(findings(files, whitelist: ["ruby"])).to match([[], [/no lockfile/, /skip gems with known vulnerabilities: ruby;/]])
+    end
+  end
+
   it "lists the most severe vulnerabilities first" do
     advisories = [["2020-1", {}], ["2020-2", { cvss_v2: 3.9 }], ["2020-3", { cvss_v3: 9.8, cvss_v4: 6.9 }], ["2020-4", { cvss_v3: 9.0 }]]
     files = advisories.map { |cve, scores| advisory_db_files(gem_name: "rack", cve: cve, scores: scores) }.reduce(:merge)

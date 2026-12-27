@@ -122,7 +122,20 @@ module GemXray
     end
 
     def ruby_version
-      @ruby_version ||= lockfile_parser&.ruby_version.to_s[/\d+\.\d+(?:\.\d+)?/] || version_file_ruby || RUBY_VERSION
+      @ruby_version ||= lockfile_parser&.ruby_version.to_s[/\d+\.\d+(?:\.\d+)?/] || version_file_rubies.dig(0, 0) || RUBY_VERSION
+    end
+
+    # The exact version that the project runs with, and the file that says so. The lockfile may name an earlier one,
+    # because Bundler does not update it as long as the Gemfile allows both.
+    def pinned_ruby
+      parse
+      if @gemfile_ruby
+        return unless @gemfile_ruby.engine == "ruby"
+
+        exact = @gemfile_ruby.versions.first[/\A(?:=\s*)?(\d+\.\d+\.\d+)\z/, 1] if @gemfile_ruby.versions.one?
+        return [exact, File.basename(gemfile_path)] if exact
+      end
+      version_file_rubies.find { |version, _name| version.count(".") == 2 }
     end
 
     def rails_version(entries = parse)
@@ -313,16 +326,15 @@ module GemXray
       [dependency.requirement.to_s, dependency.groups, dependency.platforms, dependency.autorequire, dependency.should_include?, address].inspect
     end
 
-    def version_file_ruby
+    def version_file_rubies
       # An earlier lockfile is in a copy of the project.
       root = File.expand_path(Pathname(project_root).relative_path_from(File.dirname(gemfile_path)), File.dirname(lockfile_path))
       { ".ruby-version" => /\A\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/, ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/ }
-        .each do |name, pattern|
+        .filter_map do |name, pattern|
           path = File.join(root, name)
           version = File.read(path)[pattern, 1] if File.file?(path)
-          return version if version
+          [version, name] if version
         end
-      nil
     end
 
     def serves_rubygems_org?(uri)
@@ -345,6 +357,7 @@ module GemXray
     def bundler_dependencies
       dsl = evaluate_gemfile(calls: @calls = {})
       @overrides = dsl.overrides if dsl.respond_to?(:overrides)
+      @gemfile_ruby = dsl.instance_variable_get(:@ruby_version)
       @loaded_gemspecs = dsl.gemspecs
       own_names = @loaded_gemspecs.map(&:name)
       # Since Bundler 4.1, plugins are dependencies as well. Bundler itself uses them.

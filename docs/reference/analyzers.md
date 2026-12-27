@@ -126,6 +126,16 @@ Compares every gem in the lockfile with the [Ruby Advisory Database](https://git
   → Update rubyzip to 3.9.0, the lowest listed version without known vulnerabilities: bundle update --conservative rubyzip
 ```
 
+It also checks Ruby itself, and reports it under the name `ruby`:
+
+```text
+[DANGER] ruby (security-vulnerability)
+  └─ ruby 3.4.12 is affected by CVE-2026-132825 (…), CVSS 7.4 high; patched versions: ~> 3.3.14 or ~> 3.4.13 or >= 4.0.10
+  → Update Ruby in .ruby-version to 3.4.13, the lowest listed version without known vulnerabilities
+```
+
+This needs the exact version, from a line such as `ruby "3.4.12"` in the Gemfile, from `.ruby-version`, or from `.tool-versions`. The version in the lockfile does not count, because Bundler can leave an older one there after you update Ruby. JRuby and TruffleRuby are not checked. If your Ruby comes from a Linux distribution that adds the fixes to an older version, use `overrides.ruby.ignore: [security]`.
+
 It also prints a warning if the Gemfile or the lockfile has a source with an `http://` or `git://` address. Such connections are not encrypted, so gems can be replaced on the way.
 
 **Severity.** `danger`. If the database has a CVSS score, the finding shows it with its rating: `critical` (9.0 or more), `high` (7.0), `medium` (4.0), or `low`. The vulnerabilities of a gem are listed by score, and those without a score come last. No score does not mean harmless, because new entries often have none yet. With [`security.danger_cvss`](../configuration/#security), less serious vulnerabilities become a `warning`.

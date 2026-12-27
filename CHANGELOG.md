@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Before you upgrade
+
+- `scan --ci` may fail because of vulnerabilities in your version of Ruby, which `security` now reports. Update Ruby, or accept them with `overrides.ruby.ignore: [security]`.
+
+### Added
+
+- `security` also checks Ruby itself, if the Gemfile, `.ruby-version`, or `.tool-versions` names its exact version. It suggests the lowest version without known vulnerabilities.
+
 ### Fixed
 
 - For `activerecord-enhancedsqlite3-adapter`, `version` mentions that Rails 8 has no isolated connection pools, in case you use those of the gem.

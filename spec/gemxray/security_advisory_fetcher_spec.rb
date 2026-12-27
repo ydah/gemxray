@@ -78,6 +78,19 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
       end
     end
 
+    it "has the advisories about Ruby, but not those about others, and replaces a copy without them" do
+      files = { "db/gems/ruby/1.yml" => advisory, "db/rubies/ruby/2.yml" => "cve: 2026-2\n", "db/rubies/jruby/3.yml" => "cve: 2026-3\n" }
+      http = FakeHttp.new(described_class::ARCHIVE_URL => archive(files))
+
+      with_fetchers do |build, dir|
+        File.write(File.join(dir, "ruby-advisory-db.json"), JSON.generate("rack" => []))
+
+        expect(build.call(http).fetch(described_class::RUBY).map(&:cve)).to eq(["2026-2"])
+        expect(build.call(FakeHttp.new).fetch(described_class::RUBY).size).to eq(1)
+        expect(build.call(FakeHttp.new).fetch("ruby").size).to eq(1)
+      end
+    end
+
     it "falls back to an expired copy when the download fails" do
       http = FakeHttp.new(described_class::ARCHIVE_URL => archive("db/gems/rack/1.yml" => advisory))
 

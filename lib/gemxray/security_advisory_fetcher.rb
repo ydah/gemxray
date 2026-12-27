@@ -18,7 +18,9 @@ module GemXray
     # Where the cache keeps the ETag of the archive. No gem has an empty name.
     ETAG = ""
     ARCHIVE_URL = "https://codeload.github.com/rubysec/ruby-advisory-db/tar.gz/refs/heads/master"
-    ENTRY_PATTERN = %r{\A[^/]+/gems/([^/]+)/[^/]+\.ya?ml\z}.freeze
+    # The directory of the advisories about Ruby itself. No gem has a slash in its name.
+    RUBY = "rubies/ruby"
+    ENTRY_PATTERN = %r{\A[^/]+/(?:gems/([^/]+)|(#{RUBY}))/[^/]+\.ya?ml\z}.freeze
 
     Advisory = Struct.new(
       :gem_name,
@@ -118,7 +120,8 @@ module GemXray
       gems_dir = File.join(advisory_db_path, "gems")
       raise Error, "no ruby-advisory-db checkout found at #{advisory_db_path}" unless Dir.exist?(gems_dir)
 
-      Dir[File.join(gems_dir, gem_name, "*.{yml,yaml}")].sort.map { |path| File.read(path, encoding: "utf-8").scrub }
+      directory = gem_name == RUBY ? File.join(advisory_db_path, RUBY) : File.join(gems_dir, gem_name)
+      Dir[File.join(directory, "*.{yml,yaml}")].sort.map { |path| File.read(path, encoding: "utf-8").scrub }
     end
 
     # Maps gem names to their raw advisory documents. Only the needed ones are parsed.
@@ -153,9 +156,9 @@ module GemXray
     end
 
     def unpack(archive)
-      documents = Hash.new { |hash, name| hash[name] = [] }
+      documents = Hash.new { |hash, name| hash[name] = [] }.merge(RUBY => [])
       Gem::Package::TarReader.new(Zlib::GzipReader.new(StringIO.new(archive))).each do |entry|
-        gem_name = entry.full_name[ENTRY_PATTERN, 1]
+        gem_name = entry.full_name.match(ENTRY_PATTERN)&.captures&.compact&.first
         documents[gem_name] << entry.read.to_s.force_encoding("utf-8").scrub if gem_name
       end
       documents.default = nil
@@ -166,7 +169,8 @@ module GemXray
       return unless cache_ttl.positive? && File.exist?(cache_path)
       return if max_age && Time.now - File.mtime(cache_path) > max_age
 
-      JSON.parse(File.read(cache_path, encoding: "utf-8"))
+      # Earlier versions of gemxray left out the advisories about Ruby.
+      JSON.parse(File.read(cache_path, encoding: "utf-8")).then { |documents| documents if documents.key?(RUBY) }
     rescue SystemCallError, JSON::ParserError
       nil
     end
@@ -204,7 +208,7 @@ module GemXray
       )
     rescue Psych::Exception, ArgumentError => e
       name = ["advisory", body[/^(?:cve|ghsa|id):\s*(\S+)/, 1]].compact.join(" ")
-      warnings << "#{name} for #{gem_name} could not be read, so it was not checked: #{e.message}"
+      warnings << "#{name} for #{File.basename(gem_name)} could not be read, so it was not checked: #{e.message}"
       nil
     end
 
