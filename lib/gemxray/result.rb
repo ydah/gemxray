@@ -77,6 +77,11 @@ module GemXray
       self
     end
 
+    # "bundle update --conservative rack" becomes "bundle update --gemfile api/Gemfile --conservative rack".
+    def add_to_commands(option)
+      @hints = hints.map { |hint| hint.gsub(/\bbundle (?:update(?= --conservative)|lock(?= --add-platform))/) { |command| "#{command}#{option}" } }
+    end
+
     # What the analyzers suggest for this very gem. Nobody needs an alternative to an unused gem, or two hints to look for one.
     def advice
       general, specific = hints.partition { |hint| hint.match?(GENERAL_ADVICE_PATTERN) }

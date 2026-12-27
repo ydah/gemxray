@@ -2,6 +2,8 @@
 
 module GemXray
   class Report
+    UPDATE_PATTERN = /(bundle update(?: --gemfile (?:"(?:\\.|[^"\\])*"|\S+))? --conservative) ((?:(?!reduces )[\w.-]+ ?)+)/.freeze
+
     attr_reader :version, :ruby_version, :rails_version, :scanned_at, :results, :warnings
 
     def initialize(version:, ruby_version:, rails_version:, scanned_at:, results:, warnings: [])
@@ -28,8 +30,9 @@ module GemXray
 
     # A single command for all gems with fixes that the Gemfile and the other gems allow.
     def update_command
-      names = results.flat_map { |result| result.advice.to_s.scan(/bundle update --conservative ((?:(?!reduces )[\w.-]+ ?)+)/).flatten }.flat_map(&:split).uniq
-      "bundle update --conservative #{names.sort.join(' ')}" if names.length > 1
+      commands = results.flat_map { |result| result.advice.to_s.scan(UPDATE_PATTERN) }
+      names = commands.flat_map { |_command, gems| gems.split }.uniq
+      "#{commands.first.first} #{names.sort.join(' ')}" if names.length > 1
     end
 
     # The gems whose versions the Gemfile has to change or limit for the other fixes. A few of them often hold back many.

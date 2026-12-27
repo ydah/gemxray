@@ -73,6 +73,16 @@ module GemXray
     path
   end
 
+  # What commands of Bundler need to use this Gemfile.
+  # Bundler only finds the closest Gemfile with the usual name in the current directory or above.
+  def self.gemfile_option(path)
+    names = %w[Gemfile gems.rb]
+    closest = Pathname.pwd.realpath.ascend.find { |directory| names.any? { |name| directory.join(name).file? } }
+    found = names.include?(File.basename(path)) && closest == Pathname(path).dirname.realpath
+    shown = display_path(path)
+    " --gemfile #{shown.match?(/\s/) ? shown.dump : shown}" unless found
+  end
+
   # Text from elsewhere, such as a README, must neither control the terminal nor start a line, where GitHub Actions looks for commands.
   def self.plain(text)
     text.encode("utf-8", invalid: :replace, undef: :replace).scrub.gsub(/[[:cntrl:]\u2028-\u202E\u2066-\u2069]+/, " ")

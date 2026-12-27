@@ -240,7 +240,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         config = build_config(project_dir, only: ["security"], security: { advisory_db_path: File.join(project_dir, "advisory-db") })
         allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new)
         allow(http).to receive_messages(close: nil, failure_messages: [])
-        GemXray::Scanner.new(config).run
+        Dir.chdir(project_dir) { GemXray::Scanner.new(config).run }
       end
     end
     suggestion = ->(*args) { report.call(*args).results.first.suggestion[/vulnerabilities(.*)/, 1] }
@@ -330,7 +330,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
         config = build_config(project_dir, only: ["security"], security: { advisory_db_path: File.join(project_dir, "advisory-db") })
         allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new(index))
         allow(http).to receive_messages(close: nil, failure_messages: [])
-        GemXray::Scanner.new(config).run.results.first.suggestion[/vulnerabilities(.*)/, 1]
+        Dir.chdir(project_dir) { GemXray::Scanner.new(config).run }.results.first.suggestion[/vulnerabilities(.*)/, 1]
       end
     end
 
@@ -461,7 +461,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       files = { "Gemfile" => %(source "https://rubygems.org"\n#{gemfile}), "Gemfile.lock" => lock }
       with_project(files.merge(advisory_db_files(gem_name: "rack", patched_versions: [">= 2.1.0"]))) do |dir|
         config = build_config(dir, only: ["security"], security: { advisory_db_path: File.join(dir, "advisory-db") })
-        return GemXray::Scanner.new(config).run.results.first
+        return Dir.chdir(dir) { GemXray::Scanner.new(config).run }.results.first
       end
     end
 

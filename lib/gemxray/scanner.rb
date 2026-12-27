@@ -37,7 +37,9 @@ module GemXray
       end.flatten(1)
       merged_results = merge_results(results)
 
+      gemfile_option = GemXray.gemfile_option(config.gemfile_path)
       merged_results.each do |result|
+        result.add_to_commands(gemfile_option) if gemfile_option
         override = config.override_severity_for(result.gem_name)
         result.severity = override if override
       end

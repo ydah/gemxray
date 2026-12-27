@@ -33,6 +33,34 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "suggests commands that find the Gemfile from the current directory" do
+      hints = { "rack" => "Update rack: bundle update --conservative rack", "rexml" => "until then, bundle update --conservative rexml reduces it",
+                "nokogiri" => "Run `bundle lock --add-platform ruby`" }
+      results = -> { hints.map { |name, hint| GemXray::Result.new(gem_name: name, suggestion: hint, severity: :danger) } }
+      analyzer = instance_double(GemXray::Analyzers::LicenseAnalyzer, warnings: [])
+      allow(analyzer).to receive(:analyze) { results.call }
+      allow(GemXray::Analyzers::LicenseAnalyzer).to receive(:new).and_return(analyzer)
+      run = lambda do |gemfile, within|
+        with_project(gemfile => "") do |project_dir|
+          dir = File.realpath(project_dir)
+          Dir.chdir(File.join(dir, within)) { described_class.new(GemXray::Config.load(gemfile_path: File.expand_path(gemfile, dir), only: %w[license])).run }
+        end
+      end
+
+      report = run.call("my api/Gemfile", "my api")
+      expect(report.results.map(&:suggestion)).to match_array(hints.values)
+      expect(report.update_command).to eq("bundle update --conservative rack rexml")
+
+      report = run.call("my api/Gemfile", ".")
+      expect(report.results.map(&:suggestion)).to contain_exactly(
+        'Update rack: bundle update --gemfile "my api/Gemfile" --conservative rack',
+        'until then, bundle update --gemfile "my api/Gemfile" --conservative rexml reduces it',
+        'Run `bundle lock --gemfile "my api/Gemfile" --add-platform ruby`'
+      )
+      expect(report.update_command).to eq('bundle update --gemfile "my api/Gemfile" --conservative rack rexml')
+      expect(run.call("api/Gemfile", ".").update_command).to eq("bundle update --gemfile api/Gemfile --conservative rack rexml")
+    end
+
     it "lets the analyzers wait for the network at the same time" do
       arrivals = Queue.new
       analyzers = [GemXray::Analyzers::LicenseAnalyzer, GemXray::Analyzers::ArchiveAnalyzer].map do |analyzer_class|
