@@ -137,7 +137,7 @@ module GemXray
         exact = exact_ruby_in_gemfile
         used = version_file_rubies.dig(0, 0) unless exact
         # Otherwise, it leaves an earlier version in the lockfile as long as the Gemfile allows both. But "3.4" is less exact than "3.4.9".
-        locked && (used.nil? || "#{locked}.".start_with?("#{used}.")) ? locked : used || exact || RUBY_VERSION
+        locked && (used.nil? || "#{locked}.".start_with?("#{used}.")) ? locked : used || exact || pinned_rubies.keys.first || RUBY_VERSION
       end
     end
 

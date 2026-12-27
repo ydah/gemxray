@@ -371,7 +371,7 @@ unmaintained:
 | `format` | `terminal` | Output format for `scan`. Accepted: `terminal`, `json`, `yaml`, `markdown`, `github`, `sarif`, `gitlab`, `overrides`. |
 | `only` | all | Restricts analysis to listed analyzers: `unused`, `redundant`, `version`, `missing`, `license`, `archive`, `security`, `deprecated`, `unmaintained`. |
 | `except` | `[]` | Analyzers to leave out. Accepts the same names as `only`. |
-| `ruby_version` | detected | Ruby version to check against. By default it comes from `.ruby-version`, `.tool-versions`, `mise.toml`, or `Gemfile.lock`, and otherwise from the Ruby that runs gemxray. |
+| `ruby_version` | detected | Ruby version to check against. By default it comes from the `Gemfile`, `.ruby-version`, `.tool-versions`, `mise.toml`, `Gemfile.lock`, or a `Dockerfile`, and otherwise from the Ruby that runs gemxray. |
 | `rails_version` | detected | Rails version to check against. By default it comes from `Gemfile.lock` or `Gemfile`. |
 | `severity` | `info` | Minimum severity kept in the report. Also limits what `clean`, `pr`, and `scan --ci` can act on. |
 | `ci` | `false` | Enables CI-style exit codes for `scan`. |

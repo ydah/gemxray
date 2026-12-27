@@ -73,7 +73,14 @@ gemxray runs your Gemfile the way Bundler does. If that fails, for example becau
 
 ## The wrong Ruby version is used
 
-gemxray looks in `.ruby-version`, `.tool-versions`, and `mise.toml`, in the directory of the project or above it in the Git repository, and then in the lockfile. Bundler can leave an older version in the lockfile after you update Ruby. If none of them names a version, it uses the Ruby that runs gemxray. Set `ruby_version` in the settings or pass `--ruby`.
+gemxray uses the first version that it finds in:
+
+1. The Gemfile, if it has a line with an exact version, such as `ruby "3.4.9"`.
+2. `.ruby-version`, `.tool-versions`, or `mise.toml`, in the directory of the project or above it in the Git repository.
+3. The lockfile. It comes later because Bundler can leave an older version there after you update Ruby.
+4. A `Dockerfile`, with a line such as `FROM ruby:3.4.9` or `ARG RUBY_VERSION=3.4.9`.
+
+If none of them names a version, it uses the Ruby that runs gemxray. Set `ruby_version` in the settings or pass `--ruby`.
 
 ## pr stops with an error
 

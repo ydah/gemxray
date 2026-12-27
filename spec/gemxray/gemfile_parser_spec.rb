@@ -217,6 +217,8 @@ RSpec.describe GemXray::GemfileParser do
     expect(version.call("3.3.1p55", ".ruby-version" => "3.4.9", "Gemfile" => %(ruby "3.3.1"))).to eq("3.3.1")
     expect(version.call("3.3.1p55", ".ruby-version" => "3.4.9", "Gemfile" => %(ruby ">= 3.3.1"))).to eq("3.4.9")
     expect(version.call("", "Gemfile" => %(ruby "3.3.1"))).to eq("3.3.1")
+    expect(version.call("", "Dockerfile" => "FROM ruby:3.3.1\n")).to eq("3.3.1")
+    expect(version.call("3.4.9p82", "Dockerfile" => "FROM ruby:3.3.1\n")).to eq("3.4.9")
     expect(version.call("3.4.0p0 (jruby 10.0.8.0)", ".ruby-version" => "jruby-10.0.8.0")).to eq("3.4.0")
   end
 
