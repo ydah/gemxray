@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest/sha2"
+require "etc"
 require "fileutils"
 require "json"
 require "rubygems/package"
@@ -34,6 +35,8 @@ module GemXray
     ASSET_METHOD_PATTERN = /\A(?:load!|\w+_path|\w+\?|register_\w+)\z/.freeze
     MAX_FILES = 500
     MAX_FAILURES = 3
+    # Starting a process only pays off for several gems.
+    MIN_GEMS_PER_PROCESS = 10
     MANIFEST = ".gemxray.json"
     # Many gems reopen these, so only their members identify a particular gem.
     SHARED_NAMESPACES = %w[
@@ -58,6 +61,7 @@ module GemXray
       @github_source = GithubSource.new(cache_dir: File.join(cache_dir, "github"))
       @http = http
       @profiles = {}
+      @installed_specs = {}
       @unreachable = []
       @fetchers = Queue.new
       @spec_lookup = Mutex.new
@@ -105,6 +109,25 @@ module GemXray
 
     def methods_of(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.method_names || []
+    end
+
+    # The first scan reads the code of all gems, so several processes fill the cache together.
+    # It does not matter if one of them fails, because every gem that is not in the cache is inspected when it is needed.
+    def inspect_installed(versions)
+      return unless Process.respond_to?(:fork)
+
+      sources = versions.filter_map { |name, version| installed_spec_for(name, version) }.reject { |source| File.exist?(profile_path(source)) }
+      count = [Etc.nprocessors, CodeScanner::MAX_PROCESSES, sources.length / MIN_GEMS_PER_PROCESS].min
+      return if count < 2
+
+      sources.each_with_index.group_by { |_source, index| index % count }.each_value.map do |group|
+        fork do
+          group.each { |source, _index| build_profile(source) }
+        ensure
+          # Leaves out at_exit handlers, which belong to the parent.
+          exit!(true)
+        end
+      end.each { |pid| Process.wait(pid) }
     end
 
     def railtie?(gem_name, version_requirement: nil)
@@ -173,12 +196,16 @@ module GemXray
 
     # Reading the code of all gems takes most of the time of a scan, whereas it hardly ever changes.
     def cached_profile(source, files)
-      path = File.join(cache_dir, "profiles", "#{File.basename(source.full_gem_path)}.json")
+      path = profile_path(source)
       fingerprint = fingerprint_of(source, files)
       cached = read_profile(path)
       return Profile.new(**cached[:profile]) if cached && cached[:fingerprint] == fingerprint
 
       yield.tap { |profile| write_profile(path, fingerprint: fingerprint, profile: profile.to_h) }
+    end
+
+    def profile_path(source)
+      File.join(cache_dir, "profiles", "#{File.basename(source.full_gem_path)}.json")
     end
 
     # The result also depends on the constants of the running Ruby.
@@ -270,11 +297,21 @@ module GemXray
     end
 
     def installed_spec_for(gem_name, version_requirement)
+      key = cache_key(gem_name, version_requirement)
+      return @installed_specs[key] if @installed_specs.key?(key)
+
       requirement = build_requirement(version_requirement)
-      # The code of a gem that ships with Ruby can be elsewhere, together with that of all others.
-      Gem::Specification.find_all_by_name(gem_name).find do |spec|
-        requirement.satisfied_by?(spec.version) && spec.require_paths.any? { |path| Dir.exist?(File.expand_path(path, spec.full_gem_path)) }
+      @installed_specs[key] = Gem::Specification.find_all_by_name(gem_name).find do |spec|
+        requirement.satisfied_by?(spec.version) && complete?(spec)
       end
+    end
+
+    # The code of a gem that ships with Ruby can be elsewhere, together with that of all others. Its own directory is empty then.
+    # Others, such as rails and sorbet-static, have no Ruby code at all, and packages with programs in them can be large.
+    def complete?(spec)
+      directory = spec.full_gem_path
+      spec.require_paths.any? { |path| Dir.exist?(File.expand_path(path, directory)) } ||
+        (installed_by_rubygems?(spec) && Dir.exist?(directory) && !Dir.empty?(directory))
     end
 
     def remote_package_for(gem_name, version_requirement)

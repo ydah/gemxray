@@ -181,6 +181,48 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "does not download an installed gem that has no Ruby code" do
+    Dir.mktmpdir("gems") do |dir|
+      spec = Gem::Specification.new("tool-static", "1.0.0") do |config|
+        config.loaded_from = File.join(dir, "specifications/tool-static-1.0.0.gemspec")
+        config.executables = ["tool"]
+      end
+      FileUtils.mkdir_p([File.dirname(spec.loaded_from), File.join(spec.full_gem_path, "libexec")])
+      File.write(spec.loaded_from, "")
+      allow(Gem::Specification).to receive(:find_all_by_name).with("tool-static").and_return([spec])
+      resolver = described_class.new(cache_dir: File.join(dir, "cache"), http: http = FakeHttp.new)
+
+      expect(resolver.usage_blind_spot("tool-static")).to eq("the gem contains no Ruby code")
+      expect(resolver.executables_for("tool-static")).to eq(["tool"])
+      expect(http.requests).to be_empty
+    end
+  end
+
+  it "inspects many installed gems in several processes" do
+    skip "needs fork" unless Process.respond_to?(:fork)
+    names = (1..25).map { |number| "fancy_#{number}" }
+    stub_installed_gems(names.to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize.delete('_')}\nend\n" }] })
+    allow(Etc).to receive(:nprocessors).and_return(4)
+    resolver = described_class.new
+    allow(resolver).to receive(:build_profile).and_wrap_original { |original, source| source.name == "fancy_3" ? raise("broken") : original.call(source) }
+    allow(resolver).to receive(:fork).and_wrap_original { |original, &block| original.call(&block) }
+
+    resolver.inspect_installed(names.to_h { |name| [name, "1.0.0"] })
+    expect(resolver).to have_received(:fork).twice
+    # A process stops at a gem that it cannot inspect. The others are in the cache.
+    profiles = Dir.children(File.join(Dir.home, ".gemxray/cache/gem_metadata/profiles"))
+    expect(profiles).to include(*names.each_with_index.reject { |_name, index| index.even? }.map { |name, _index| "#{name}.json" })
+
+    other = described_class.new
+    allow(other).to receive(:inspect_files).and_wrap_original { |original, *arguments| original.call(*arguments) }
+    expect(names.flat_map { |name| other.constant_candidates_for(name) }).to include("Fancy1", "Fancy3", "Fancy25")
+    expect(other).to have_received(:inspect_files).exactly(12).times
+
+    # There is nothing to do the next time.
+    expect(other).not_to receive(:fork)
+    other.inspect_installed(names.to_h { |name| [name, "1.0.0"] })
+  end
+
   it "looks up the newest matching version of a single gem and reuses its package" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")

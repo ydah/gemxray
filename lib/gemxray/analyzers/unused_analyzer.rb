@@ -186,10 +186,14 @@ module GemXray
       # All gems are inspected once, and only when needed.
       def needs_among(gems, need)
         @needs_lock.synchronize do
-          @needs[need] ||= concurrent_filter_map(possible_requirers(gems).to_a) do |name, version|
+          @needs[need] ||= concurrent_filter_map(inspected_requirers(gems)) do |name, version|
             gem_metadata_resolver.public_send(need, name, version_requirement: version)&.map { |needed| [needed, name] }
           end.flatten(1).group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
         end
+      end
+
+      def inspected_requirers(gems)
+        possible_requirers(gems).tap { |versions| gem_metadata_resolver.inspect_installed(versions) }.to_a
       end
 
       # Dependencies count as well, such as activesupport, which requires connection_pool for one of its caches.
