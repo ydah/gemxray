@@ -124,4 +124,16 @@ RSpec.describe GemXray::UpgradeLimits do
     expect(fix_for(%w[x86_64-linux], ruby: "4.1")).to eq("source 1.3.0")
     expect(described_class.new(http: FakeHttp.new, rails: "8.0").fix_for("some_gem", "1.0.0", ["ruby"], "3.3").kind).to eq(:unknown)
   end
+
+  it "finds the newer versions that allow another version of a dependency" do
+    limits = described_class.new(http: http)
+    allowing = lambda do |after, railties, ruby|
+      limits.versions_allowing("some_gem", Gem::Version.new(after), ["railties"], [Gem::Version.new(railties)], ruby).uniq.map(&:to_s)
+    end
+
+    expect(allowing.call("1.0.0", "8.0.1", "3.4")).to eq(["1.1.0", "1.2.0", "1.3.0"])
+    expect(allowing.call("1.1.0", "7.0.8", "3.4")).to eq(["1.2.0", "1.3.0"])
+    expect(allowing.call("1.0.0", "8.0.1", "3.3")).to eq(["1.1.0"])
+    expect(allowing.call("1.0.0", "8.1.0", "3.3")).to be_empty
+  end
 end

@@ -333,6 +333,13 @@ RSpec.describe GemXray::Result do
       expect(described_class.removable_together(results)).to eq(results)
     end
 
+    it "removes an unused gem together with the entry that brings it in" do
+      both = result("rack", :redundant, provided_by: "sinatra").add_reason(type: :unused, detail: "", severity: :danger)
+      results = [result("sinatra", :unused), both]
+
+      expect(described_class.removable_together(results)).to eq(results)
+    end
+
     it "removes control characters from text that comes from elsewhere" do
       text = "\e]0;title\a ok\n::error::x \u202Eb \xFF"
       reason = GemXray::Result::Reason.new(type: :deprecated, detail: text, severity: :warning)

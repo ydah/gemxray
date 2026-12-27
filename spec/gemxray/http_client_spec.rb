@@ -121,6 +121,13 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "keeps contacting a host that only refuses one address" do
+    with_server("/a" => [403, "", ["X-RateLimit-Remaining: 10"]], "/b" => [200, "ok"]) do |base|
+      expect(client.get("#{base}/a").error).to eq("HTTP 403")
+      expect(client.get("#{base}/b").body).to eq("ok")
+    end
+  end
+
   it "tries once more after an error of the server, but not after other refusals" do
     routes = { "/down" => [503, ""], "/refused" => [400, ""] }
     recovering = [[502, ""], [200, "ok"]]
