@@ -130,10 +130,13 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
 
     expect(details.call(%(require "web"))).to eq([detail.call("lib/tidy/cli.rb")])
     view = { "lib/tidy/view.rb" => %(require("web") # views\n) }
-    ['require_relative "view"', 'require "tidy/view"'].each { |code| expect(details.call(code, view)).to eq([detail.call("lib/tidy/view.rb")]) }
+    [
+      'require_relative "view"', 'require "tidy/view"', %(module Tidy\n  class CLI\n    require_relative "view"\n  end\nend),
+      %(require "tidy/none" if defined?(Rails)\ndef self.none = (return 1)\nrequire "tidy/view")
+    ].each { |code| expect(details.call(code, view)).to eq([detail.call("lib/tidy/view.rb")]) }
     [
       %(require "tidy/view" if defined?(Web)), %(def self.view\n  require "tidy/view"\nend), %(if ENV["VIEW"]\n  require_relative "view"\nend),
-      %(return unless defined?(Web)\nrequire "tidy/view")
+      %(return unless defined?(Web)\nrequire "tidy/view"), %(module Tidy\n  require "tidy/view"\nrescue LoadError\nend), %(require "tidy/\#{name}")
     ].each { |code| expect(details.call(code, view)).to be_empty, code }
     # The lockfile does not have it yet.
     declared = files.fetch("tidy-cli.gemspec").sub(" }", %(; spec.add_dependency "web" }))
@@ -145,6 +148,20 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(details.call(%(def web\n  require "web"\nend))).to be_empty
     expect(details.call(%(begin\nrequire "web"\nrescue LoadError\nend))).to be_empty
     expect(details.call(%(# require "web"\nTEXT = <<~RUBY\nrequire "web"\nRUBY))).to be_empty
+  end
+
+  it "only looks at files that the gemspec publishes" do
+    lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n\nGEM\n  specs:\n    csv (3.3.0)\n\nDEPENDENCIES\n  csv\n  tidy!\n"
+    paths = lambda do |files|
+      gemspec = %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.files = #{files} }\n)
+      code = %w[lib/tidy.rb lib/tasks/data.rake].to_h { |path| [path, %(require "csv"\n)] }
+      sources = [code, code.except("lib/tidy.rb")]
+      sources.map { |source| scan({ "Gemfile" => %(gemspec\ngem "csv"\n), "Gemfile.lock" => lock, "tidy.gemspec" => gemspec, **source }).map { |result| result.reasons.first.detail[/\S+/] } }
+    end
+
+    expect(paths.call('Dir["lib/**/*.rb"] + ["README.md"]')).to eq([["lib/tidy.rb"], []])
+    expect(paths.call('Dir["lib/**/*"]').last).to eq(["lib/tasks/data.rake"])
+    expect(paths.call("[]").last).to eq(["lib/tasks/data.rake"])
   end
 
   it "names the gemspec of a component that the Gemfile uses" do

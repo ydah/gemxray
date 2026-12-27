@@ -98,7 +98,7 @@ Some code uses such a library without a `require`, because another gem used to l
 
 It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 dropped. Methods such as `CGI.escape` still work without the gem.
 
-If your project is a gem, its gemspec has to declare such a library, because an entry in the Gemfile does not help those who install your gem. gemxray therefore also reports code in `app` or `lib` that needs a library that only the Gemfile lists. For all other gems, it reports a `require` in the files that your gem always loads, starting with `lib/<name of the gem>.rb`. Only a `require` at the start of a line without a condition counts, so gemxray passes over files that only some users load, a `require` in a method or a module, and files that check whether the gem is there.
+If your project is a gem, its gemspec has to declare such a library, because an entry in the Gemfile does not help those who install your gem. gemxray therefore also reports code in `app` or `lib` that needs a library that only the Gemfile lists. For all other gems, it reports a `require` in the files that your gem always loads, starting with `lib/<name of the gem>.rb`. Only a `require` that always runs counts, so gemxray passes over files that only some users load, and a `require` in a method, under a condition, or before `rescue LoadError`. If the gemspec lists its `files`, code that is not among them, such as a task for developers, does not count either.
 
 Finally, it reports gems that your application uses, but that the Gemfile only has in the groups `development` and `test`. Such code passes all tests and fails after the deployment.
 

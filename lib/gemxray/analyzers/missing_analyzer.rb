@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "ripper"
+
 module GemXray
   module Analyzers
     # Finds code that fails because its gem is not part of the bundle, or because production does not load it.
@@ -21,8 +23,6 @@ module GemXray
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
       # The code of a gem that its users get.
       SHIPPED_PATHS = %w[app/ lib/].freeze
-      # A plain "require" at the start of a line, neither in a method nor with a condition.
-      PLAIN_REQUIRE_PATTERN = /^require(_relative)?[ (]+["']([^"'#]+)["']\)?[ \t]*(?:#.*)?$/.freeze
       RUNTIME_DEPENDENCY_PATTERN = /^[^#\n]*\badd_(?:runtime_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
       # These files cope with a library that is not there, may run without Bundler, or are for other projects.
       INDEPENDENT_PATTERN = /\A#!|\b(?:Load|Name)Error\b|\bdefined\?|\bRUBY_VERSION\b/.freeze
@@ -33,7 +33,7 @@ module GemXray
                             (?:/|\.rb\z)|_(?:spec|test)\.rb\z|/(?:spec|test|rails)_helper\.rb\z}x.freeze
       CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
 
-      Gemspec = Struct.new(:file, :names, :installed)
+      Gemspec = Struct.new(:file, :name, :files, :installed)
 
       def initialize(**)
         super
@@ -87,8 +87,8 @@ module GemXray
 
         # The names settle most of them, so that no other gem has to be inspected or even downloaded.
         known = (gemspec.installed.to_a + default_gems).flat_map { |name| [name, name.tr("-", "/")] }.to_set
-        requires = always_loaded_files.reject { |path| independent?(path) }.flat_map do |path|
-          features = plain_requires(path).filter_map { |relative, feature| feature unless relative }
+        requires = always_loaded_files.flat_map do |path|
+          features = plain_requires(path).filter_map { |method, feature| feature if method == "require" }
           features.reject { |feature| prefixes_of(feature, "/").any? { |prefix| known.include?(prefix) } }.map { |feature| [feature, path] }
         end
         return [] if requires.empty?
@@ -100,7 +100,7 @@ module GemXray
           next if config.whitelisted?(name) || config.ignore_gem?(name)
 
           own = features(name, version)
-          feature, path = requires.find { |required, file| own.include?(required) && !provided.include?(required) && code_snapshot.required_feature([required], only: file.method(:==)) }
+          feature, path = requires.find { |required, _file| own.include?(required) && !provided.include?(required) }
           build_missing_result(name, path, "requires \"#{feature}\", which only the Gemfile installs", lacking: "#{gemspec.file} does not declare") if feature
         end
       end
@@ -112,21 +112,48 @@ module GemXray
       # The files that "require 'tidy'" loads, as far as the names are plain strings.
       def always_loaded_files
         root = "#{config.project_root}/lib"
-        queue = gemspec.names.flat_map { |name| [name, name.tr("-", "/")] }.uniq.map { |name| "#{root}/#{name}.rb" }.select { |path| File.file?(path) }
+        queue = [gemspec.name, gemspec.name.tr("-", "/")].uniq.map { |name| "#{root}/#{name}.rb" }.select { |path| File.file?(path) }
         loaded = queue.to_set
         until queue.empty?
           path = queue.shift
-          plain_requires(path).each do |relative, feature|
-            file = "#{File.expand_path(feature, relative ? File.dirname(path) : root).delete_suffix('.rb')}.rb"
+          plain_requires(path).each do |method, feature|
+            file = "#{File.expand_path(feature, method == 'require' ? root : File.dirname(path)).delete_suffix('.rb')}.rb"
             queue << file if File.file?(file) && loaded.add?(file)
           end
         end
         loaded.to_a
       end
 
-      # Ruby may not get to the lines after a "return unless defined?(Rails)".
+      # Each "require" that runs whenever the file is loaded, and not only in a method or under a condition:
+      # [["require", "faraday"], ["require_relative", "client"]]
       def plain_requires(path)
-        read(path).split(/^(?:return\b|__END__$)/, 2).first.to_s.scan(PLAIN_REQUIRE_PATTERN)
+        @plain_requires ||= {}
+        @plain_requires[path] ||= requires_among(Ripper.sexp(read(path))&.last)
+      end
+
+      def requires_among(statements)
+        # Ruby may not get to what follows a "return unless defined?(Rails)".
+        reached = statements.to_a.take_while do |statement|
+          !(%i[return return0 if unless if_mod unless_mod].include?(statement.first) && statement.flatten.intersect?(%i[return return0]))
+        end
+        reached.flat_map do |statement|
+          case statement
+          in [:module, _, [:bodystmt, body, nil, nil, nil]] then requires_among(body)
+          in [:class, _, _, [:bodystmt, body, nil, nil, nil]] then requires_among(body)
+          in [:command, [:@ident, method, _], arguments] then required_by(method, arguments)
+          in [:method_add_arg, [:fcall, [:@ident, method, _]], [:arg_paren, arguments]] then required_by(method, arguments)
+          else []
+          end
+        end
+      end
+
+      def required_by(method, arguments)
+        return [] unless %w[require require_relative].include?(method)
+
+        case arguments
+        in [:args_add_block, [[:string_literal, [:string_content, [:@tstring_content, feature, _]]]], _] then [[method, feature]]
+        else []
+        end
       end
 
       # The gemspec of the project, and what comes with its gem. With several gems, nobody knows whose code a file is.
@@ -139,7 +166,7 @@ module GemXray
 
         # The lockfile does not have the dependencies that were just added.
         declared = read("#{config.project_root}/#{files.first}").scan(RUNTIME_DEPENDENCY_PATTERN).flatten
-        @gemspec = Gemspec.new(files.first, own, dependency_resolver.installed_by(own + declared) | declared)
+        @gemspec = Gemspec.new(files.first, own.first, gemfile_parser.files_of(own.first), dependency_resolver.installed_by(own + declared) | declared)
       end
 
       # "components/billing/lib/billing.rb" belongs to components/billing/billing.gemspec, if the Gemfile uses that.
@@ -150,7 +177,8 @@ module GemXray
       end
 
       def shipped?(path)
-        path.delete_prefix("#{config.project_root}/").start_with?(*SHIPPED_PATHS)
+        location = path.delete_prefix("#{config.project_root}/")
+        location.start_with?(*SHIPPED_PATHS) && (gemspec.files.empty? || gemspec.files.include?(location))
       end
 
       # Development and tests load these gems, so the code only fails after it was deployed.

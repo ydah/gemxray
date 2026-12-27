@@ -4,7 +4,7 @@
 
 - **Breaking:** `--format yaml` has plain names such as `results:` instead of the Ruby symbols `:results:`, for `licenses` as well. Tools such as `yq` and `YAML.safe_load` can read the report now, and its data is the same as with `--format json`. If a Ruby script of yours reads the report, replace `report[:results]` with `report["results"]`.
 - If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them. The suggestion names the gemspec now, also that of a gem in the project that the Gemfile uses with `path:`.
-- `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem.
+- `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem. Both checks skip code that is not among the `files` of the gemspec.
 - If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs. The findings are a `warning`, so `scan --ci` may fail because of them.
 - `unused` and `redundant` treat entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` like those with a version, and `version` leaves them out. Before, `clean --auto-fix` could remove them when the variable was not set.
 - After `clean --gemfile api/Gemfile`, the next step is `bundle install --gemfile api/Gemfile` instead of a command that fails in the current directory.

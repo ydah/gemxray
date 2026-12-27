@@ -218,6 +218,12 @@ module GemXray
       end
     end
 
+    # What the gemspec says to publish, relative to its directory. Empty if that is not known.
+    def files_of(own_gem)
+      parse
+      @gem_files&.fetch(own_gem, nil) || []
+    end
+
     def from_git?(gem_entry)
       source = locked_specs[gem_entry.name]&.source
       source ? source.is_a?(Bundler::Source::Git) : gem_entry.options.keys.intersect?(%i[git github gist bitbucket])
@@ -311,7 +317,8 @@ module GemXray
     def bundler_dependencies
       dsl = evaluate_gemfile
       @overrides = dsl.overrides if dsl.respond_to?(:overrides)
-      own_names = dsl.gemspecs.map(&:name)
+      @gem_files = dsl.gemspecs.to_h { |spec| [spec.name, spec.files] }
+      own_names = @gem_files.keys
       # Since Bundler 4.1, plugins are dependencies as well. Bundler itself uses them.
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) || (dependency.respond_to?(:plugin?) && dependency.plugin?) }
     rescue StandardError => e
