@@ -69,7 +69,7 @@ module GemXray
       return [] if @unreachable.empty?
 
       names = @unreachable.uniq.sort
-      ["#{names.length} gems could not be downloaded for inspection, so findings about them are less certain: #{names.join(', ')}"]
+      ["#{names.length} #{names.one? ? 'gem' : 'gems'} could not be downloaded for inspection, so findings about them are less certain: #{names.join(', ')}"]
     end
 
     def constant_candidates_for(gem_name, version_requirement: nil)

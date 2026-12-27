@@ -76,7 +76,7 @@ RSpec.describe GemXray::GemMetadataResolver do
   it "tells when GitHub cannot be reached" do
     offline = described_class.new(unpublished: ["other"], github_revisions: { "other" => ["example/other", "a" * 40] })
     expect(offline.usage_blind_spot("other")).to include("could not be inspected")
-    expect(offline.warnings).to contain_exactly(include("1 gems could not be downloaded", "other"))
+    expect(offline.warnings).to contain_exactly(include("1 gem could not be downloaded", "other"))
   end
 
   it "falls back to a remote gem package when the gem is not installed locally" do

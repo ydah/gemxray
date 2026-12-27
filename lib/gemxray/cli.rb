@@ -82,6 +82,8 @@ module GemXray
       report = only_changed(report, changed, since) if changed
       formatter = formatter_for(config)
       out.puts(formatter.render(report))
+      # Otherwise, a warning can end up in the last line of the report where a log has both.
+      out.flush
       print_warnings(report)
       write_job_summary(formatter, report)
       config.ci_failure?(report.results, warnings: report.warnings) ? 1 : 0
@@ -232,7 +234,7 @@ module GemXray
       when "json"
         out.puts(JSON.pretty_generate(entries.map { |e| license_entry_to_h(e) }))
       when "yaml"
-        out.puts(YAML.dump(entries.map { |e| license_entry_to_h(e) }))
+        out.puts(Formatters::Yaml.dump(entries.map { |e| license_entry_to_h(e) }))
       else
         render_license_table(entries)
       end
@@ -419,7 +421,7 @@ module GemXray
       end
 
       out.puts("")
-      out.puts("Total: #{entries.length} gems")
+      out.puts("Total: #{entries.length} #{entries.one? ? 'gem' : 'gems'}")
     end
 
     def license_entry_to_h(entry)
