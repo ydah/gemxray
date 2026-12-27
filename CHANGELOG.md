@@ -9,6 +9,7 @@
 ### Added
 
 - `security` also checks Ruby itself, if the Gemfile, `.ruby-version`, `.tool-versions`, `mise.toml`, or a `Dockerfile` names its exact version. It suggests the lowest version without known vulnerabilities.
+- `version` knows six more gems whose features are part of Rails by now: `redis-rails`, `redis-activesupport`, `rails_stdout_logging`, `rails_serve_static_assets`, `quiet_assets`, and `cache_digests`.
 - gemxray reads the version of Ruby from `mise.toml`, too, if there is none in `.ruby-version` and `.tool-versions`.
 
 ### Fixed

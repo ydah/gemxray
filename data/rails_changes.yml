@@ -7,6 +7,9 @@ versions:
       - gem: strong_parameters
         reason: "strong parameters are built in"
         source: "https://github.com/rails/strong_parameters#readme"
+      - gem: cache_digests
+        reason: "templates have cache digests built in"
+        source: "https://github.com/rails/cache_digests#readme"
   "4.2":
     removals:
       - gem: foreigner
@@ -20,6 +23,15 @@ versions:
       - gem: rails_12factor
         reason: "RAILS_LOG_TO_STDOUT and config.public_file_server cover what this gem configures"
         source: "https://guides.rubyonrails.org/5_0_release_notes.html"
+      - gem: rails_stdout_logging
+        reason: "RAILS_LOG_TO_STDOUT covers what this gem configures"
+        source: "https://github.com/heroku/rails_stdout_logging#readme"
+      - gem: rails_serve_static_assets
+        reason: "RAILS_SERVE_STATIC_FILES and config.public_file_server cover what this gem configures"
+        source: "https://guides.rubyonrails.org/5_0_release_notes.html"
+      - gem: quiet_assets
+        reason: "config.assets.quiet of sprockets-rails keeps requests for assets out of the log"
+        source: "https://github.com/evrone/quiet_assets#readme"
       - gem: where-or
         reason: "ActiveRecord::Relation#or is built in"
         source: "https://guides.rubyonrails.org/5_0_release_notes.html"
@@ -29,6 +41,14 @@ versions:
       - gem: test_after_commit
         reason: "after_commit callbacks run in transactional tests"
         source: "https://github.com/grosser/test_after_commit#readme"
+  "5.2":
+    removals:
+      - gem: redis-activesupport
+        reason: "the cache store :redis_cache_store is built in and only needs the gem redis"
+        source: "https://github.com/redis-store/redis-activesupport#readme"
+      - gem: redis-rails
+        reason: "the cache store :redis_cache_store is built in and only needs the gem redis; for sessions, redis-actionpack is enough"
+        source: "https://github.com/redis-store/redis-rails#readme"
   "6.0":
     removals:
       - gem: zeitwerk
