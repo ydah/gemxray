@@ -203,6 +203,20 @@ RSpec.describe "scan and clean integration" do
     end
   end
 
+  # A scan makes the gems of the project visible. A library that is only loaded after that could come from there.
+  it "loads all libraries at the start, so that no code of the project runs" do
+    names = %w[Digest::SHA256 JSON Net::HTTP OpenSSL::SSL Psych Gem::Package Gem::RemoteFetcher Gem::SpecFetcher Ripper URI Zlib]
+    code = <<~RUBY
+      constants = ARGV.reject do |name|
+        name.split("::").inject(Object) { |scope, part| scope.const_defined?(part, false) && !scope.autoload?(part) ? scope.const_get(part, false) : (break) }
+      end
+      puts "late: \#{constants.join(' ')}"
+    RUBY
+    output, = Open3.capture2e(RbConfig.ruby, "-I#{File.join(GemXray.root, 'lib')}", "-rgemxray", "-e", code, *names)
+
+    expect(output).to eq("late: \n")
+  end
+
   it "reads non-ASCII files without a locale" do
     files = { "Gemfile" => %(# 日本語\ngem "rake" # 日本語\n), ".gemxray.yml" => "version: 1 # 日本語\n", "lib/a.rb" => "# 日本語\n" }
     with_project(files) do |dir|
