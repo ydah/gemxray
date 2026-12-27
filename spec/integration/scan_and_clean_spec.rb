@@ -80,6 +80,22 @@ RSpec.describe "scan and clean integration" do
     end
   end
 
+  it "leaves an evaluated Gemfile alone that has a lockfile of its own" do
+    files = { "Gemfile" => %(gem "both"\n), "common.rb" => %(gem "extra"\n), "app.rb" => "puts 1\n",
+              "gemfiles/next.gemfile" => %(eval_gemfile "../Gemfile"\neval_gemfile "../common.rb"\ngem "own"\n) }
+    clean = lambda do |more|
+      with_project(files.merge(more)) do |root|
+        GemXray::CLI.start(["clean", "--only", "unused", "--gemfile", File.join(root, "gemfiles/next.gemfile")],
+                           out: StringIO.new, err: StringIO.new, stdin: StringIO.new("y\n" * 9))
+        files.keys.grep(/gemfile|common/i).to_h { |path| [path, File.read(File.join(root, path)).scan(/^gem "(\w+)"/).flatten] }
+      end
+    end
+
+    expect(clean.call({})).to eq("Gemfile" => [], "common.rb" => [], "gemfiles/next.gemfile" => [])
+    expect(clean.call("Gemfile.lock" => "GEM\n  specs:\n    both (1.0.0)\n\nDEPENDENCIES\n  both\n"))
+      .to eq("Gemfile" => ["both"], "common.rb" => [], "gemfiles/next.gemfile" => [])
+  end
+
   # The state after setup-ruby with bundler-cache, where gemxray itself is installed outside of the bundle.
   it "finds gems in the bundle path of the project" do
     specifications = "vendor/bundle/#{Gem.ruby_engine}/#{Gem.ruby_api_version}/specifications"

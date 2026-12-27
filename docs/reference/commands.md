@@ -56,7 +56,7 @@ What to expect:
 - The original file is saved as `Gemfile.bak`.
 - Without `--bundle`, the lockfile stays as it is. Run `bundle install` before you commit.
 - An entry that spans several lines is removed as a whole. A `group` or similar block that becomes empty goes with it.
-- Entries in files that the Gemfile loads with `eval_gemfile` are edited too, if the file is inside the project.
+- Entries in files that the Gemfile loads with `eval_gemfile` are edited too, if the file is inside the project and has no lockfile of its own.
 - An entry stays when its removal would change another gem, for example because it also sets a variable, or when other code shares its line, as in `if ENV["CI"] then gem "simplecov" end`. gemxray prints `Skipped:` with the name.
 - A redundant gem stays when you also remove the gem that installs it. gemxray prints `Kept:` with the reason.
 

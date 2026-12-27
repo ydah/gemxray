@@ -25,6 +25,7 @@
 
 - `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.
 - `clean` no longer says that it removed a gem while Bundler still reads a second entry, one that shares its line with other code or is in a file outside of the project.
+- `clean` and `pr` no longer edit a Gemfile that another one loads with `eval_gemfile` if it has a lockfile of its own, because that would no longer match.
 - `scan --since` no longer takes gems for changed because the Gemfile loads them from a file outside of the repository.
 - `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
 - `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.

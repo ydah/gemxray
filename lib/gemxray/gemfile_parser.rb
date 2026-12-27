@@ -449,9 +449,11 @@ module GemXray
       path ? File.expand_path(path.to_s) : gemfile_path
     end
 
-    # Files outside of the project may be shared with other projects.
+    # Files outside of the project may be shared with other projects, and a Gemfile with a lockfile of its own would no longer match that.
     def editable?(path)
-      path.start_with?("#{project_root}/") && File.file?(path)
+      return true if path == gemfile_path
+
+      path.start_with?("#{project_root}/") && File.file?(path) && !File.file?(self.class.lockfile_path_for(path))
     end
 
     def build_entry_from_metadata(metadata_entry, default_groups)
