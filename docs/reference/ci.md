@@ -24,7 +24,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
@@ -54,17 +54,22 @@ By default, a pull request also fails because of findings that were there before
 - `missing` gems that a changed file needs, or that a removed gem installed before
 - gems that you no longer need, or that are `missing`, because the pull request updates Rails or changes the version of Ruby
 
-Change two steps of the workflow above:
+Change two steps of the workflow above. The last one becomes two, so that the weekly run still reports all findings:
 
 {% raw %}
 ```yaml
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 ```
 
 ```yaml
-      - run: gemxray scan --since "HEAD^1" --format github --ci --fail-on danger
+      - if: github.event_name == 'pull_request'
+        run: gemxray scan --since "HEAD^1" --format github --ci --fail-on danger
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - if: github.event_name != 'pull_request'
+        run: gemxray scan --format github --ci --fail-on danger
         env:
           GITHUB_TOKEN: ${{ github.token }}
 ```
@@ -72,7 +77,7 @@ Change two steps of the workflow above:
 
 For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target branch before that merge. On your own machine, use the name of the branch, as in `gemxray scan --since origin/main`.
 
-Updates to another version of a gem do not count otherwise, so an update by Dependabot does not fail because of older findings. New vulnerabilities also appear without a pull request. So keep a weekly run without `--since` to see all findings.
+Updates to another version of a gem do not count otherwise, so an update by Dependabot does not fail because of older findings. New vulnerabilities also appear without a pull request, and the weekly run finds them.
 
 ## Comment on the pull request
 
@@ -80,7 +85,7 @@ Updates to another version of a gem do not count otherwise, so an update by Depe
 
 {% raw %}
 ```yaml
-      - if: always()
+      - if: always() && github.event.pull_request.head.repo.full_name == github.repository
         run: |
           gemxray scan --since "HEAD^1" --format markdown > gemxray.md
           gh pr comment ${{ github.event.number }} --body-file gemxray.md --edit-last --create-if-none
@@ -90,7 +95,7 @@ Updates to another version of a gem do not count otherwise, so an update by Depe
 ```
 {% endraw %}
 
-The job also needs the permission `pull-requests: write`. GitHub does not grant it to pull requests from forks. `--edit-last` changes the last comment of the same user, so this step must be the only one that comments with `github.token`.
+The job also needs the permission `pull-requests: write`. GitHub does not grant it to pull requests from forks, so the condition skips those, and the weekly run. `--edit-last` changes the last comment of the same user, so this step must be the only one that comments with `github.token`.
 
 ## GitHub code scanning
 
