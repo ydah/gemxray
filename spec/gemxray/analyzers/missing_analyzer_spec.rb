@@ -128,6 +128,18 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(path.call("#{loader}loader.ignore(optional_files)")).to be_nil
   end
 
+  it "looks at all files of a gem that extends the namespace of another one" do
+    lock = "PATH\n  remote: .\n  specs:\n    net-tidy (1.0.0)\n      zeitwerk\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    paint (1.0.0)\n    " \
+           "zeitwerk (2.7.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  net-tidy!\n  paint\n"
+    stub_installed_gems("paint" => { "paint.rb" => "" }, "zeitwerk" => { "zeitwerk.rb" => "" })
+    results = scan({ "Gemfile" => %(gemspec\ngem "paint"\n), "Gemfile.lock" => lock,
+                     "net-tidy.gemspec" => %(Gem::Specification.new { |spec| spec.name = "net-tidy"; spec.version = "1.0.0"; spec.add_dependency "zeitwerk" }\n),
+                     "lib/net-tidy.rb" => %(require_relative "net/tidy"\n), "lib/net/tidy/color.rb" => %(require "paint"\n),
+                     "lib/net/tidy.rb" => %(require "zeitwerk"\nmodule Net\n  module Tidy\n  end\nend\nZeitwerk::Loader.for_gem_extension(Net).setup\n) })
+
+    expect(results.map { |result| [result.gem_name, result.reasons.first.detail[/\S+/]] }).to eq([["paint", "lib/net/tidy/color.rb"]])
+  end
+
   it "looks at each gem that the Gemfile loads from a directory" do
     lock = <<~LOCK
       PATH

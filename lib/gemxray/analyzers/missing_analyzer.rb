@@ -134,7 +134,7 @@ module GemXray
       # When Rails starts in production, it loads all files that the loaders of gems manage.
       def eager_loaded_by_zeitwerk(path)
         code = read(path).gsub(/^\s*#.*/, "")
-        return [] unless code.match?(/\bZeitwerk::Loader\.for_gem\b/)
+        return [] unless code.match?(/\bZeitwerk::Loader\.for_gem(?:_extension)?\b/)
 
         directory = File.dirname(path)
         left_out = code.scan(/\.(?:ignore|do_not_eager_load)\b.*/).map { |call| call.scan(%r{["']\#\{__dir__\}/([^"'\#]+)["']}).flatten }
