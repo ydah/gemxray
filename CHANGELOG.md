@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 (2026-12-27)
+
+Versions 0.7.0 to 0.10.0 were not published on RubyGems.org. If you upgrade from 0.6.0, the changes of [0.10.0](#0100-2026-12-27), [0.9.0](#090-2026-12-27), [0.8.0](#080-2026-12-26), and [0.7.0](#070-2026-12-25) are new to you as well.
 
 ### Before you upgrade
 
@@ -25,8 +27,6 @@
 - For `activerecord-enhancedsqlite3-adapter`, `version` mentions that Rails 8 has no isolated connection pools, in case you use those of the gem.
 
 ## 0.10.0 (2026-12-27)
-
-Versions 0.7.0, 0.8.0, and 0.9.0 were not published on RubyGems.org. If you upgrade from 0.6.0, the changes of [0.9.0](#090-2026-12-27), [0.8.0](#080-2026-12-26), and [0.7.0](#070-2026-12-25) are new to you as well.
 
 ### Before you upgrade
 
