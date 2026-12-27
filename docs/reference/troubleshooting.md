@@ -73,7 +73,7 @@ gemxray runs your Gemfile the way Bundler does. If that fails, for example becau
 
 ## The wrong Ruby version is used
 
-gemxray looks in the lockfile, then in `.ruby-version` and `.tool-versions`. If none of them names a version, it uses the Ruby that runs gemxray. Set `ruby_version` in the settings or pass `--ruby`.
+gemxray looks in the lockfile, then in `.ruby-version`, `.tool-versions`, and `mise.toml`. If none of them names a version, it uses the Ruby that runs gemxray. Set `ruby_version` in the settings or pass `--ruby`.
 
 ## pr stops with an error
 

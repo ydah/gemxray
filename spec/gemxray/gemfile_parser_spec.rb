@@ -187,7 +187,12 @@ RSpec.describe GemXray::GemfileParser do
   end
 
   it "reads the Ruby version from version files unless one is given" do
-    { ".ruby-version" => "ruby-3.3.1\n", ".tool-versions" => "nodejs 22.1.0\nruby 3.3.1\n" }.each do |name, content|
+    files = [
+      [".ruby-version", "ruby-3.3.1\n"], [".ruby-version", "# 3.4.0\n3.3.1\n"], [".ruby-version", "\uFEFF3.3.1\r\n"],
+      [".ruby-version", "\uFEFF3.3.1\r\n".encode("utf-16le")], [".tool-versions", "nodejs 22.1.0\nruby 3.3.1\n"],
+      ["mise.toml", %([tools]\nnode = "22.1.0"\nruby = "3.3.1"\n)], [".mise.toml", "[tools]\nruby = '3.3.1' # \xFF\n"]
+    ]
+    files.each do |name, content|
       with_project("Gemfile" => "", name => content) do |dir|
         path = File.join(dir, "Gemfile")
 

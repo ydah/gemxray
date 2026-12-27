@@ -4,6 +4,12 @@ require "bundler"
 
 module GemXray
   class GemfileParser
+    # The files that tell version managers which Ruby to use.
+    VERSION_FILES = {
+      ".ruby-version" => /^\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/,
+      ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/,
+      **%w[mise.toml .mise.toml].to_h { |name| [name, /^\s*ruby\s*=\s*["'](\d+\.\d+(?:\.\d+)?)/] }
+    }.freeze
     DependencyEdge = Struct.new(:name, :requirement, keyword_init: true)
 
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
@@ -334,12 +340,13 @@ module GemXray
     def version_file_rubies
       # An earlier lockfile is in a copy of the project.
       root = File.expand_path(Pathname(project_root).relative_path_from(File.dirname(gemfile_path)), File.dirname(lockfile_path))
-      { ".ruby-version" => /\A\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/, ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/ }
-        .filter_map do |name, pattern|
-          path = File.join(root, name)
-          version = File.read(path)[pattern, 1] if File.file?(path)
-          [version, name] if version
-        end
+      VERSION_FILES.filter_map do |name, pattern|
+        path = File.join(root, name)
+        # PowerShell writes UTF-16 by default.
+        content = File.read(path, mode: "rb:bom|utf-8").encode("utf-8", invalid: :replace).scrub if File.file?(path)
+        version = content[pattern, 1] if content
+        [version, name] if version
+      end
     end
 
     def serves_rubygems_org?(uri)

@@ -82,7 +82,7 @@ It also reports `rails` if that version of Rails needs a newer Ruby than you hav
 
 **What to do.** Update the gems that block an upgrade first. For a default gem, remove the entry unless you want a newer release than the one in Ruby. For a Rails feature, move your code to the built-in one first.
 
-gemxray takes the Ruby version from the lockfile, `.ruby-version`, or `.tool-versions`, and the Rails version from the lockfile or the Gemfile. Use `--ruby` or `--rails` to [check another version](../commands/#before-a-ruby-or-rails-upgrade).
+gemxray takes the Ruby version from the lockfile, `.ruby-version`, `.tool-versions`, or `mise.toml`, and the Rails version from the lockfile or the Gemfile. Use `--ruby` or `--rails` to [check another version](../commands/#before-a-ruby-or-rails-upgrade).
 
 ## missing
 
@@ -134,7 +134,7 @@ It also checks Ruby itself, and reports it under the name `ruby`:
   → Update Ruby in .ruby-version to 3.4.13, the lowest listed version without known vulnerabilities
 ```
 
-This needs the exact version, from a line such as `ruby "3.4.12"` in the Gemfile, from `.ruby-version`, or from `.tool-versions`. The version in the lockfile does not count, because Bundler can leave an older one there after you update Ruby. JRuby and TruffleRuby are not checked. If your Ruby comes from a Linux distribution that adds the fixes to an older version, use `overrides.ruby.ignore: [security]`.
+This needs the exact version, from a line such as `ruby "3.4.12"` in the Gemfile, or from `.ruby-version`, `.tool-versions`, or `mise.toml`. The version in the lockfile does not count, because Bundler can leave an older one there after you update Ruby. JRuby and TruffleRuby are not checked. If your Ruby comes from a Linux distribution that adds the fixes to an older version, use `overrides.ruby.ignore: [security]`.
 
 It also prints a warning if the Gemfile or the lockfile has a source with an `http://` or `git://` address. Such connections are not encrypted, so gems can be replaced on the way.
 
