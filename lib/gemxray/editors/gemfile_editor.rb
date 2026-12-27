@@ -52,7 +52,7 @@ module GemXray
         @parser ||= GemfileParser.new(gemfile_path)
       end
 
-      # An entry is either removed everywhere it is declared or left alone.
+      # An entry is either removed everywhere it is declared or left alone. Bytes that are not UTF-8 stay as they are.
       def edit(results, dry_run:, comment:, backup: true)
         # In text mode, Windows would change the line endings of the whole file.
         files = Hash.new { |contents, path| contents[path] = File.readlines(path, mode: "rb", encoding: "utf-8") }
@@ -102,7 +102,7 @@ module GemXray
         last = location.end_line
         replacement = []
         if comment
-          line_ending = lines[last - 1][/\r?\n\z/]
+          line_ending = lines[last - 1].scrub[/\r?\n\z/]
           replacement = ["#{leading_whitespace(lines[first - 1])}# Removed by gemxray: #{comment_summary(result)}#{line_ending}"]
         else
           first = description_start(lines, first, last)
@@ -137,8 +137,8 @@ module GemXray
 
       # Bundler does not see an entry whose condition does not hold here, as in: if ENV["CI"] then gem "simplecov" end
       def mentions?(source, gem_name)
-        code = CodeScanner.tokens_in(source).reject { |token| %i[on_comment on_embdoc on_embdoc_beg on_embdoc_end].include?(token[1]) }
-        code.map { |token| token[2] }.join.match?(/\bgem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
+        tokens = CodeScanner.tokens_in(source.scrub).reject { |token| %i[on_sp on_lparen].include?(token[1]) }
+        tokens.each_cons(3).any? { |call, _quote, name| call[1..2] == [:on_ident, "gem"] && name[1..2] == [:on_tstring_content, gem_name] }
       end
 
       def write(path, lines, backup:)
@@ -148,19 +148,19 @@ module GemXray
 
       # The name can be on the line after "gem(".
       def declares?(lines, gem_name)
-        source = lines.to_a.join
+        source = lines.to_a.join.scrub
         source.match?(/\A\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/) && GemfileSourceParser.single_gem?(source)
       end
 
       def blank_line?(lines, number)
-        number.between?(1, lines.length) && lines[number - 1].strip.empty?
+        number.between?(1, lines.length) && lines[number - 1].scrub.strip.empty?
       end
 
       # A comment describes the entries up to the next blank line, so it goes when the last of them does.
       def description_start(lines, first, last)
-        return first unless last == lines.length || blank_line?(lines, last + 1) || lines[last].match?(BLOCK_END)
+        return first unless last == lines.length || blank_line?(lines, last + 1) || lines[last].scrub.match?(BLOCK_END)
 
-        first -= 1 while first > 1 && lines[first - 2].match?(DESCRIPTION_LINE)
+        first -= 1 while first > 1 && lines[first - 2].scrub.match?(DESCRIPTION_LINE)
         first
       end
 
@@ -170,7 +170,7 @@ module GemXray
           opener = (1...first).to_a.reverse.find { |number| !blank_line?(lines, number) }
           closer = ((last + 1)..lines.length).find { |number| !blank_line?(lines, number) }
           return [first, last] unless opener && closer
-          return [first, last] unless lines[opener - 1].match?(BLOCK_START) && lines[closer - 1].match?(BLOCK_END)
+          return [first, last] unless lines[opener - 1].scrub.match?(BLOCK_START) && lines[closer - 1].scrub.match?(BLOCK_END)
 
           first = opener
           last = closer
@@ -189,7 +189,7 @@ module GemXray
       end
 
       def leading_whitespace(line)
-        line[/\A\s*/] || ""
+        line.scrub[/\A\s*/] || ""
       end
 
       def project_root

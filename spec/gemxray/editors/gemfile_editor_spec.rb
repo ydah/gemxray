@@ -174,6 +174,9 @@ RSpec.describe GemXray::Editors::GemfileEditor do
       gem "alpha"
       if ENV["GEMXRAY_NOPE"] then gem "alpha", "~> 1.0" end
       # gem "beta"
+      note = <<~TEXT
+        Do not add gem "beta" again.
+      TEXT
       gem "beta" # not gem "beta"
       =begin
       gem "beta"
@@ -184,11 +187,28 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     GEMFILE
     with_project("Gemfile" => source) do |dir|
       path = File.join(dir, "Gemfile")
-      results = { "alpha" => 1, "beta" => 4 }.map { |name, line| GemXray::Result.new(gem_name: name, gemfile_line: line, reasons: [], severity: :danger) }
+      results = { "alpha" => 1, "beta" => 7 }.map { |name, line| GemXray::Result.new(gem_name: name, gemfile_line: line, reasons: [], severity: :danger) }
       outcome = described_class.new(path).apply(results, dry_run: false, comment: false, backup: false)
 
       expect(outcome).to have_attributes(removed: ["beta"], skipped: ["alpha"])
       expect(File.read(path)).to eq(source.sub(%(gem "beta" # not gem "beta"\n), ""))
+    end
+  end
+
+  it "copes with text that is not UTF-8" do
+    source = %(# caf\xE9\ngroup :test do\n  # caf\xE9\n  gem "alpha" # caf\xE9\nend\n\ngem "beta"\n# caf\xE9\n).b
+    with_project({}) do |dir|
+      path = File.join(dir, "Gemfile")
+      File.binwrite(path, source)
+      result = GemXray::Result.new(gem_name: "alpha", gemfile_line: 4, reasons: [], severity: :danger)
+      apply = ->(comment) { described_class.new(path).apply([result], dry_run: false, comment: comment, backup: false).removed }
+
+      expect(described_class.new(path)).to be_removable(result)
+      expect(apply.call(false)).to eq(["alpha"])
+      expect(File.binread(path)).to eq(%(# caf\xE9\n\ngem "beta"\n# caf\xE9\n).b)
+      File.binwrite(path, source)
+      expect(apply.call(true)).to eq(["alpha"])
+      expect(File.binread(path)).to include("  # Removed by gemxray: alpha - \nend\n".b)
     end
   end
 
