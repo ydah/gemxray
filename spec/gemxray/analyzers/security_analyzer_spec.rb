@@ -173,6 +173,17 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "does not guess the version of a gem that is not locked" do
+    versions = { %(gem "rack") => 0, %(gem "rack", "~> 2.0") => 0, %(gem "rack", "2.0.8") => 1 }
+
+    versions.each do |gemfile, count|
+      with_project({ "Gemfile" => gemfile }.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
+        analyzer, parser = build_security_analyzer(project_dir)
+        expect(analyzer.analyze(parser.parse).size).to eq(count), gemfile
+      end
+    end
+  end
+
   it "lists the most severe vulnerabilities first" do
     advisories = [["2020-1", {}], ["2020-2", { cvss_v2: 3.9 }], ["2020-3", { cvss_v3: 9.8, cvss_v4: 6.9 }], ["2020-4", { cvss_v3: 9.0 }]]
     files = advisories.map { |cve, scores| advisory_db_files(gem_name: "rack", cve: cve, scores: scores) }.reduce(:merge)
