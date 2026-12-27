@@ -34,4 +34,16 @@ RSpec.describe GemXray::StdgemsClient do
     expect(client.bundled_gems_for("99.0")).to eq(client.bundled_gems_for("4.1"))
     expect(client.default_gems_for("2.5.0")).to eq([])
   end
+
+  it "agrees with the Ruby that runs the specs" do
+    skip "The lists name the gems for Linux and macOS" if Gem.win_platform?
+    known = YAML.safe_load(File.read(File.join(GemXray.root, "data", "ruby_gems.yml")))["default"]
+    skip "Ruby #{RUBY_VERSION} is newer than the lists" unless known.key?(RUBY_VERSION[/\d+\.\d+/])
+
+    names = ->(directory) { Dir["#{directory}/*.gemspec"].map { |path| File.basename(path, ".gemspec")[/\A.+?(?=-\d)/] }.uniq }
+    others = %w[rubygems win32-registry win32ole]
+
+    expect(client.default_gems_for(RUBY_VERSION) - others).to match_array(names.call(Gem.default_specifications_dir))
+    expect(client.bundled_gems_for(RUBY_VERSION) - others - names.call("#{Gem.default_dir}/specifications")).to be_empty
+  end
 end
