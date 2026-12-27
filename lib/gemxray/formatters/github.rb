@@ -11,7 +11,7 @@ module GemXray
       def self.relative_path(path)
         root = ENV.values_at("GITHUB_WORKSPACE", "CI_PROJECT_DIR").find { |value| !value.to_s.empty? } || Dir.pwd
         # On Windows, the variable has backslashes.
-        path.delete_prefix("#{File.expand_path(root)}/")
+        path.delete_prefix("#{root.tr(File::ALT_SEPARATOR || '/', '/').chomp('/')}/")
       end
 
       # The path, the line, and the last line. Nobody would see a finding in a file outside of the repository, which other projects may share.
