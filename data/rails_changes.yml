@@ -63,5 +63,5 @@ versions:
   "8.0":
     removals:
       - gem: activerecord-enhancedsqlite3-adapter
-        reason: "the SQLite adapter has these improvements built in, and since 8.1 also the setting extensions in config/database.yml"
+        reason: "the SQLite adapter has these improvements built in except isolated connection pools, and since 8.1 also the setting extensions in config/database.yml"
         source: "https://github.com/fractaledmind/activerecord-enhancedsqlite3-adapter#readme"
