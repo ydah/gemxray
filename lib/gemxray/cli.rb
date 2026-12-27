@@ -85,7 +85,7 @@ module GemXray
       # Otherwise, a warning can end up in the last line of the report where a log has both.
       out.flush
       print_warnings(report)
-      write_job_summary(formatter, report)
+      write_job_summary(report) if config.format == "github"
       config.ci_failure?(report.results, warnings: report.warnings) ? 1 : 0
     end
 
@@ -100,9 +100,10 @@ module GemXray
       report.with_results(results)
     end
 
-    def write_job_summary(formatter, report)
+    # GitHub shows only ten annotations of each level per step.
+    def write_job_summary(report)
       path = ENV["GITHUB_STEP_SUMMARY"].to_s
-      File.write(path, formatter.summary(report), mode: "a") if formatter.is_a?(Formatters::Github) && !path.empty?
+      File.write(path, Formatters::Markdown.new.render(report), mode: "a") unless path.empty?
     end
 
     # The first scan waits for many lookups, so a terminal shows that something is going on.
@@ -362,8 +363,8 @@ module GemXray
     end
 
     def common_options(parser, options)
-      parser.on("-f", "--format FORMAT", %w[terminal json yaml github sarif gitlab overrides],
-                "output format (terminal, json, yaml, github, sarif, gitlab, overrides)") { |value| options[:format] = value }
+      parser.on("-f", "--format FORMAT", %w[terminal json yaml markdown github sarif gitlab overrides],
+                "output format (terminal, json, yaml, markdown, github, sarif, gitlab, overrides)") { |value| options[:format] = value }
       parser.on("-g", "--gemfile PATH", "path to Gemfile") { |value| options[:gemfile_path] = value }
       parser.on("--only LIST", "comma separated analyzers (unused,redundant,version,missing,license,archive,security,deprecated,unmaintained)") do |value|
         options[:only] = value.split(",")
@@ -396,6 +397,7 @@ module GemXray
       when "terminal" then Formatters::Terminal.new(color: styled?(out))
       when "json" then Formatters::Json.new
       when "yaml" then Formatters::Yaml.new
+      when "markdown" then Formatters::Markdown.new
       when "github" then Formatters::Github.new(gemfile_path: config.gemfile_path)
       when "sarif" then Formatters::Sarif.new(gemfile_path: config.gemfile_path)
       when "gitlab" then Formatters::Gitlab.new(gemfile_path: config.gemfile_path)

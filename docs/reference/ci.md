@@ -74,6 +74,24 @@ For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target bra
 
 Updates to another version of a gem do not count otherwise, so an update by Dependabot does not fail because of older findings. New vulnerabilities also appear without a pull request. So keep a weekly run without `--since` to see all findings.
 
+## Comment on the pull request
+
+`--format markdown` prints the findings as a table. To keep one comment up to date, add this step after the scan:
+
+{% raw %}
+```yaml
+      - if: always()
+        run: |
+          gemxray scan --since "HEAD^1" --format markdown > gemxray.md
+          gh pr comment ${{ github.event.number }} --body-file gemxray.md --edit-last --create-if-none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+```
+{% endraw %}
+
+The job also needs the permission `pull-requests: write`. GitHub does not grant it to pull requests from forks. `--edit-last` changes the last comment of the same user, so this step must be the only one that comments with `github.token`.
+
 ## GitHub code scanning
 
 Annotations belong to a single run. To keep track of findings and dismiss them one by one, upload them to [code scanning](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning). Replace the last step of the workflow above with these:

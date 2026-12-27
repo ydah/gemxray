@@ -11,6 +11,7 @@ Select a format with `--format` or the `format` setting.
 | `terminal` | Reading the report yourself. This is the default. |
 | `json` | Scripts and other tools. |
 | `yaml` | The same data as `json`, in YAML. |
+| `markdown` | [Comments on pull requests](../ci/#comment-on-the-pull-request) and other pages. |
 | `github` | Annotations in GitHub Actions. |
 | `sarif` | GitHub code scanning and other tools that import SARIF. |
 | `gitlab` | [Merge requests in GitLab](../ci/#gitlab). |
