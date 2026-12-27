@@ -260,6 +260,17 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "goes on without version files that it may not read" do
+    with_project(".ruby-version" => "3.3.1\n", "Gemfile" => %(gem "same"\n), "Gemfile.lock" => lockfile("same"), "a.rb" => %(require "csv"\n)) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      File.write("#{dir}/.ruby-version", "3.4.1\n")
+      File.write("#{dir}/mise.toml", "")
+      File.chmod(0o000, "#{dir}/mise.toml")
+      expect(scan_since(dir, "HEAD", "missing")).to eq(["csv"])
+    end
+  end
+
   it "reads new files and directories outside of the project" do
     files = { "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/.ruby-version" => "3.4.1\n", "shared/a.rb" => "1\n" }
     with_project(files) do |dir|

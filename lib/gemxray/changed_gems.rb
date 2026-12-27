@@ -121,7 +121,7 @@ module GemXray
         version_files.each do |name|
           current = File.join(top, name)
           copy = File.join(directory, name)
-          next if !File.file?(current) || File.exist?(copy)
+          next if !File.file?(current) || !File.readable?(current) || File.exist?(copy)
 
           FileUtils.mkdir_p(File.dirname(copy))
           FileUtils.cp(current, copy)
