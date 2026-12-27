@@ -368,8 +368,11 @@ module GemXray
 
       name = dependencies.first.name
       known = metadata.fetch(name, []).flat_map { |declaration| (declaration.line_number..declaration.end_line).to_a }
+      calls = @calls.fetch([name, path], []).reject { |lines| lines.intersect?(known) }
+      return [] if calls.empty?
+
       source = File.readlines(path, encoding: "utf-8").map(&:scrub)
-      numbers = @calls.fetch([name, path], []).reject { |lines| lines.intersect?(known) }.map do |lines|
+      numbers = calls.map do |lines|
         # A method or a loop in the Gemfile can make the call.
         lines.find { |number| source[number - 1].include?(name) } || lines.first
       end
