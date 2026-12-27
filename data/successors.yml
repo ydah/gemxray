@@ -7,6 +7,7 @@ axlsx_rails: caxlsx_rails
 cancan: cancancan
 chromedriver-helper: selenium-webdriver
 cocaine: terrapin
+coveralls: coveralls_reborn
 ddtrace: datadog
 factory_girl: factory_bot
 factory_girl_rails: factory_bot_rails
@@ -18,6 +19,7 @@ paperclip: kt-paperclip
 protected_attributes: the strong parameters of Rails
 sass: sass-embedded
 sassc: sass-embedded
+sassc-rails: dartsass-sprockets
 sentry-raven: sentry-ruby
 therubyracer: mini_racer
 turbolinks: turbo-rails
