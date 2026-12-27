@@ -54,6 +54,20 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
       end
     end
 
+    it "asks about the locked version, or about an exact one in the Gemfile" do
+      with_project("Gemfile" => "") do |dir|
+        fetcher = stub_fetcher(deprecation_info(name: "active"))
+        parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true, local?: false, github_revisions: {})
+        allow(parser).to receive(:resolved_version) { |name| "2.1.0" if name == "locked" }
+        gems = { "locked" => "~> 2.0", "exact" => "1.4", "open" => "~> 3.0" }.map { |name, version| build_gem_entry(name: name, version: version) }
+        described_class.new(config: build_config(dir, deprecated: { enabled: true }), gemfile_parser: parser).analyze(gems)
+
+        { "locked" => "2.1.0", "exact" => Gem::Version.new("1.4"), "open" => nil }.each do |name, version|
+          expect(fetcher).to have_received(:fetch).with(name, hash_including(version: version))
+        end
+      end
+    end
+
     it "reports deprecated post_install_message as warning" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir, deprecated: { enabled: true, check_readme: true })

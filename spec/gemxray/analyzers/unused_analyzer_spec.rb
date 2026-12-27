@@ -35,6 +35,24 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   describe "#analyze" do
+    it "inspects the locked version of a gem, even if others are installed" do
+      specs = { "1.0.0" => "OldStore", "2.0.0" => "NewStore" }.map do |version, constant|
+        directory = Dir.mktmpdir("gems", SPEC_HOME)
+        FileUtils.mkdir_p(File.join(directory, "lib"))
+        File.write(File.join(directory, "lib", "store.rb"), "module #{constant}\nend\n")
+        Gem::Specification.new("store", version).tap { |spec| allow(spec).to receive(:full_gem_path).and_return(directory) }
+      end
+      allow(Gem::Specification).to receive(:find_all_by_name).and_wrap_original { |original, name| name == "store" ? specs.reverse : original.call(name) }
+      lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    store (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  store\n"
+      unused = lambda do |code|
+        with_project("Gemfile" => %(gem "store", ">= 1"\n), "Gemfile.lock" => lock, "a.rb" => code) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results.map(&:gem_name)
+        end
+      end
+
+      expect([unused.call("OldStore.open"), unused.call("NewStore.open")]).to eq([[], ["store"]])
+    end
+
     it "does not report gemxray itself" do
       with_project("Gemfile" => "") do |dir|
         analyzer = build_analyzer(config: build_config(dir), snapshot: build_snapshot)

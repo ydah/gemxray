@@ -334,6 +334,23 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(suggestion.call(%(gem "store"), "< 5")).to eq("; it also needs store < 5, but 6.0.0 is locked, so limit store in the Gemfile, too")
   end
 
+  it "passes over what a newer version of a gem needs if the locked one will do" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    engine (8.0.0)\n    jobs (1.0.0)\n    store (6.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  engine\n  jobs\n  store\n"
+    suggestion = lambda do |needed|
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "engine", "~> 8.0"\ngem "jobs"\ngem "store"\n), "Gemfile.lock" => lock }
+              .merge(advisory_db_files(gem_name: "jobs", patched_versions: [">= 1.1.0"]))
+      index = { "jobs" => "1.0.0 |checksum:a\n1.1.0 store:#{needed}|checksum:b\n", "store" => "6.0.0 |checksum:c\n7.0.0 engine:>= 9|checksum:d\n",
+                "engine" => "8.0.0 |checksum:e\n9.0.0 |checksum:f\n" }
+      with_project(files) do |project_dir|
+        analyzer, parser = build_security_analyzer(project_dir, http: FakeHttp.new(index.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }))
+        analyzer.analyze(parser.parse).first.suggestion[/vulnerabilities(.*)/, 1]
+      end
+    end
+
+    expect(suggestion.call(">= 6")).to eq(": bundle update --conservative jobs")
+    expect(suggestion.call(">= 7")).to eq("; it also needs store >= 7, which needs engine >= 9, but the Gemfile requires ~> 8.0")
+  end
+
   it "updates gems together that are released together" do
     lock = <<~LOCK
       GEM
