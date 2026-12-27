@@ -9,6 +9,24 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "reads a comment on the first line after a byte order mark" do
+    with_project("Gemfile" => %(\uFEFFruby "3.4.12" # gemxray:ignore security\ngem "rake"\n)) do |dir|
+      parser = described_class.new(File.join(dir, "Gemfile"))
+
+      expect([parser.ignored_analyzers, parser.warnings]).to eq([{ "ruby" => [:security] }, []])
+    end
+  end
+
+  it "only warns about a Gemfile in UTF-16, which Ruby cannot read" do
+    with_project({}) do |dir|
+      path = File.join(dir, "Gemfile")
+      File.binwrite(path, %(\uFEFFgem "rake"\n).encode("utf-16le"))
+      parser = described_class.new(path)
+
+      expect([parser.parse, parser.ignored_analyzers, parser.warnings]).to match([[], {}, [/could not be evaluated/]])
+    end
+  end
+
   it "reads the gem after a byte order mark in a Gemfile that cannot be evaluated" do
     with_project("Gemfile" => %(\uFEFFgem "first"\ngem "second"\nraise "stop"\n)) do |dir|
       expect(described_class.new(File.join(dir, "Gemfile")).parse.map { |entry| [entry.name, entry.line_number] }).to eq([["first", 1], ["second", 2]])

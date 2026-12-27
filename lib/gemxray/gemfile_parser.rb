@@ -18,7 +18,7 @@ module GemXray
 
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
     PUBLIC_MIRRORS = %w[gem.coop beta.gem.coop/cooldown].freeze
-    SOURCE_PATTERN = /^\s*source[\s(]+["']([^"']+)/.freeze
+    SOURCE_PATTERN = /^\uFEFF?\s*source[\s(]+["']([^"']+)/.freeze
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
     # Not in a line that is commented out as a whole.
     IGNORE_PATTERN = /\A\s*(?!\#(?!\s*gemxray:)).*?\#\s*gemxray:[ \t]*ignore\b[ \t]*((?:\w+(?:[ \t]*,[ \t]*\w+)*)?)/.freeze
@@ -309,12 +309,12 @@ module GemXray
     end
 
     def ignore_comments_in(path)
-      File.readlines(path, encoding: "bom|utf-8").each_with_index.filter_map do |line, index|
+      File.readlines(path, encoding: "utf-8").each_with_index.filter_map do |line, index|
         names = line.scrub[IGNORE_PATTERN, 1]
         next unless names
         raise Error, "#{location(path, index + 1)}: gemxray:ignore needs the names of analyzers, such as \"# gemxray:ignore unused\"" if names.empty?
 
-        [path, index + 1, names.split(",").map { |name| name.strip.to_sym }, line.scrub.match?(/\A\s*ruby[\s(]/)]
+        [path, index + 1, names.split(",").map { |name| name.strip.to_sym }, line.scrub.match?(/\A\uFEFF?\s*ruby[\s(]/)]
       end
     end
 
@@ -412,7 +412,7 @@ module GemXray
 
     # Which of the gems come from there is unknown if Bundler cannot evaluate the Gemfile.
     def names_private_source?
-      addresses = File.read(gemfile_path, encoding: "bom|utf-8").scrub.scan(SOURCE_PATTERN).flatten
+      addresses = File.read(gemfile_path, encoding: "utf-8").scrub.scan(SOURCE_PATTERN).flatten
       !addresses.all? { |address| serves_rubygems_org?(URI(address)) }
     rescue URI::Error
       true

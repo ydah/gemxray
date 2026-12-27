@@ -2,6 +2,17 @@
 
 RSpec.describe GemXray::Config do
   describe ".load" do
+    it "reads settings in the encodings that editors and PowerShell write" do
+      settings = "whitelist: [rack] # é\r\n"
+      [settings, "\uFEFF#{settings}", "\uFEFF#{settings}".encode("utf-16le"), settings.encode("iso-8859-1")].each do |content|
+        with_project("Gemfile" => "") do |dir|
+          File.binwrite(File.join(dir, ".gemxray.yml"), content)
+
+          expect(described_class.load(gemfile_path: File.join(dir, "Gemfile"), config_path: File.join(dir, ".gemxray.yml")).whitelist).to eq(["rack"])
+        end
+      end
+    end
+
     it "returns a Config with defaults when no options given" do
       config = described_class.load(gemfile_path: "/tmp/Gemfile")
 

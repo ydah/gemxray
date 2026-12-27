@@ -140,6 +140,7 @@ Other analyzers:
 - In a repository with several projects, gemxray also finds a `.ruby-version` above the directory of the project.
 - `missing` also checks projects whose Gemfile has no gems.
 - If the Gemfile starts with a byte order mark, as some editors on Windows write it, gemxray also finds a gem on its first line, and `clean` can remove it.
+- gemxray reads a `.gemxray.yml` in UTF-16. Windows PowerShell writes it that way after `gemxray scan --format overrides > .gemxray.yml`.
 - A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.
 - `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.
 - `clean` no longer says that it removed a gem while a second entry stays, one that shares its line with other code or is in a file outside of the project.

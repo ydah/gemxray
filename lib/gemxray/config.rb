@@ -141,7 +141,8 @@ module GemXray
     def self.load_file_config(path)
       return {} unless path && File.exist?(path)
 
-      options = symbolize_keys(YAML.safe_load(File.read(path), aliases: true) || {})
+      # In PowerShell, "gemxray scan --format overrides > .gemxray.yml" writes UTF-16.
+      options = symbolize_keys(YAML.safe_load(File.read(path, mode: "rb:bom|utf-8").encode("utf-8", invalid: :replace), aliases: true) || {})
       raise Error, "#{path} must contain a mapping of settings" unless options.is_a?(Hash)
 
       options
