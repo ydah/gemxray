@@ -87,7 +87,7 @@
 
 - in `Rakefile`, `Dangerfile`, and similar files in every directory instead of only the top one
 - in Ruby scripts without an extension, such as `script/monitor` with `#!/usr/bin/env ruby`
-- by a plugin name: `plugin :statsd` for Puma, `--plugin junk` for YARD, `provider :github` for OmniAuth, and `session_store :redis_session_store`
+- by a plugin name: `plugin :statsd` for Puma, `plugin :rodauth` for Roda, `--plugin junk` for YARD, `provider :github` for OmniAuth, and `session_store :redis_session_store`
 - by a symbol in a setting, such as `config.active_job.queue_adapter = :sneakers` in `config/environments/production.rb`
 - by the name of a Faraday extension: `request :retry` for `faraday-retry`, `adapter :typhoeus` for `faraday-typhoeus`
 - by a database adapter, such as `establish_connection(adapter: "sqlite3")`, `Sequel.connect("sqlite://app.db")`, `DATABASE_URL=postgres://localhost/app` in `.env` or `compose.yml`, or `config/docker/database.yml`, also for gems such as `activerecord-postgis-adapter` and JDBC gems such as `activerecord-jdbcsqlite3-adapter`
@@ -95,7 +95,7 @@
 - by a call in a template, such as `<%= active_link_to "Home", root_path %>` or `%li= gravatar_image_tag email`
 - by a method: `has_one_time_password` for `active_model_otp`, `import` for `activerecord-import`, `amoeba` for `amoeba`, `two_factor_authenticatable` for `devise-two-factor`, `semantic_form_for` for `formtastic`, `gon` for `gon`, `median` for `active_median`, `nested_form_for` for `nested_form`, `MultiJson.use :oj` for `oj`, `page_entries_info` and `paginates_per` for `kaminari`, `positioned` for `positioning`, `svg IO.read(path)` for `prawn-svg`, `ransack` and `sort_link` for `ransack`, `content_tag_for` and `div_for` for `record_tag_helper`, `localized` for `route_translator`, `save_and_open_page` for `launchy`, `respond_with` for `responders`, `safely` for `safely_block`, `state_machine` for `state_machines-activerecord`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `globalize` and `json_translate`
 - by an RSpec matcher, such as `expect(page).to have_tag("p")` for `rspec-html-matchers`, and by other helpers in specs: `its(:name)` for `rspec-its`, `have(3).items` for `rspec-collection_matchers`, `with_them` for `rspec-parameterized`, and `mock_model` for `rspec-activemodel-mocks`
-- by the files of a tool: `_config.yml` for `jekyll`, `Podfile` for `cocoapods`, `Fastfile` for `fastlane` and its plugins, `kitchen.yml` for `test-kitchen` and plugins such as `kitchen-dokken`, `Rakefile` for `rake`, `.yardopts` for `yard`, `*.feature` for `cucumber`, and similar files for `asciidoctor`, `berkshelf`, `middleman`, and `puppet`
+- by the files of a tool: `config.ru` for `puma` and `rackup`, `Appraisals` for `appraisal`, `_config.yml` for `jekyll`, `Podfile` for `cocoapods`, `Fastfile` for `fastlane` and its plugins, `kitchen.yml` for `test-kitchen` and plugins such as `kitchen-dokken`, `Rakefile` for `rake`, `.yardopts` for `yard`, `*.feature` for `cucumber`, and similar files for `asciidoctor`, `berkshelf`, `middleman`, and `puppet`
 - by the file of a scheduler: `config/schedule.rb` for `whenever`, `config/schedule.yml` for `sidekiq-cron`, and `:schedule:` in `config/sidekiq.yml` for `sidekiq-scheduler`
 - by a validator in a module, such as `'valid_email_2/email': true` for `valid_email2`
 - by the type of a spec, such as `type: :feature` for `capybara`, or by an authentication method, `XOAUTH2` for `gmail_xoauth`

@@ -37,7 +37,9 @@ module GemXray
       _config*.yml _config*.yaml config.rb
     ].freeze
     # Files that these gems read on their own, with a setting that only they know if other gems read the file as well.
+    # The commands "rackup" and "rails server" pick puma before all other servers.
     GEM_FILES = {
+      "appraisal" => ["Appraisals", //],
       "asciidoctor" => ["{,*/}*.{adoc,asciidoc}", //],
       "berkshelf" => ["Berksfile", //],
       "cocoapods" => ["{,*/}Podfile", //],
@@ -49,7 +51,9 @@ module GemXray
       "jekyll-paginate" => ["_config.{yml,yaml}", /^paginate:/],
       "metadata-json-lint" => ["metadata.json", //],
       "middleman" => ["config.rb", /^\s*(?:activate|page)\b|^\s*configure :build\b/],
+      "puma" => ["config.ru", //],
       "puppet" => ["manifests/**/*.pp", //],
+      "rackup" => ["config.ru", //],
       "rake" => ["{R,r}akefile", //],
       "reek" => [".reek.yml", //],
       "sidekiq-cron" => ["config/schedule.yml", //],
@@ -578,7 +582,8 @@ module GemXray
     def extensions_in(content)
       return [] unless EXTENSION_PREFIXES.each_key.any? { |call| content.include?(call) }
 
-      content.scan(EXTENSION_PATTERN).map { |call, name| "#{EXTENSION_PREFIXES.fetch(call)}#{name}" }
+      # "plugin :rodauth" loads a file for Roda, which is part of the gem of that name.
+      content.scan(EXTENSION_PATTERN).flat_map { |call, name| ["#{EXTENSION_PREFIXES.fetch(call)}#{name}", *(name if call == "plugin")] }
     end
 
     def yard_plugins_in(content)

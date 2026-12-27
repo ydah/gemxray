@@ -485,16 +485,17 @@ RSpec.describe GemXray::CodeScanner do
         ".kitchen.yml" => "driver:\n  name: dokken\n# name: vagrant\n", "docs/index.adoc" => "= A\n",
         "fastlane/Fastfile" => "lane(:beta) do\n  slather\n  firebase_app_distribution(app: '1')\nend\n", "db.rb" => %(DB = Sequel.connect("sqlite://a.db")\n),
         "features/support/env.rb" => "Capybara.default_driver = :selenium_chrome\n",
-        "Rakefile" => "task :default\n", ".yardopts" => "--markup markdown\n"
+        "Rakefile" => "task :default\n", ".yardopts" => "--markup markdown\n",
+        "config.ru" => "run App\n", "Appraisals" => "", "app.rb" => "class App < Roda\n  plugin :rodauth do\n  end\n  # plugin :rodish\nend\n"
       ) do |dir|
         snapshot = described_class.new(build_config(dir)).scan
         used = %w[
           jekyll jekyll-paginate webrick cocoapods berkshelf cucumber puppet middleman test-kitchen kitchen-dokken asciidoctor
-          fastlane slather fastlane-plugin-firebase_app_distribution sqlite3 selenium-webdriver rake yard
+          fastlane slather fastlane-plugin-firebase_app_distribution sqlite3 selenium-webdriver rake yard puma rackup appraisal rodauth
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[danger reek metadata-json-lint kitchen-vagrant whenever].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[danger reek metadata-json-lint kitchen-vagrant whenever falcon rodish].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 
