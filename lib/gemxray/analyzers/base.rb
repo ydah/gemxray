@@ -234,9 +234,16 @@ module GemXray
       end
 
       # Many gems have a Railtie, but also work without Rails. Then nothing loads it.
+      # Those that extend other code, such as scout_apm, may still do their work as soon as Bundler requires them.
       def loaded_by_rails?(gem_name, version)
+        gem_metadata_resolver.railtie?(gem_name, version_requirement: version) &&
+          (rails_possible? || !gem_metadata_resolver.usage_blind_spot(gem_name, version_requirement: version).nil?)
+      end
+
+      # A lockfile that lacks entries of the Gemfile does not tell what they install.
+      def rails_possible?
         locked = gemfile_parser.locked_versions
-        (locked.empty? || locked.key?("railties")) && gem_metadata_resolver.railtie?(gem_name, version_requirement: version)
+        locked.empty? || locked.key?("railties") || gemfile_parser.parse.any? { |gem_entry| !locked.key?(gem_entry.name) }
       end
     end
   end

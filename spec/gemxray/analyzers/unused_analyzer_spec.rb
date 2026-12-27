@@ -21,9 +21,9 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     )
   end
 
-  def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, **collaborators)
+  def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, parse: [], **collaborators)
     parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions, ruby_version: "3.4.0", local?: false,
-                                                            evaluated?: true)
+                                                            evaluated?: true, parse: parse)
     allow(parser).to receive(:sets_source?) { |entry| entry.options.key?(:github) }
     described_class.new(
       config: config,
@@ -447,6 +447,26 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         # Without Rails, nothing loads the railtie.
         expect(unused.call("env-loader", "env", locked: { "rack" => "3.0.0" })).to eq(%w[env-loader env])
         expect(unused.call("env", locked: {})).to be_empty
+      end
+    end
+
+    it "reports gems with a railtie in projects without Rails only if they do nothing on their own" do
+      railtie = "class Railtie < Rails::Railtie\nend\n"
+      stub_installed_gems(
+        { "client" => { "client.rb" => "module Client\n#{railtie}end\n" }, "agent" => { "agent.rb" => "module Agent\n#{railtie}end\nRack::Builder.prepend(Agent)\n" },
+          "icons-rails" => { "icons-rails.rb" => "module Icons\n#{railtie}end\n", "../vendor/assets/javascripts/icons.js" => "" } }
+      )
+      with_project("Gemfile" => "", "assets/app.js" => "//= require icons\n") do |dir|
+        gems = %w[client agent icons-rails].map { |name| build_gem_entry(name: name) }
+        unused = lambda do |*locked, parse: []|
+          build_analyzer(config: build_config(dir), snapshot: build_snapshot, locked_versions: locked.to_h { |name| [name, "1.0.0"] }, parse: parse)
+            .analyze(gems).map { |result| [result.gem_name, result.severity] }
+        end
+
+        expect(unused.call("rack")).to eq([["client", :danger]])
+        expect(unused.call("rack", "railties")).to be_empty
+        # Rails is in the Gemfile, but not yet in the lockfile.
+        expect(unused.call("rack", parse: [build_gem_entry(name: "rails")])).to be_empty
       end
     end
 

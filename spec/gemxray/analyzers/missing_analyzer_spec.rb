@@ -125,13 +125,20 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     LOCK
     files = { "tidy-cli.gemspec" => %(Gem::Specification.new { |spec| spec.name = "tidy-cli"; spec.version = "1.0.0" }\n),
               "Gemfile" => "gemspec\ngem \"tool\"\ngem \"web\"\n", "Gemfile.lock" => lock }
-    details = ->(code, **others) { scan(files.merge("lib/tidy/cli.rb" => "#{code}\n", **others)).map { |result| result.reasons.first.detail } }
+    details = ->(code, others = {}) { scan(files.merge("lib/tidy/cli.rb" => "#{code}\n", **others)).map { |result| result.reasons.first.detail } }
     detail = ->(path) { %(#{path} requires "web", which only the Gemfile installs and tidy-cli.gemspec does not declare) }
 
     expect(details.call(%(require "web"))).to eq([detail.call("lib/tidy/cli.rb")])
-    ['require_relative "view"', '  require "tidy/view"'].each do |code|
-      expect(details.call(code, "lib/tidy/view.rb" => %(require("web") # views\n))).to eq([detail.call("lib/tidy/view.rb")])
-    end
+    view = { "lib/tidy/view.rb" => %(require("web") # views\n) }
+    ['require_relative "view"', 'require "tidy/view"'].each { |code| expect(details.call(code, view)).to eq([detail.call("lib/tidy/view.rb")]) }
+    [
+      %(require "tidy/view" if defined?(Web)), %(def self.view\n  require "tidy/view"\nend), %(if ENV["VIEW"]\n  require_relative "view"\nend),
+      %(return unless defined?(Web)\nrequire "tidy/view")
+    ].each { |code| expect(details.call(code, view)).to be_empty, code }
+    # The lockfile does not have it yet.
+    declared = files.fetch("tidy-cli.gemspec").sub(" }", %(; spec.add_dependency "web" }))
+    expect(details.call(%(require "web"), "tidy-cli.gemspec" => declared)).to be_empty
+    expect(details.call(%(require "web"), "tidy-cli.gemspec" => declared.sub("add_", "add_development_"))).to eq([detail.call("lib/tidy/cli.rb")])
     # Text comes with table, and both text and tool have the last one.
     expect(details.call(%(require "json"\nrequire "table"\nrequire "text"\nrequire "shared"))).to be_empty
     expect(details.call("", "lib/tidy/web.rb" => %(require "web"\n), "spec/a_spec.rb" => %(require "web"\n))).to be_empty

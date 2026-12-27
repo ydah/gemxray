@@ -20,7 +20,10 @@ module GemXray
       # Code for these tools only runs in projects that have them, so gems do not declare them.
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
       # The code of a gem that its users get.
-      SHIPPED_PATHS = %w[app/ exe/ lib/].freeze
+      SHIPPED_PATHS = %w[app/ lib/].freeze
+      # A plain "require" at the start of a line, neither in a method nor with a condition.
+      PLAIN_REQUIRE_PATTERN = /^require(_relative)?[ (]+["']([^"'#]+)["']\)?[ \t]*(?:#.*)?$/.freeze
+      RUNTIME_DEPENDENCY_PATTERN = /^[^#\n]*\badd_(?:runtime_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
       # These files cope with a library that is not there, may run without Bundler, or are for other projects.
       INDEPENDENT_PATTERN = /\A#!|\b(?:Load|Name)Error\b|\bdefined\?|\bRUBY_VERSION\b/.freeze
 
@@ -85,7 +88,7 @@ module GemXray
         # The names settle most of them, so that no other gem has to be inspected or even downloaded.
         known = (gemspec.installed.to_a + default_gems).flat_map { |name| [name, name.tr("-", "/")] }.to_set
         requires = always_loaded_files.reject { |path| independent?(path) }.flat_map do |path|
-          features = read(path).scan(/^require[ (]+["']([^"'#]+)["']\)?[ \t]*(?:#.*)?$/).flatten
+          features = plain_requires(path).filter_map { |relative, feature| feature unless relative }
           features.reject { |feature| prefixes_of(feature, "/").any? { |prefix| known.include?(prefix) } }.map { |feature| [feature, path] }
         end
         return [] if requires.empty?
@@ -113,12 +116,17 @@ module GemXray
         loaded = queue.to_set
         until queue.empty?
           path = queue.shift
-          read(path).scan(/^[ \t]*require(_relative)?[ (]+["']([^"'#]+)["']/) do |relative, feature|
+          plain_requires(path).each do |relative, feature|
             file = "#{File.expand_path(feature, relative ? File.dirname(path) : root).delete_suffix('.rb')}.rb"
             queue << file if File.file?(file) && loaded.add?(file)
           end
         end
         loaded.to_a
+      end
+
+      # Ruby may not get to the lines after a "return unless defined?(Rails)".
+      def plain_requires(path)
+        read(path).split(/^(?:return\b|__END__$)/, 2).first.to_s.scan(PLAIN_REQUIRE_PATTERN)
       end
 
       # The gemspec of the project, and what comes with its gem. With several gems, nobody knows whose code a file is.
@@ -127,7 +135,11 @@ module GemXray
 
         files = Dir.glob("*.gemspec", base: config.project_root)
         own = gemfile_parser.own_gems
-        @gemspec = files.one? && own.one? ? Gemspec.new(files.first, own, dependency_resolver.installed_by(own)) : nil
+        return @gemspec = nil unless files.one? && own.one?
+
+        # The lockfile does not have the dependencies that were just added.
+        declared = read("#{config.project_root}/#{files.first}").scan(RUNTIME_DEPENDENCY_PATTERN).flatten
+        @gemspec = Gemspec.new(files.first, own, dependency_resolver.installed_by(own + declared) | declared)
       end
 
       # "components/billing/lib/billing.rb" belongs to components/billing/billing.gemspec, if the Gemfile uses that.
@@ -339,7 +351,7 @@ module GemXray
         location = path.delete_prefix("#{config.project_root}/")
         detail = "#{location} #{problem} and #{lacking}"
         suggestion = "Consider adding gem \"#{name}\" to Gemfile"
-        if gemspec && shipped?(path)
+        if gemspec && shipped?(path) && !TOOLS.include?(name)
           suggestion = "Consider adding the dependency \"#{name}\" to #{gemspec.file}, because those who install your gem need it, too"
         elsif (file = gemspec_of_component(location))
           suggestion = "Consider adding the dependency \"#{name}\" to #{file}"

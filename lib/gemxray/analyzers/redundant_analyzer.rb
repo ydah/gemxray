@@ -7,7 +7,9 @@ module GemXray
         # The Gemfile brings them in with "gemspec".
         @own_gems = gemfile_parser.own_gems
         gems.filter_map do |gem_entry|
-          next if skipped?(gem_entry) || gemfile_parser.sets_source?(gem_entry)
+          next if skipped?(gem_entry) || gemfile_parser.sets_source?(gem_entry) || gem_entry.options[:force_ruby_platform]
+          # There is no entry to remove.
+          next if gem_entry.options[:only_in_gemspec]
 
           roots = @own_gems + gems.select { |parent| installed_with?(parent, gem_entry) }.map(&:name)
           path = dependency_resolver.find_parent(target: gem_entry.name, roots: roots, max_depth: config.redundant_depth)

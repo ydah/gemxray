@@ -31,7 +31,7 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 - a dependency in a gemspec of the project
 - a command such as `bundle exec erblint` in `package.json` or a `Makefile`
 - a symbol in a setting, such as `queue_adapter = :sneakers`, or an RSpec matcher that the gem defines
-- a Railtie, which makes Rails load the gem, if your project has Rails
+- a Railtie, which makes Rails load the gem, if your project has Rails or the gem also extends other code
 - a group that a tool loads itself: `jekyll_plugins` for Jekyll and `nanoc` for Nanoc
 
 Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. Rails makes these available, but your application has to load them. gemxray therefore reports such a gem when no file of the project mentions its assets, for example with `//= require select2`, `@import "select2"`, or `image_tag "select2.png"`.
@@ -98,7 +98,7 @@ Some code uses such a library without a `require`, because another gem used to l
 
 It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 dropped. Methods such as `CGI.escape` still work without the gem.
 
-If your project is a gem, its gemspec has to declare such a library, because an entry in the Gemfile does not help those who install your gem. gemxray therefore also reports code in `app`, `exe`, or `lib` that needs a library that only the Gemfile lists. For all other gems, it reports a `require` in the files that your gem always loads, starting with `lib/<name of the gem>.rb`. It passes over files that only some users load, a `require` in a method, and files that check whether the gem is there.
+If your project is a gem, its gemspec has to declare such a library, because an entry in the Gemfile does not help those who install your gem. gemxray therefore also reports code in `app` or `lib` that needs a library that only the Gemfile lists. For all other gems, it reports a `require` in the files that your gem always loads, starting with `lib/<name of the gem>.rb`. Only a `require` at the start of a line without a condition counts, so gemxray passes over files that only some users load, a `require` in a method or a module, and files that check whether the gem is there.
 
 Finally, it reports gems that your application uses, but that the Gemfile only has in the groups `development` and `test`. Such code passes all tests and fails after the deployment.
 

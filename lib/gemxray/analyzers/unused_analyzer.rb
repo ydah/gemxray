@@ -119,6 +119,7 @@ module GemXray
       def adjusted_dependency(gem_entry, parent)
         return "it replaces the source of a dependency of #{parent}" if gemfile_parser.sets_source?(gem_entry)
 
+        return "it chooses the build of a dependency of #{parent}" if gem_entry.options[:force_ruby_platform]
         return "it limits the version of a dependency of #{parent}" if gem_entry.pinned_version?
 
         "it can limit the version of a dependency of #{parent}" if gem_entry.version_varies?
@@ -217,6 +218,7 @@ module GemXray
         gem_entry.groups.intersect?(PLUGIN_GROUPS) ||
           code_snapshot.dependency_used?(gem_entry.name) ||
           used_directly?(gem_entry) ||
+          uses_assets?(gem_entry) ||
           (autoloaded_gem?(gem_entry) && unused_assets(gem_entry).empty?) ||
           used_through_component?(gem_entry.name, gems) ||
           loads_railtie?(gem_entry, gems)
@@ -226,8 +228,17 @@ module GemXray
       def unused_assets(gem_entry)
         return [] if AUTOLOADED_GEMS.include?(gem_entry.name)
 
-        assets = gem_metadata_resolver.assets_of(gem_entry.name, version_requirement: metadata_version(gem_entry))
-        assets.empty? || asset_references.any?(assets) ? [] : assets
+        uses_assets?(gem_entry) ? [] : assets_of(gem_entry)
+      end
+
+      # Sprockets also works without Rails.
+      def uses_assets?(gem_entry)
+        assets = assets_of(gem_entry)
+        assets.any? && asset_references.any?(assets)
+      end
+
+      def assets_of(gem_entry)
+        gem_metadata_resolver.assets_of(gem_entry.name, version_requirement: metadata_version(gem_entry))
       end
 
       # All that dotenv-rails does is to require dotenv, which then adds itself to Rails.

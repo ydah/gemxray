@@ -133,10 +133,10 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
 
     [
       %(gem "json", ENV["GEMXRAY_JSON"]), %(gem("json", *ENV["GEMXRAY_JSON"], require: false)), %(version = nil\ngem "json", version),
-      %(if ENV["GEMXRAY_JSON"]\n  gem "json", "~> 2.8.0"\nelse\n  gem "json"\nend), %(gem "json", # the newest\n  ENV["GEMXRAY_JSON"]),
+      %(if ENV["GEMXRAY_JSON"]\n  gem "json", "~> 2.8.0"\nelse\n  gem "json"\nend), %(gem "json", # the newest\n  ENV["GEMXRAY_JSON"]), %q(gem "json", "#{ENV["GEMXRAY_JSON"] || ">= 0"}"),
       %(gem "json", ENV["GEMXRAY_JSON"]\n<<<<<<< HEAD)
     ].each { |entry| expect(severities.call(entry)).to eq({ redundant: :info, unused: :info }), entry }
-    [%(gem "json"), %(gem "json", require: false), %(gem "json", :require => false), %(gem "json", platforms: :ruby)].each do |entry|
+    [%(gem "json"), %(gem "json", require: false), %(gem "json", :require => false), %(gem "json", platforms: :ruby), %(gem "json", # used by the API\n  require: false)].each do |entry|
       expect(severities.call(entry)).to include(redundant: :warning, version_redundant: :warning), entry
     end
   end
@@ -165,9 +165,9 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
         text
         tidy!
     LOCK
-    results = lambda do |gemfile, code|
+    results = lambda do |gemfile, code, others = {}|
       files = { "tidy.gemspec" => %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.add_dependency "table" }\n),
-                "Gemfile" => "gemspec\n#{gemfile}\n", "Gemfile.lock" => lock, "lib/tidy.rb" => code }
+                "Gemfile" => "gemspec\n#{gemfile}\n", "Gemfile.lock" => lock, "lib/tidy.rb" => code }.merge(others).compact
       with_project(files) do |project_dir|
         GemXray::Scanner.new(build_config(project_dir, only: ["redundant"])).run.results.to_h { |result| [result.gem_name, [result.severity, result.reasons.first.detail]] }
       end
@@ -182,6 +182,16 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(results.call(%(gem "text"), "")).to eq("text" => [:warning, "already installed as a dependency of tidy (tidy -> table -> text)"])
     expect(results.call(%(gem "text"), %(require "text"\n))["text"].first).to eq(:info)
     expect(results.call("", "")).to be_empty
+    expect(results.call(%(gem "table", force_ruby_platform: true), "")).to be_empty
+    gemspec = %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.add_dependency "table" }\n)
+    expect(results.call(%(gem "table"), "", "tidy.gemspec" => nil, "other.gemspec" => gemspec)).to eq("table" => [:warning, declared])
+    # The Gemfile has no entry for a development dependency.
+    development = %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.add_development_dependency "text" }\n)
+    expect(results.call("", "", "tidy.gemspec" => development)).to be_empty
+    # The project itself is not a gem.
+    component = %(path "." do\n  gem "tidy"\nend\ngem "table"\n)
+    elsewhere = { "Gemfile" => component, "tidy.gemspec" => nil, "tidy/tidy.gemspec" => gemspec }
+    expect(results.call("", %(require "table"\n), elsewhere)).to eq("table" => [:info, "already installed as a dependency of tidy"])
   end
 
   it "keeps entries that decide where the gem comes from" do

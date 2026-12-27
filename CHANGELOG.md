@@ -5,13 +5,15 @@
 - If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them. The suggestion names the gemspec now, also that of a gem in the project that the Gemfile uses with `path:`.
 - `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem.
 - If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs. The findings are a `warning`, so `scan --ci` may fail because of them.
-- `unused` and `redundant` treat entries such as `gem "rack", ENV["RACK_VERSION"]` like those with a version, and `version` leaves them out. Before, `clean --auto-fix` could remove them when the variable was not set.
+- `unused` and `redundant` treat entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` like those with a version, and `version` leaves them out. Before, `clean --auto-fix` could remove them when the variable was not set.
 - After `clean --gemfile api/Gemfile`, the next step is `bundle install --gemfile api/Gemfile` instead of a command that fails in the current directory.
+- `unused` and `redundant` no longer ask you to remove entries with `force_ruby_platform: true` that choose the build of another gem's dependency.
+- `redundant` no longer reports development dependencies in a gemspec, because the Gemfile has no entry to remove.
 - If the Gemfile declares a gem more than once, the report shows each reason only once.
 - `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
 - `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.
 - Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
-- `unused` reports gems with a Railtie, such as `typhoeus`, in projects without Rails if nothing uses them. Unless there is a reason to doubt that, they are a `danger`, so `clean --auto-fix` removes them.
+- `unused` reports gems with a Railtie, such as `typhoeus`, in projects without Rails if nothing uses them. They are a `danger`, so `clean --auto-fix` removes them, unless another gem may need them. Gems that extend other code, such as `scout_apm`, are not reported.
 - If the Gemfile has to change for a fix, `security` suggests a version that is safe for all gems that are released together. Before, it could suggest a version for `activerecord` that left `actionpack` vulnerable.
 - When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away.
 

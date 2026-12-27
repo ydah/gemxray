@@ -149,9 +149,11 @@ module GemXray
       end
     end
 
-    # Bundler only finds a Gemfile with the usual name in the current directory or above.
+    # Bundler only finds the closest Gemfile with the usual name in the current directory or above.
     def gemfile_option(path)
-      found = "#{File.realpath(Dir.pwd)}/".start_with?("#{File.realpath(File.dirname(path))}/") && %w[Gemfile gems.rb].include?(File.basename(path))
+      names = %w[Gemfile gems.rb]
+      closest = Pathname.pwd.realpath.ascend.find { |directory| names.any? { |name| directory.join(name).file? } }
+      found = names.include?(File.basename(path)) && closest == Pathname(path).dirname.realpath
       shown = GemXray.display_path(path)
       " --gemfile #{shown.match?(/\s/) ? shown.dump : shown}" unless found
     end

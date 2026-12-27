@@ -201,10 +201,15 @@ module GemXray
       source.is_a?(Bundler::Source::Path) && !source.is_a?(Bundler::Source::Git)
     end
 
-    # The gems whose gemspecs are next to the Gemfile.
+    # The gems whose gemspecs are next to the Gemfile. With "path '.'", Bundler also finds those in directories.
     def own_gems
       root = File.dirname(File.expand_path(gemfile_path))
-      locked_specs.keys.select { |name| local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, root) == root }
+      names = Dir.glob("#{root}/*.gemspec").flat_map do |path|
+        [File.basename(path, ".gemspec"), *File.read(path, encoding: "utf-8").scrub.scan(/\.name\s*=\s*["']([\w.-]+)["']/).flatten]
+      end
+      (locked_specs.keys & names).select do |name|
+        local?(GemEntry.new(name: name)) && File.expand_path(locked_specs[name].source.path.to_s, root) == root
+      end
     end
 
     def from_git?(gem_entry)
@@ -357,11 +362,19 @@ module GemXray
         end_line: declaration.end_line,
         source_line: declaration.source_line,
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
-        options: { **declaration.options, platforms: dependency.platforms, **(left_out?(dependency) ? { left_out: true } : {}) },
+        options: {
+          **declaration.options, platforms: dependency.platforms,
+          **(left_out?(dependency) ? { left_out: true } : {}), **(only_in_gemspec?(dependency) ? { only_in_gemspec: true } : {})
+        },
         gemfile_path: path,
         untaken_lines: untaken.map { |other| [other.line_number, other.end_line] },
         version_varies: declaration.computed_version? || untaken.any? { |other| other.version || other.computed_version? }
       )
+    end
+
+    # Bundler treats development dependencies like entries. Old versions only set the type.
+    def only_in_gemspec?(dependency)
+      dependency.type == :development || (dependency.respond_to?(:gemspec_dev_dep?) && dependency.gemspec_dev_dep?)
     end
 
     # By "install_if". Platforms may leave out a gem as well, but they are compared on their own.
