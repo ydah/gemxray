@@ -125,7 +125,7 @@ module GemXray
       # For example, "gem 'a', (version = '1')" also sets a variable for the next lines.
       def check_other_gems(edited, removed)
         before, after = [{}, edited].map { |contents| parser.declarations(contents) }
-        left = removed & after.to_h.keys
+        left = removed.select { |name| after&.key?(name) || edited.each_value.any? { |source| mentions?(source, name) } }
         raise Error, "#{edited.keys.join(' and ')} was not changed, because another entry for #{left.join(', ')} would stay; remove the gems by hand" if left.any?
 
         before, after = [before, after].map { |declarations| declarations&.except(*removed) }
@@ -133,6 +133,12 @@ module GemXray
 
         affected = ": #{before.keys.reject { |name| before[name] == after[name] }.join(', ')}" if after
         raise Error, "#{edited.keys.join(' and ')} was not changed, because that would affect other gems#{affected}; remove the gems by hand"
+      end
+
+      # Bundler does not see an entry whose condition does not hold here, as in: if ENV["CI"] then gem "simplecov" end
+      def mentions?(source, gem_name)
+        code = CodeScanner.tokens_in(source).reject { |token| %i[on_comment on_embdoc on_embdoc_beg on_embdoc_end].include?(token[1]) }
+        code.map { |token| token[2] }.join.match?(/\bgem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
       end
 
       def write(path, lines, backup:)

@@ -169,6 +169,29 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "leaves a gem alone that another line declares under a condition" do
+    source = <<~GEMFILE
+      gem "alpha"
+      if ENV["GEMXRAY_NOPE"] then gem "alpha", "~> 1.0" end
+      # gem "beta"
+      gem "beta" # not gem "beta"
+      =begin
+      gem "beta"
+      =end
+      gem "gamma"
+      __END__
+      gem "beta"
+    GEMFILE
+    with_project("Gemfile" => source) do |dir|
+      path = File.join(dir, "Gemfile")
+      results = { "alpha" => 1, "beta" => 4 }.map { |name, line| GemXray::Result.new(gem_name: name, gemfile_line: line, reasons: [], severity: :danger) }
+      outcome = described_class.new(path).apply(results, dry_run: false, comment: false, backup: false)
+
+      expect(outcome).to have_attributes(removed: ["beta"], skipped: ["alpha"])
+      expect(File.read(path)).to eq(source.sub(%(gem "beta" # not gem "beta"\n), ""))
+    end
+  end
+
   it "changes nothing if the result would not be valid Ruby" do
     source = %(true &&\n  gem("alpha")\ngem "beta"\n)
     with_project("Gemfile" => source) do |project_dir|
