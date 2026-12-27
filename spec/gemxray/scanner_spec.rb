@@ -192,12 +192,14 @@ RSpec.describe GemXray::Scanner do
       RUBY
       scan = lambda do |content, **options|
         with_project("Gemfile" => content, "app.rb" => "puts 1\n") do |dir|
-          described_class.new(build_config(dir, only: ["unused"], **options)).run.results.map(&:gem_name)
+          described_class.new(build_config(dir, only: ["unused"], **options)).run.results.to_h { |result| [result.gem_name, result.severity] }
         end
       end
 
-      expect(scan.call(gemfile)).to contain_exactly("gamma", "delta", "epsilon")
-      expect(scan.call(gemfile, overrides: { gamma: { ignore: ["unused"] }, alpha: { ignore: ["license"] } })).to contain_exactly("delta", "epsilon")
+      expect(scan.call(gemfile).keys).to contain_exactly("gamma", "delta", "epsilon")
+      expect(scan.call(gemfile, overrides: { gamma: { ignore: ["unused"] }, alpha: { ignore: ["license"] } }).keys).to contain_exactly("delta", "epsilon")
+      # The other settings for the gem stay in effect.
+      expect(scan.call(gemfile, overrides: { gamma: { severity: "info" } })).to include("gamma" => :info)
       expect { scan.call(%(gem "alpha" # gemxray:ignore\n)) }.to raise_error(GemXray::Error, /Gemfile:1: gemxray:ignore needs the names of analyzers/)
       expect { scan.call(%(gem "alpha" # gemxray:ignore unsed\n)) }.to raise_error(GemXray::Error, /unknown analyzer: unsed/)
     end
