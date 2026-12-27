@@ -31,9 +31,9 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
   end
 
   it "recognizes features whose paths differ from the gem name" do
-    files = { "lib/mail.rb" => %(require "net/smtp"\nrequire "bigdecimal/util"\n) }
+    files = { "lib/mail.rb" => %(require "net/smtp"\nrequire "bigdecimal/util"\nrequire "kconv"\n) }
 
-    expect(scan(files).map(&:gem_name)).to contain_exactly("net-smtp", "bigdecimal")
+    expect(scan(files).map(&:gem_name)).to contain_exactly("net-smtp", "bigdecimal", "nkf")
   end
 
   it "reads calls of autoload" do

@@ -19,6 +19,8 @@ module GemXray
         "pstore" => /PStore\.new\b/
       }.transform_values { |call| /^(?:[^#\n]|#\{)*?(?<![\w:])(?:::)?(#{call})/ }.freeze
       LIBRARY_CONSTANTS = { "ostruct" => "OpenStruct" }.freeze
+      # The names of files that differ from the name of their gem.
+      LIBRARY_FILES = { "nkf" => ["kconv"] }.freeze
       # Code for these tools only runs in projects that have them, so gems do not declare them.
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
       # The code of a gem that its users get.
@@ -349,7 +351,7 @@ module GemXray
         # Ruby 4.0 still loads a part of it.
         return if name == "cgi"
 
-        code_snapshot.required_feature([name, name.tr("-", "/")].uniq, only: only) { |candidate| provides?(name, candidate) }
+        code_snapshot.required_feature([name, name.tr("-", "/"), *LIBRARY_FILES[name]].uniq, only: only) { |candidate| provides?(name, candidate) }
       end
 
       def library_call(name, only: nil)
