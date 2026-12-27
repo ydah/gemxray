@@ -23,7 +23,8 @@ module GemXray
 
     # Appraisal and others keep more Gemfiles, such as gemfiles/rails_8.gemfile, for the code in the directory above.
     def self.project_root_for(path)
-      path.match?(%r{/gemfiles/[^/]+\.gemfile(?:\.lock)?\z}) ? File.expand_path("../..", path) : File.dirname(path)
+      directory = File.dirname(path)
+      path.match?(%r{/gemfiles/[^/]+\.gemfile(?:\.lock)?\z}) ? File.dirname(directory) : directory
     end
 
     # Bundler takes the paths in a lockfile for relative to the Gemfile of the current directory, and fails if there is none.
