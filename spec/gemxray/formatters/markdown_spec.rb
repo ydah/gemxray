@@ -7,12 +7,12 @@ RSpec.describe GemXray::Formatters::Markdown do
     report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results,
                                  warnings: ["incomplete"])
 
-    expect(described_class.new.render(report)).to eq(<<~'MARKDOWN')
+    expect(described_class.new.render(report)).to eq(<<~'MARKDOWN'.sub("@", "@\u200B"))
       ## gemxray
 
       | Severity | Gem | Line | Finding |
       | --- | --- | --- | --- |
-      | danger | foo (unused) | Gemfile:3 | a \| b \<img src=x> \[link\](https://example.com), thanks to @<!-- -->someone<br>Remove it |
+      | danger | foo (unused) | Gemfile:3 | a \| b \<img src=x> \[link\](https://example.com), thanks to @someone<br>Remove it |
 
       > Warning: incomplete
     MARKDOWN

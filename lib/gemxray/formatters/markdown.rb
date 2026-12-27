@@ -19,9 +19,10 @@ module GemXray
 
       private
 
-      # Findings quote text from elsewhere, such as a README. A comment would notify everyone whose name it has with an "@".
+      # Findings quote text from elsewhere, such as a README. A comment would notify everyone whose name it has with an "@",
+      # also with an HTML comment in between, which GitHub removes from tables. So this adds a space without width.
       def escape(text)
-        text.gsub(/\s+/, " ").gsub(/[\\`*|<\[\]]/) { |character| "\\#{character}" }.gsub("@", "@<!-- -->")
+        text.gsub(/\s+/, " ").gsub(/[\\`*|<\[\]]/) { |character| "\\#{character}" }.gsub("@", "@\u200B")
       end
     end
   end
