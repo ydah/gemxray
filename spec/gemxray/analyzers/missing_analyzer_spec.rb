@@ -97,6 +97,49 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile')
   end
 
+  it "reports gems that the code of a gem always loads, but its gemspec does not declare" do
+    stub_installed_gems("web" => { "web.rb" => "" }, "table" => { "table.rb" => "" }, "text" => { "text.rb" => "", "shared.rb" => "" }, "tool" => { "tool.rb" => "", "shared.rb" => "" })
+    lock = <<~LOCK
+      PATH
+        remote: .
+        specs:
+          tidy-cli (1.0.0)
+            table
+
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          table (1.0.0)
+            text
+          text (1.0.0)
+          tool (1.0.0)
+          web (1.0.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        tidy-cli!
+        tool
+        web
+    LOCK
+    files = { "tidy-cli.gemspec" => %(Gem::Specification.new { |spec| spec.name = "tidy-cli"; spec.version = "1.0.0" }\n),
+              "Gemfile" => "gemspec\ngem \"tool\"\ngem \"web\"\n", "Gemfile.lock" => lock }
+    details = ->(code, **others) { scan(files.merge("lib/tidy/cli.rb" => "#{code}\n", **others)).map { |result| result.reasons.first.detail } }
+    detail = ->(path) { %(#{path} requires "web", which only the Gemfile installs and tidy-cli.gemspec does not declare) }
+
+    expect(details.call(%(require "web"))).to eq([detail.call("lib/tidy/cli.rb")])
+    ['require_relative "view"', '  require "tidy/view"'].each do |code|
+      expect(details.call(code, "lib/tidy/view.rb" => %(require("web") # views\n))).to eq([detail.call("lib/tidy/view.rb")])
+    end
+    # Text comes with table, and both text and tool have the last one.
+    expect(details.call(%(require "json"\nrequire "table"\nrequire "text"\nrequire "shared"))).to be_empty
+    expect(details.call("", "lib/tidy/web.rb" => %(require "web"\n), "spec/a_spec.rb" => %(require "web"\n))).to be_empty
+    expect(details.call(%(def web\n  require "web"\nend))).to be_empty
+    expect(details.call(%(begin\nrequire "web"\nrescue LoadError\nend))).to be_empty
+    expect(details.call(%(# require "web"\nTEXT = <<~RUBY\nrequire "web"\nRUBY))).to be_empty
+  end
+
   it "names the gemspec of a component that the Gemfile uses" do
     lock = "PATH\n  remote: parts/bill\n  specs:\n    bill (1.0.0)\n\n#{lockfile}  bill!\n"
     suggestion = lambda do |directory|

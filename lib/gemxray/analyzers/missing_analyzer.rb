@@ -30,7 +30,7 @@ module GemXray
                             (?:/|\.rb\z)|_(?:spec|test)\.rb\z|/(?:spec|test|rails)_helper\.rb\z}x.freeze
       CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
 
-      Gemspec = Struct.new(:file, :installed)
+      Gemspec = Struct.new(:file, :names, :installed)
 
       def initialize(**)
         super
@@ -39,7 +39,7 @@ module GemXray
 
       def analyze(gems)
         locked = gemfile_parser.locked_versions
-        locked.empty? ? [] : missing_from_bundle(locked) + missing_in_gemspec(locked) + missing_in_production(gems)
+        locked.empty? ? [] : missing_from_bundle(locked) + missing_in_gemspec(locked) + undeclared_in_gemspec(locked) + missing_in_production(gems)
       end
 
       private
@@ -77,13 +77,57 @@ module GemXray
         end
       end
 
+      # Other gems that only the Gemfile installs. Many files are for those who have such a gem, as in "require 'tidy/rspec'",
+      # so only what the gem always loads counts.
+      def undeclared_in_gemspec(locked)
+        return [] unless gemspec
+
+        # The names settle most of them, so that no other gem has to be inspected or even downloaded.
+        known = (gemspec.installed.to_a + default_gems).flat_map { |name| [name, name.tr("-", "/")] }.to_set
+        requires = always_loaded_files.reject { |path| independent?(path) }.flat_map do |path|
+          features = read(path).scan(/^require[ (]+["']([^"'#]+)["']\)?[ \t]*(?:#.*)?$/).flatten
+          features.reject { |feature| prefixes_of(feature, "/").any? { |prefix| known.include?(prefix) } }.map { |feature| [feature, path] }
+        end
+        return [] if requires.empty?
+
+        ruby_version = gemfile_parser.ruby_version
+        others = locked.except(*gemspec.installed, *default_gems, *stdgems_client.bundled_gems_for(ruby_version), *stdgems_client.dropped_gems_for(ruby_version))
+        provided = concurrent_filter_map(locked.slice(*gemspec.installed).to_a) { |name, version| features(name, version) }.flatten.to_set
+        concurrent_filter_map(others.to_a) do |name, version|
+          next if config.whitelisted?(name) || config.ignore_gem?(name)
+
+          own = features(name, version)
+          feature, path = requires.find { |required, file| own.include?(required) && !provided.include?(required) && code_snapshot.required_feature([required], only: file.method(:==)) }
+          build_missing_result(name, path, "requires \"#{feature}\", which only the Gemfile installs", lacking: "#{gemspec.file} does not declare") if feature
+        end
+      end
+
+      def features(name, version)
+        gem_metadata_resolver.require_paths_for(name, version_requirement: version.to_s)
+      end
+
+      # The files that "require 'tidy'" loads, as far as the names are plain strings.
+      def always_loaded_files
+        root = "#{config.project_root}/lib"
+        queue = gemspec.names.flat_map { |name| [name, name.tr("-", "/")] }.uniq.map { |name| "#{root}/#{name}.rb" }.select { |path| File.file?(path) }
+        loaded = queue.to_set
+        until queue.empty?
+          path = queue.shift
+          read(path).scan(/^[ \t]*require(_relative)?[ (]+["']([^"'#]+)["']/) do |relative, feature|
+            file = "#{File.expand_path(feature, relative ? File.dirname(path) : root).delete_suffix('.rb')}.rb"
+            queue << file if File.file?(file) && loaded.add?(file)
+          end
+        end
+        loaded.to_a
+      end
+
       # The gemspec of the project, and what comes with its gem. With several gems, nobody knows whose code a file is.
       def gemspec
         return @gemspec if defined?(@gemspec)
 
         files = Dir.glob("*.gemspec", base: config.project_root)
         own = gemfile_parser.own_gems
-        @gemspec = files.one? && own.one? ? Gemspec.new(files.first, dependency_resolver.installed_by(own)) : nil
+        @gemspec = files.one? && own.one? ? Gemspec.new(files.first, own, dependency_resolver.installed_by(own)) : nil
       end
 
       # "components/billing/lib/billing.rb" belongs to components/billing/billing.gemspec, if the Gemfile uses that.
@@ -171,9 +215,9 @@ module GemXray
       end
 
       # "A::B::C" => ["A::B::C", "A::B", "A"]
-      def prefixes_of(constant)
-        parts = constant.split("::")
-        parts.length.downto(1).map { |length| parts.first(length).join("::") }
+      def prefixes_of(name, separator = "::")
+        parts = name.split(separator)
+        parts.length.downto(1).map { |length| parts.first(length).join(separator) }
       end
 
       def deployed_constants(installed)
