@@ -24,6 +24,20 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     end
   end
 
+  it "leaves gems alone whose entry decides where they come from" do
+    lock = "GEM\n  remote: https://gems.example.com/\n  specs:\n    child (1.0.0)\n    parent (1.0.0)\n      child\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  child\n  parent\n"
+    redundant = lambda do |gemfile|
+      with_project("Gemfile" => gemfile, "Gemfile.lock" => lock) do |dir|
+        parser = GemXray::GemfileParser.new(File.join(dir, "Gemfile"))
+        resolver = GemXray::DependencyResolver.new(parser.dependency_tree)
+        described_class.new(config: build_config(dir), gemfile_parser: parser, dependency_resolver: resolver).analyze(parser.parse).map(&:gem_name)
+      end
+    end
+
+    expect(redundant.call(%(source "https://gems.example.com"\ngem "parent"\ngem "child"\n))).to eq(["child"])
+    expect(redundant.call(%(source "https://rubygems.org"\ngem "parent"\nsource("https://gems.example.com") { gem "child" }\n))).to eq([])
+  end
+
   it "needs a parent that is installed wherever the gem is" do
     lockfile = <<~LOCK
       GEM

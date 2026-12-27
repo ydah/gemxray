@@ -288,6 +288,19 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "knows them without a lockfile, too" do
+    unpublished = ->(gemfile) { with_project("Gemfile" => gemfile) { |dir| described_class.new(File.join(dir, "Gemfile")).unpublished_gems } }
+    block = %(source("https://gems.example.com") { gem "internal" }\n)
+
+    expect(unpublished.call(%(source "https://rubygems.org"\ngem "rack"\n#{block}))).to eq(["internal"])
+    expect(unpublished.call(%(source "https://gems.example.com"\ngem "internal"\nsource("https://rubygems.org") { gem "rack" }\n))).to eq(["internal"])
+    expect(unpublished.call(%(source "https://rubygems.org"\ngit("https://example.com/a.git") { gem "forked" }\ngem "rack"\n))).to eq(["forked"])
+    expect(unpublished.call(%(gem "rack"\n))).to eq([])
+    # Bundler cannot tell here, so any of them may be private.
+    expect(unpublished.call(%(gem "rack"\nsource("https://gems.example.com") do\n  gem "internal"\nend\nraise "x"\n))).to include("internal")
+    expect(unpublished.call(%(source "https://rubygems.org"\ngem "rack"\nraise "x"\n))).to eq([])
+  end
+
   it "treats mirrors of RubyGems.org like RubyGems.org" do
     published = lambda do |remote|
       lock = "GEM\n  remote: #{remote}\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n"

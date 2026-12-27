@@ -11,12 +11,21 @@ RSpec.describe "gems from a private source" do
     gemfile = %(source "https://rubygems.org"\ngem "rack"\ngem "railties"\nsource("https://gems.example.com") { gem "inhouse-tool" }\n)
     allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new)
     allow(http).to receive_messages(close: nil, failure_messages: [])
-    with_project({ "Gemfile" => gemfile, "Gemfile.lock" => lock, "app.rb" => "puts 1\n" }.merge(advisories)) do |dir|
+    files = { "Gemfile" => gemfile, "app.rb" => "puts 1\n" }.merge(advisories)
+    with_project(files.merge("Gemfile.lock" => lock)) do |dir|
       config = build_config(dir, only: GemXray::Scanner::ANALYZERS.keys, rails_version: "8.0", ruby_version: "4.0",
                                  license: { enabled: true, allowed: ["MIT"] }, security: { enabled: true, advisory_db_path: File.join(dir, "advisories") })
       results = GemXray::Scanner.new(config).run.results
 
       expect(results.map(&:gem_name)).to include("inhouse-dep", "inhouse-tool", "rack")
+      expect(http.requests.grep(/rack/)).not_to be_empty
+      expect(http.requests.grep(/inhouse/)).to be_empty
+    end
+
+    http.requests.clear
+    with_project(files) do |dir|
+      GemXray::Scanner.new(build_config(dir, only: GemXray::Scanner::ANALYZERS.keys, license: { enabled: true, allowed: ["MIT"] })).run
+
       expect(http.requests.grep(/rack/)).not_to be_empty
       expect(http.requests.grep(/inhouse/)).to be_empty
     end

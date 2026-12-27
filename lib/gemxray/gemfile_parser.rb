@@ -18,6 +18,7 @@ module GemXray
 
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
     PUBLIC_MIRRORS = %w[gem.coop beta.gem.coop/cooldown].freeze
+    SOURCE_PATTERN = /^\s*source[\s(]+["']([^"']+)/.freeze
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
     # Not in a line that is commented out as a whole.
     IGNORE_PATTERN = /\A\s*(?!\#(?!\s*gemxray:)).*?\#\s*gemxray:[ \t]*ignore\b[ \t]*((?:\w+(?:[ \t]*,[ \t]*\w+)*)?)/.freeze
@@ -215,7 +216,7 @@ module GemXray
 
     def from_rubygems_org?(gem_entry)
       spec = locked_specs[gem_entry.name]
-      return (gem_entry.options.keys & CUSTOM_SOURCE_OPTIONS).empty? unless spec
+      return !gem_entry.options[:unpublished] && !gem_entry.options.keys.intersect?(CUSTOM_SOURCE_OPTIONS) unless spec
 
       spec.source.is_a?(Bundler::Source::Rubygems) &&
         spec.source.remotes.all? { |remote| serves_rubygems_org?(remote) }
@@ -243,7 +244,7 @@ module GemXray
 
     # Whether the entry decides where the gem comes from, so that it matters even for a dependency of another gem.
     def sets_source?(gem_entry)
-      gem_entry.options.keys.intersect?(CUSTOM_SOURCE_OPTIONS) || locked_specs[gem_entry.name]&.source.is_a?(Bundler::Source::Path)
+      gem_entry.options[:own_source] || gem_entry.options.keys.intersect?(CUSTOM_SOURCE_OPTIONS) || locked_specs[gem_entry.name]&.source.is_a?(Bundler::Source::Path)
     end
 
     # Whether the code of the gem is part of a local directory instead of a release.
@@ -392,6 +393,20 @@ module GemXray
       ""
     end
 
+    # Without a lockfile, only the Gemfile tells that a gem comes from a private server, whose names are nobody's business.
+    def unpublished?(dependency)
+      source = dependency.source || @default_source
+      !source.is_a?(Bundler::Source::Rubygems) || !source.remotes.all? { |remote| serves_rubygems_org?(remote) }
+    end
+
+    # Which of the gems come from there is unknown if Bundler cannot evaluate the Gemfile.
+    def names_private_source?
+      addresses = File.read(gemfile_path, encoding: "utf-8").scrub.scan(SOURCE_PATTERN).flatten
+      !addresses.all? { |address| serves_rubygems_org?(URI(address)) }
+    rescue URI::Error
+      true
+    end
+
     def serves_rubygems_org?(uri)
       uri.host.to_s.match?(/(?:\A|\.)rubygems\.org\z/) || PUBLIC_MIRRORS.include?("#{uri.host}#{uri.path}".chomp("/"))
     end
@@ -413,6 +428,7 @@ module GemXray
       dsl = evaluate_gemfile(calls: @calls = {})
       @overrides = dsl.overrides if dsl.respond_to?(:overrides)
       @gemfile_ruby = dsl.instance_variable_get(:@ruby_version)
+      @default_source = dsl.instance_variable_get(:@sources).global_rubygems_source
       @loaded_gemspecs = dsl.gemspecs
       own_names = @loaded_gemspecs.map(&:name)
       # Since Bundler 4.1, plugins are dependencies as well. Bundler itself uses them.
@@ -499,6 +515,7 @@ module GemXray
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
         options: {
           **declaration.options, platforms: dependency.platforms,
+          **(dependency.source ? { own_source: true } : {}), **(unpublished?(dependency) ? { unpublished: true } : {}),
           **(dependency.respond_to?(:force_ruby_platform) && dependency.force_ruby_platform ? { force_ruby_platform: true } : {}),
           **(left_out?(dependency) ? { left_out: true } : {}), **(only_in_gemspec?(dependency) ? { only_in_gemspec: true } : {})
         },
@@ -536,6 +553,7 @@ module GemXray
         autorequire: options[:require],
         options: {
           **options, platforms: metadata_entry.platforms + Array(options[:platforms] || options[:platform]),
+          **(names_private_source? ? { unpublished: true } : {}),
           **(metadata_entry.conditional || options.key?(:install_if) ? { left_out: true } : {})
         },
         gemfile_path: gemfile_path,

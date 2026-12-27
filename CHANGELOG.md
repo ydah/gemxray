@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- Without a lockfile, gemxray sent the names of gems from a private server to RubyGems.org. Now it only looks up gems that come from there.
+- `redundant` no longer reports a gem inside of a `source` block, because the entry decides where the gem comes from.
 - If `.ruby-version` names another version of Ruby than the lockfile, gemxray uses that of `.ruby-version`. Bundler can leave an older one in the lockfile after an update, so `missing` did not report gems such as `csv` that no longer come with Ruby.
 - In a repository with several projects, gemxray also finds a `.ruby-version` above the directory of the project.
 - `missing` also checks projects whose Gemfile has no gems.
