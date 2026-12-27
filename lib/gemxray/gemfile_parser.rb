@@ -144,9 +144,8 @@ module GemXray
       parse
       return {} if @gemfile_ruby && @gemfile_ruby.engine != "ruby"
 
-      files = Dir.glob("Dockerfile*", base: project_root).sort.select { |name| File.file?(File.join(project_root, name)) }
-      in_images = files.flat_map do |name|
-        File.read(File.join(project_root, name), encoding: "utf-8").scrub.scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
+      in_images = Dir.glob("Dockerfile*", base: project_root).sort.flat_map do |name|
+        read_if_possible(File.join(project_root, name)).scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
       end
       [pinned_ruby, *in_images].compact.each_with_object({}) { |(version, names), all| all[version] = all.fetch(version, []) + names }
     end
@@ -361,14 +360,22 @@ module GemXray
       directories.first(top + 1).each do |directory|
         found = VERSION_FILES.filter_map do |name, pattern|
           path = directory.join(name)
-          # PowerShell writes UTF-16 by default.
-          content = path.read(mode: "rb:bom|utf-8").encode("utf-8", invalid: :replace).scrub if path.file?
-          version = content[pattern, 1] if content
+          version = read_if_possible(path)[pattern, 1]
           [version, path.relative_path_from(root).to_s] if version
         end
         return found if found.any?
       end
       []
+    end
+
+    # The other checks do not need these files.
+    def read_if_possible(path)
+      # PowerShell writes UTF-16 by default.
+      File.file?(path) ? File.read(path, mode: "rb:bom|utf-8").encode("utf-8", invalid: :replace).scrub : ""
+    rescue SystemCallError
+      warning = "#{GemXray.display_path(path.to_s)} could not be read, so gemxray does not know the version of Ruby there"
+      warnings << warning unless warnings.include?(warning)
+      ""
     end
 
     def serves_rubygems_org?(uri)

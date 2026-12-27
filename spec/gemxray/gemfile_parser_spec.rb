@@ -231,6 +231,17 @@ RSpec.describe GemXray::GemfileParser do
     expect(version.call(".ruby-version" => "3.1.1", "repository/.ruby-version" => "3.3.1")).to eq({})
   end
 
+  it "goes on without version files that it may not read" do
+    with_project("Gemfile" => "", ".ruby-version" => "3.4.9", "mise.toml" => %(ruby = "3.3.1"), "Dockerfile" => "FROM ruby:3.3.2") do |dir|
+      %w[.ruby-version Dockerfile].each { |name| File.chmod(0o000, File.join(dir, name)) }
+      skip "the user may read all files" if File.readable?(File.join(dir, "Dockerfile"))
+
+      parser = described_class.new(File.join(dir, "Gemfile"))
+      expect(parser.pinned_rubies).to eq("3.3.1" => ["mise.toml"])
+      expect(parser.warnings).to contain_exactly(/\.ruby-version could not be read/, /Dockerfile could not be read/)
+    end
+  end
+
   it "finds the versions of Ruby in Dockerfiles" do
     rubies = lambda do |dockerfile, files = {}|
       with_project({ "Gemfile" => "", "Dockerfile" => dockerfile }.merge(files)) { |dir| described_class.new(File.join(dir, "Gemfile")).pinned_rubies }
