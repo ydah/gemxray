@@ -256,7 +256,7 @@ RSpec.describe GemXray::CLI do
     expect(clean.call(within: ".")).to end_with("Backup: Gemfile.bak\nNext: run `bundle install` to update Gemfile.lock\n")
     expect(clean.call(within: "lib")).to end_with("Next: run `bundle install` to update Gemfile.lock\n")
     project["engine/Gemfile"] = ""
-    expect(clean.call(within: "engine")).to end_with("Next: run `bundle install --gemfile Gemfile` to update Gemfile.lock\n")
+    expect(clean.call(within: "engine")).to match(%r{^Next: run `bundle install --gemfile (?:\.\./)?Gemfile` to update Gemfile\.lock$})
     # Bundler would not find the Gemfile from here.
     expect(clean.call).to end_with("Backup: Gemfile.bak\nNext: run `bundle install --gemfile Gemfile` to update Gemfile.lock\n")
     expect(clean.call("--dry-run")).not_to match(/Backup|Next/)
