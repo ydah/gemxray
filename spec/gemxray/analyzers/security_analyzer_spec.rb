@@ -139,7 +139,18 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
 
       expect(places.call(".ruby-version" => "3.4.12\n", "Dockerfile" => "# syntax\nARG RUBY_VERSION=3.4.12\n")).to eq([[".ruby-version", 1], ["Dockerfile", 2]])
       expect(places.call("Gemfile" => %(# あ\n\nruby "3.4.12"\n))).to eq([["Gemfile", 3]])
-      expect(places.call(".ruby-version" => "3.4.12".encode("utf-16").b)).to eq([])
+      expect(places.call(".ruby-version" => "3.4.12".encode("utf-16").b)).to eq([[".ruby-version", 1]])
+      expect(places.call("Dockerfile" => "# ruby 3.4.12\nARG NODE_VERSION=3.4.12\nARG RUBY_VERSION=3.4.12\n")).to eq([["Dockerfile", 3]])
+      expect(places.call(".tool-versions" => "nodejs 3.4.12\nruby 3.4.12\n")).to eq([[".tool-versions", 2]])
+      expect(places.call("Gemfile" => %(# 3.4.12\ngem "foo", "3.4.12"\nversion = "3.4.12"\nruby version\n))).to eq([["Gemfile", 3]])
+    end
+
+    it "does not suggest to change a Gemfile that does not set the version" do
+      files = advisories.merge(".ruby-version" => "3.4.12")
+
+      [%(gem "foo", "3.4.12"\n), %(ruby file: ".ruby-version"\ngem "foo", "3.4.12"\n), %(ruby ">= 3.4.12"\n)].each do |gemfile|
+        expect(reported(files.merge("Gemfile" => gemfile)).map(&:last)).to eq(["Update Ruby in .ruby-version to 3.4.13"]), gemfile
+      end
     end
 
     it "is not checked if its exact version is unknown" do

@@ -12,6 +12,8 @@ module GemXray
     }.freeze
     # "ARG RUBY_VERSION=3.4.9" is what Rails generates.
     IMAGE_PATTERN = %r{^\s*(?:ARG\s+RUBY_VERSION=["']?|FROM\s+(?:--\S+\s+)*(?:\S+/)?ruby:)(\d+\.\d+\.\d+)}i.freeze
+    # Also the line of a variable that the Gemfile passes to "ruby", but not one that is about a gem.
+    GEMFILE_RUBY_PATTERN = /^(?!\s*(?:gem\b|#)).*?(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])/.freeze
     DependencyEdge = Struct.new(:name, :requirement, keyword_init: true)
 
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
@@ -151,6 +153,12 @@ module GemXray
         read_if_possible(File.join(project_root, name)).scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
       end
       [pinned_ruby, *in_images].compact.each_with_object({}) { |(version, names), all| all[version] = all.fetch(version, []) + names }
+    end
+
+    def ruby_line(path, version)
+      name = File.basename(path)
+      pattern = VERSION_FILES[name] || (name.start_with?("Dockerfile") ? IMAGE_PATTERN : GEMFILE_RUBY_PATTERN)
+      read_if_possible(path).lines.index { |line| line[pattern, 1] == version }&.succ
     end
 
     def rails_version(entries = parse)
@@ -347,12 +355,13 @@ module GemXray
     end
 
     def pinned_ruby
-      exact = exact_ruby_in_gemfile || version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
+      in_gemfile = exact_ruby_in_gemfile
+      exact = in_gemfile || version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
       return unless exact
 
       files = version_file_rubies.select { |version, _name| version == exact }.map(&:last)
       # The Gemfile may read one of the others.
-      files.unshift(Pathname(gemfile_path).relative_path_from(project_root).to_s) if files.empty? || File.read(gemfile_path, encoding: "utf-8").include?(exact)
+      files.unshift(Pathname(gemfile_path).relative_path_from(project_root).to_s) if files.empty? || (in_gemfile && ruby_line(gemfile_path, exact))
       [exact, files]
     end
 

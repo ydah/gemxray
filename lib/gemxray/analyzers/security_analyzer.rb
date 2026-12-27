@@ -80,8 +80,7 @@ module GemXray
       end
 
       def ruby_entry(version, path)
-        line = File.binread(path).lines.index { |text| text.include?(version) }
-        GemEntry.new(name: "ruby", version: version, gemfile_path: path, line_number: line && (line + 1))
+        GemEntry.new(name: "ruby", version: version, gemfile_path: path, line_number: gemfile_parser.ruby_line(path, version))
       end
 
       def only_for_jruby?(advisory)
