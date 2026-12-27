@@ -148,7 +148,7 @@ module GemXray
 
       # The name can be on the line after "gem(".
       def declares?(lines, gem_name)
-        source = lines.to_a.join.scrub
+        source = lines.to_a.join.scrub.delete_prefix("\uFEFF")
         source.match?(/\A\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/) && GemfileSourceParser.single_gem?(source)
       end
 

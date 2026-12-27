@@ -48,7 +48,7 @@ module GemXray
     end
 
     def parse
-      lines = without_comment_blocks((@source || File.read(gemfile_path, encoding: "utf-8")).scrub).lines
+      lines = without_comment_blocks((@source || File.read(gemfile_path, encoding: "utf-8")).scrub.delete_prefix("\uFEFF")).lines
       ends_of_literals = ends_of_literals_in(lines.join)
       blocks = []
       entries = []

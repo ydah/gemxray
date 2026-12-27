@@ -195,6 +195,18 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "removes an entry after a byte order mark" do
+    with_project("Gemfile" => %(\uFEFFgem "foo",\n  "1.0"\ngem "rake"\n)) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      entry = GemXray::GemfileParser.new(path).parse.first
+      result = GemXray::Result.new(gem_name: "foo", gemfile_line: entry.line_number, gemfile_end_line: entry.end_line, severity: :danger,
+                                   reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)])
+
+      expect(described_class.new(path).apply([result], dry_run: false, comment: false, backup: false).removed).to eq(["foo"])
+      expect(File.read(path, encoding: "utf-8")).to eq(%(gem "rake"\n))
+    end
+  end
+
   it "copes with text that is not UTF-8" do
     source = %(# caf\xE9\ngroup :test do\n  # caf\xE9\n  gem "alpha" # caf\xE9\nend\n\ngem "beta"\n# caf\xE9\n).b
     with_project({}) do |dir|

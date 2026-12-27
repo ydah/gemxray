@@ -139,6 +139,7 @@ Other analyzers:
 - If `.ruby-version` names another version of Ruby than the lockfile, gemxray uses that of `.ruby-version`. Bundler can leave an older one in the lockfile after an update, so `missing` did not report gems such as `csv` that no longer come with Ruby.
 - In a repository with several projects, gemxray also finds a `.ruby-version` above the directory of the project.
 - `missing` also checks projects whose Gemfile has no gems.
+- If the Gemfile starts with a byte order mark, as some editors on Windows write it, gemxray also finds a gem on its first line, and `clean` can remove it.
 - A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.
 - `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.
 - `clean` no longer says that it removed a gem while a second entry stays, one that shares its line with other code or is in a file outside of the project.

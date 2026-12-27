@@ -1,6 +1,20 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::GemfileParser do
+  it "reads the source after a byte order mark" do
+    with_project("Gemfile" => %(\uFEFFsource "https://gems.example.test"\ngem "secret"\nraise "stop"\n)) do |dir|
+      parser = described_class.new(File.join(dir, "Gemfile"))
+
+      expect(parser.parse.map { |entry| [entry.name, parser.from_rubygems_org?(entry)] }).to eq([["secret", false]])
+    end
+  end
+
+  it "reads the gem after a byte order mark in a Gemfile that cannot be evaluated" do
+    with_project("Gemfile" => %(\uFEFFgem "first"\ngem "second"\nraise "stop"\n)) do |dir|
+      expect(described_class.new(File.join(dir, "Gemfile")).parse.map { |entry| [entry.name, entry.line_number] }).to eq([["first", 1], ["second", 2]])
+    end
+  end
+
   it "keeps what the Gemfile prints out of the report" do
     gemfile = %(puts "settings are missing"\n$stdout.print "more"\nsource "https://rubygems.org"\ngem "rack"\n)
     with_project("Gemfile" => gemfile) do |dir|

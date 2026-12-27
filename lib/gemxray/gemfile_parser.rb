@@ -298,7 +298,7 @@ module GemXray
     end
 
     def ignore_comments_in(path)
-      File.readlines(path, encoding: "utf-8").each_with_index.filter_map do |line, index|
+      File.readlines(path, encoding: "bom|utf-8").each_with_index.filter_map do |line, index|
         names = line.scrub[IGNORE_PATTERN, 1]
         next unless names
         raise Error, "#{location(path, index + 1)}: gemxray:ignore needs the names of analyzers, such as \"# gemxray:ignore unused\"" if names.empty?
@@ -401,7 +401,7 @@ module GemXray
 
     # Which of the gems come from there is unknown if Bundler cannot evaluate the Gemfile.
     def names_private_source?
-      addresses = File.read(gemfile_path, encoding: "utf-8").scrub.scan(SOURCE_PATTERN).flatten
+      addresses = File.read(gemfile_path, encoding: "bom|utf-8").scrub.scan(SOURCE_PATTERN).flatten
       !addresses.all? { |address| serves_rubygems_org?(URI(address)) }
     rescue URI::Error
       true
