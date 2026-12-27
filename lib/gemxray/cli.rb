@@ -145,8 +145,15 @@ module GemXray
       if config.bundle_install?
         out.puts(editor.bundle_install!)
       elsif File.exist?(config.lockfile_path)
-        out.puts("Next: run `bundle install` to update #{File.basename(config.lockfile_path)}")
+        out.puts("Next: run `bundle install#{gemfile_option(config.gemfile_path)}` to update #{File.basename(config.lockfile_path)}")
       end
+    end
+
+    # Bundler only finds a Gemfile with the usual name in the current directory or above.
+    def gemfile_option(path)
+      found = "#{File.realpath(Dir.pwd)}/".start_with?("#{File.realpath(File.dirname(path))}/") && %w[Gemfile gems.rb].include?(File.basename(path))
+      shown = GemXray.display_path(path)
+      " --gemfile #{shown.match?(/\s/) ? shown.dump : shown}" unless found
     end
 
     def select_for_cleanup(results, config)

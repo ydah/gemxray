@@ -5,6 +5,7 @@
 - If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them. The suggestion names the gemspec now, also that of a gem in the project that the Gemfile uses with `path:`.
 - If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs. The findings are a `warning`, so `scan --ci` may fail because of them.
 - `unused` and `redundant` treat entries such as `gem "rack", ENV["RACK_VERSION"]` like those with a version, and `version` leaves them out. Before, `clean --auto-fix` could remove them when the variable was not set.
+- After `clean --gemfile api/Gemfile`, the next step is `bundle install --gemfile api/Gemfile` instead of a command that fails in the current directory.
 - If the Gemfile declares a gem more than once, the report shows each reason only once.
 - `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
 - `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.

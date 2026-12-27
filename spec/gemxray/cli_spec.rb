@@ -242,16 +242,21 @@ RSpec.describe GemXray::CLI do
   it "names the backup and the next step after a cleanup" do
     project = { "Gemfile" => %(gem "alpha"\n), "Gemfile.lock" => "GEM\n  specs:\n    alpha (1.0.0)\n\nDEPENDENCIES\n  alpha\n", "app.rb" => "puts 1\n" }
     stub_installed_gems("alpha" => { "alpha.rb" => "module Alpha\nend\n" })
-    clean = lambda do |*arguments|
+    clean = lambda do |*arguments, within: nil|
       with_project(project) do |dir|
         out = StringIO.new
         err = StringIO.new
-        described_class.start(["clean", "--only", "unused", "--auto-fix", "--gemfile", File.join(dir, "Gemfile"), *arguments], out: out, err: err)
+        run = -> { described_class.start(["clean", "--only", "unused", "--auto-fix", "--gemfile", File.join(dir, "Gemfile"), *arguments], out: out, err: err) }
+        FileUtils.mkdir_p(File.join(dir, "lib"))
+        within ? Dir.chdir(File.join(dir, within)) { run.call } : run.call
         (out.string + err.string).gsub("#{dir}/", "")
       end
     end
 
-    expect(clean.call).to end_with("Backup: Gemfile.bak\nNext: run `bundle install` to update Gemfile.lock\n")
+    expect(clean.call(within: ".")).to end_with("Backup: Gemfile.bak\nNext: run `bundle install` to update Gemfile.lock\n")
+    expect(clean.call(within: "lib")).to end_with("Next: run `bundle install` to update Gemfile.lock\n")
+    # Bundler would not find the Gemfile from here.
+    expect(clean.call).to end_with("Backup: Gemfile.bak\nNext: run `bundle install --gemfile Gemfile` to update Gemfile.lock\n")
     expect(clean.call("--dry-run")).not_to match(/Backup|Next/)
     allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!).and_raise(GemXray::Error, "bundle install failed")
     expect(clean.call("--bundle")).to end_with("Backup: Gemfile.bak\nError: bundle install failed\n")
