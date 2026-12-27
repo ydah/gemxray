@@ -111,7 +111,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     it "is checked in the version that the project sets" do
       results, = findings(advisories.merge(".ruby-version" => "3.4.9\n"))
 
-      expect(results.map { |result| [result.gem_name, result.severity, result.locations] }).to eq([["ruby", :danger, []]])
+      expect(results.map { |result| [result.gem_name, result.severity] }).to eq([["ruby", :danger]])
       expect(results.first.reasons.map(&:detail)).to include("ruby 3.4.9 is affected by CVE-2026-1 (Overflow); patched versions: ~> 3.3.14 or ~> 3.4.13 or >= 4.0.10")
       expect(results.first.suggestion).to eq("Update Ruby in .ruby-version to 3.4.13, the lowest listed version without known vulnerabilities")
       expect(reported(advisories.merge(".ruby-version" => "ruby-3.4.12"))).to eq([["ruby", 1, "Update Ruby in .ruby-version to 3.4.13"]])
@@ -130,6 +130,16 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(reported(files)).to eq([["ruby", 1, "Update Ruby in Dockerfile to 3.4.13"]])
       expect(reported(files.merge(".ruby-version" => "3.4.12"))).to eq([["ruby", 1, "Update Ruby in .ruby-version and Dockerfile to 3.4.13"]])
       expect(reported(files.merge(".ruby-version" => "3.4.9")).map(&:last)).to eq(["Update Ruby in .ruby-version to 3.4.13", "Update Ruby in Dockerfile to 3.4.13"])
+    end
+
+    it "is reported where the versions are" do
+      places = lambda do |files|
+        findings(advisories.merge(files)).first.flat_map { |result| result.locations.map { |location| [File.basename(location.path), location.line] } }
+      end
+
+      expect(places.call(".ruby-version" => "3.4.12\n", "Dockerfile" => "# syntax\nARG RUBY_VERSION=3.4.12\n")).to eq([[".ruby-version", 1], ["Dockerfile", 2]])
+      expect(places.call("Gemfile" => %(# あ\n\nruby "3.4.12"\n))).to eq([["Gemfile", 3]])
+      expect(places.call(".ruby-version" => "3.4.12".encode("utf-16").b)).to eq([])
     end
 
     it "is not checked if its exact version is unknown" do

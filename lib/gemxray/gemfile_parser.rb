@@ -348,7 +348,7 @@ module GemXray
 
       files = version_file_rubies.select { |version, _name| version == exact }.map(&:last)
       # The Gemfile may read one of the others.
-      files.unshift(File.basename(gemfile_path)) if files.empty? || File.read(gemfile_path, encoding: "utf-8").include?(exact)
+      files.unshift(Pathname(gemfile_path).relative_path_from(project_root).to_s) if files.empty? || File.read(gemfile_path, encoding: "utf-8").include?(exact)
       [exact, files]
     end
 

@@ -66,16 +66,21 @@ module GemXray
           advisories = known.select { |advisory| advisory.vulnerable?(version) }
           next if advisories.empty?
 
-          ruby = GemEntry.new(name: "ruby", version: version)
-          if skipped?(ruby)
-            hidden << ruby.name
+          entries = files.map { |file| ruby_entry(version, File.expand_path(file, config.project_root)) }
+          if skipped?(entries.first)
+            hidden << "ruby"
             next
           end
 
           fix = lowest_fix(version, known, [])
           advice = fix ? "to #{fix}, the lowest listed version without known vulnerabilities" : "as soon as a version without known vulnerabilities is listed"
-          build_security_result(ruby, version, advisories, "Update Ruby in #{files.join(' and ')} #{advice}")
+          entries.map { |entry| build_security_result(entry, version, advisories, "Update Ruby in #{files.join(' and ')} #{advice}") }.reduce(:merge!)
         end
+      end
+
+      def ruby_entry(version, path)
+        line = File.binread(path).lines.index { |text| text.include?(version) }
+        GemEntry.new(name: "ruby", version: version, gemfile_path: path, line_number: line && (line + 1))
       end
 
       def only_for_jruby?(advisory)

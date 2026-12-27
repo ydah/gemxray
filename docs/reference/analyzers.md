@@ -129,7 +129,7 @@ Compares every gem in the lockfile with the [Ruby Advisory Database](https://git
 It also checks Ruby itself, and reports it under the name `ruby`:
 
 ```text
-[DANGER] ruby (security-vulnerability)
+[DANGER] ruby (security-vulnerability) .ruby-version:1
   └─ ruby 3.4.12 is affected by CVE-2026-132825 (…), CVSS 7.4 high; patched versions: ~> 3.3.14 or ~> 3.4.13 or >= 4.0.10
   → Update Ruby in .ruby-version to 3.4.13, the lowest listed version without known vulnerabilities
 ```

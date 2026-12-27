@@ -56,7 +56,7 @@ $ gemxray scan --only security --format json
 }
 ```
 
-`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. `gemfile_locations` lists all entries of a gem that is declared more than once, and the last line of each. `cvss` is only there if the vulnerability has a score. `warnings` repeats what was printed to standard error.
+`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. For a vulnerability of Ruby itself, they name the file that sets its version, such as `.ruby-version`. `gemfile_locations` lists all entries of a gem that is declared more than once, and the last line of each. `cvss` is only there if the vulnerability has a score. `warnings` repeats what was printed to standard error.
 
 To list the names of all gems that need action:
 
