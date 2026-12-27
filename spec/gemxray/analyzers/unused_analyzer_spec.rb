@@ -88,6 +88,22 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "is not certain when the code for a directory with Gemfiles is elsewhere" do
+      stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+      scan = lambda do |path, files|
+        with_project({ path => %(gem "fancy"\n) }.merge(files)) do |dir|
+          result = GemXray::Scanner.new(build_config(dir, only: ["unused"], gemfile_path: File.join(dir, path))).run.results.first
+          [result.severity, result.reasons.first.detail[/no Ruby code in the directory of the Gemfile/]]
+        end
+      end
+      no_code = [:warning, "no Ruby code in the directory of the Gemfile"]
+
+      expect(scan.call("ci/gemfiles/a.gemfile", "ci/run.rb" => "puts 1\n", "Gemfile" => "", "app/a.rb" => "Fancy.new\n")).to eq(no_code)
+      expect(scan.call("gemfiles/a.gemfile", "Gemfile" => %(gem "fancy"\n))).to eq(no_code)
+      expect(scan.call("gemfiles/a.gemfile", "gems.rb" => %(gem "fancy"\n))).to eq(no_code)
+      expect(scan.call("gemfiles/a.gemfile", "Gemfile" => "", "app/a.rb" => "puts 1\n")).to eq([:danger, nil])
+    end
+
     it "is not certain while the code of a submodule is missing" do
       severity = lambda do |path, files = {}|
         with_project({ "Gemfile" => "", ".gitmodules" => "[submodule \"x\"]\n\tpath = #{path}\n" }.merge(files)) do |dir|

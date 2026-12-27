@@ -245,7 +245,7 @@ module GemXray
     end
 
     def project_root
-      GemfileParser.project_root_for(gemfile_path)
+      @project_root ||= GemfileParser.project_root_for(gemfile_path)
     end
 
     def auto_fix?
@@ -323,6 +323,7 @@ module GemXray
       dup.tap do |config|
         config.gemfile_path = File.join(directory, gemfile_path.delete_prefix("#{project_root}/"))
         config.scan_dirs = scan_dirs.map { |path| Pathname(File.expand_path(path, project_root)).relative_path_from(Pathname(project_root)).to_s }
+        config.project_root = directory
       end
     end
 
@@ -423,7 +424,7 @@ module GemXray
 
     protected
 
-    attr_writer :overrides, :gemfile_path, :scan_dirs
+    attr_writer :overrides, :gemfile_path, :project_root, :scan_dirs
 
     private
 

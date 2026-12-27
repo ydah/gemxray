@@ -135,7 +135,8 @@ module GemXray
         return "the Gemfile could not be evaluated" unless gemfile_parser.evaluated?
 
         # Gemfiles in a directory of their own, such as gemfiles, belong to code that is elsewhere.
-        return "there is no Ruby code in the directory of the Gemfile" if code_snapshot.files.all? { |path| path == config.gemfile_path || CodeScanner.for_ci?(path, config.project_root) }
+        gemfiles = [config.gemfile_path, "#{config.project_root}/Gemfile", "#{config.project_root}/gems.rb"]
+        return "there is no Ruby code in the directory of the Gemfile" if (code_snapshot.files - gemfiles).all? { |path| CodeScanner.for_ci?(path, config.project_root) }
 
         path = code_snapshot.unreadable.first
         return "#{path.delete_prefix("#{config.project_root}/")} could not be read" if path

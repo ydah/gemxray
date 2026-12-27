@@ -116,7 +116,11 @@ module GemXray
       # For example, "gem 'a', (version = '1')" also sets a variable for the next lines.
       def check_other_gems(edited, removed)
         parser = GemfileParser.new(gemfile_path)
-        before, after = [{}, edited].map { |contents| parser.declarations(contents)&.except(*removed) }
+        before, after = [{}, edited].map { |contents| parser.declarations(contents) }
+        left = removed & after.to_h.keys
+        raise Error, "#{edited.keys.join(' and ')} was not changed, because another entry for #{left.join(', ')} would stay; remove the gems by hand" if left.any?
+
+        before, after = [before, after].map { |declarations| declarations&.except(*removed) }
         return if before.nil? || before == after
 
         affected = ": #{before.keys.reject { |name| before[name] == after[name] }.join(', ')}" if after

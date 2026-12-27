@@ -59,6 +59,8 @@ RSpec.describe GemXray::Scanner do
       )
       expect(report.update_command).to eq('bundle update --gemfile "my api/Gemfile" --conservative rack rexml')
       expect(run.call("api/Gemfile", ".").update_command).to eq("bundle update --gemfile api/Gemfile --conservative rack rexml")
+      expect(run.call("日本語/Gemfile", ".").update_command).to eq("bundle update --gemfile 日本語/Gemfile --conservative rack rexml")
+      expect(run.call("a$b (v2)/Gemfile", ".").update_command).to eq('bundle update --gemfile "a\\$b (v2)/Gemfile" --conservative rack rexml')
     end
 
     it "lets the analyzers wait for the network at the same time" do

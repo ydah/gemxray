@@ -49,6 +49,16 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "accepts an ignore comment on an entry that depends on a condition" do
+    gemfile = %(if false then gem "alpha" end # gemxray:ignore unused\n%w[beta].each do |name|\n  gem name # gemxray:ignore unused\nend\n)
+    with_project("Gemfile" => gemfile) do |dir|
+      parser = described_class.new(File.join(dir, "Gemfile"))
+
+      expect(parser.ignored_analyzers).to be_empty
+      expect(parser.warnings).to contain_exactly(/\AGemfile:3: gemxray:ignore has no effect/)
+    end
+  end
+
   it "parses gem entries, dependency tree, and runtime versions" do
     with_project(sample_project_files) do |project_dir|
       parser = described_class.new(File.join(project_dir, "Gemfile"))

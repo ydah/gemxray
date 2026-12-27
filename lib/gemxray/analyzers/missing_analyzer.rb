@@ -92,7 +92,7 @@ module GemXray
       def undeclared_in_gemspec(gemspec, locked)
         # The names settle most of them, so that no other gem has to be inspected or even downloaded.
         known = (gemspec.installed.to_a + default_gems).flat_map { |name| [name, name.tr("-", "/")] }.to_set
-        requires = always_loaded_files(gemspec).flat_map do |path|
+        requires = always_loaded_files(gemspec).select { |path| gemspec.ships?(path) }.flat_map do |path|
           features = plain_requires(path).filter_map { |method, feature| feature if method == "require" }
           features.reject { |feature| prefixes_of(feature, "/").any? { |prefix| known.include?(prefix) } }.map { |feature| [feature, path] }
         end
@@ -134,6 +134,9 @@ module GemXray
       def plain_requires(path)
         @plain_requires ||= {}
         @plain_requires[path] ||= requires_among(Ripper.sexp(read(path))&.last)
+      rescue ArgumentError
+        # An unknown encoding in the magic comment.
+        []
       end
 
       def requires_among(statements)

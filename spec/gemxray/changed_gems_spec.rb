@@ -123,6 +123,19 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "does not take files outside of the repository for changed" do
+    gemspec = %(Gem::Specification.new { |s| s.name = "own"; s.version = "1.0.0"; s.add_dependency "alpha" }\n)
+    files = { "app/Gemfile" => %(gemspec path: "../own"\neval_gemfile "../shared.rb"\n), "own/own.gemspec" => gemspec, "shared.rb" => %(gem "beta"\n),
+              "app/Gemfile.lock" => "PATH\n  remote: ../own\n  specs:\n    own (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  own!\n" }
+    with_project(files) do |root|
+      dir = File.join(root, "app")
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+
+      expect(changed_since(dir, "HEAD").names).to be_empty
+    end
+  end
+
   it "selects findings of changed gems and of gems that a changed gem makes redundant" do
     with_project("Gemfile" => "") do |dir|
       git(dir, "init", "-b", "main")

@@ -183,6 +183,7 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     expect(results.call(%(gem "text"), %(require "text"\n))["text"].first).to eq(:info)
     expect(results.call("", "")).to be_empty
     expect(results.call(%(gem "table", force_ruby_platform: true), "")).to be_empty
+    expect(results.call(%(%w[table].each { |name| gem name, force_ruby_platform: true }), "")).to be_empty
     gemspec = %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.add_dependency "table" }\n)
     expect(results.call(%(gem "table"), "", "tidy.gemspec" => nil, "other.gemspec" => gemspec)).to eq("table" => [:warning, declared])
     in_directory = { "Gemfile" => %(gemspec path: "core"\ngem "table"\n), "Gemfile.lock" => lock.sub("remote: .", "remote: core"),

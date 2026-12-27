@@ -22,9 +22,13 @@ module GemXray
     end
 
     # Appraisal and others keep more Gemfiles, such as gemfiles/rails_8.gemfile, for the code in the directory above.
-    def self.project_root_for(path)
-      directory = File.dirname(path)
-      path.match?(%r{/gemfiles/[^/]+\.gemfile(?:\.lock)?\z}) ? File.dirname(directory) : directory
+    # The one above ci/gemfiles, for example, has other code, if any.
+    def self.project_root_for(gemfile_path)
+      directory = File.dirname(gemfile_path)
+      return directory unless gemfile_path.match?(%r{/gemfiles/[^/]+\.gemfile\z})
+
+      above = File.dirname(directory)
+      Dir.glob("{Gemfile,gems.rb,Appraisals,.git,*.gemspec}", base: above).any? ? above : directory
     end
 
     # Bundler takes the paths in a lockfile for relative to the Gemfile of the current directory, and fails if there is none.
@@ -70,7 +74,7 @@ module GemXray
     # Nil if that fails.
     def declarations(contents = {})
       # The scan already showed the warnings of Bundler.
-      dependencies = Bundler.ui.silence { evaluate_gemfile(contents).dependencies }
+      dependencies = Bundler.ui.silence { evaluate_gemfile(contents).dependencies }.reject { |dependency| only_in_gemspec?(dependency) }
       dependencies.group_by(&:name).transform_values { |group| group.map { |dependency| comparable(dependency) }.sort }
     rescue StandardError
       nil
@@ -215,7 +219,7 @@ module GemXray
     # directory of the project. With "path '.'", Bundler also finds those in directories.
     def own_gemspecs
       parse
-      root = self.class.project_root_for(gemfile_path)
+      root = project_root
       named = Dir.glob("#{root}/*.gemspec").flat_map do |path|
         names = [File.basename(path, ".gemspec"), *File.read(path, encoding: "utf-8").scrub.scan(/\.name\s*=\s*["']([\w.-]+)["']/).flatten]
         names.map { |name| [name, path] }
@@ -245,6 +249,10 @@ module GemXray
 
     private
 
+    def project_root
+      @project_root ||= self.class.project_root_for(gemfile_path)
+    end
+
     def ignore_comments_in(path)
       File.readlines(path, encoding: "utf-8").each_with_index.filter_map do |line, index|
         names = line.scrub[IGNORE_PATTERN, 1]
@@ -256,6 +264,9 @@ module GemXray
     end
 
     def warn_about_comment(path, number)
+      # Under another condition, Bundler reads this entry: if ENV["CI"] then gem "simplecov" end # gemxray:ignore unused
+      return if File.readlines(path, encoding: "utf-8")[number - 1].scrub.match?(/\A[^#]*\bgem[\s(]\s*["']/)
+
       warnings << "#{location(path, number)}: gemxray:ignore has no effect; write it on the line of a single gem, or use overrides in .gemxray.yml"
     end
 
@@ -296,9 +307,11 @@ module GemXray
     end
 
     def version_file_ruby
+      # An earlier lockfile is in a copy of the project.
+      root = File.expand_path(Pathname(project_root).relative_path_from(File.dirname(gemfile_path)), File.dirname(lockfile_path))
       { ".ruby-version" => /\A\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/, ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/ }
         .each do |name, pattern|
-          path = File.join(self.class.project_root_for(lockfile_path), name)
+          path = File.join(root, name)
           version = File.read(path)[pattern, 1] if File.file?(path)
           return version if version
         end
@@ -411,6 +424,7 @@ module GemXray
         autorequire: declaration.options.fetch(:require, dependency.autorequire),
         options: {
           **declaration.options, platforms: dependency.platforms,
+          **(dependency.respond_to?(:force_ruby_platform) && dependency.force_ruby_platform ? { force_ruby_platform: true } : {}),
           **(left_out?(dependency) ? { left_out: true } : {}), **(only_in_gemspec?(dependency) ? { only_in_gemspec: true } : {})
         },
         gemfile_path: path,
@@ -437,7 +451,7 @@ module GemXray
 
     # Files outside of the project may be shared with other projects.
     def editable?(path)
-      path.start_with?("#{File.dirname(gemfile_path)}/") && File.file?(path)
+      path.start_with?("#{project_root}/") && File.file?(path)
     end
 
     def build_entry_from_metadata(metadata_entry, default_groups)

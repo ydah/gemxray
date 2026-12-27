@@ -80,7 +80,9 @@ module GemXray
     closest = Pathname.pwd.realpath.ascend.find { |directory| names.any? { |name| directory.join(name).file? } }
     found = names.include?(File.basename(path)) && closest == Pathname(path).dirname.realpath
     shown = display_path(path)
-    " --gemfile #{shown.match?(/\s/) ? shown.dump : shown}" unless found
+    # Unlike single quotes, these also work on Windows.
+    shown = %("#{shown.gsub(/["$`\\]/) { |character| "\\#{character}" }}") if shown.match?(%r{[^\p{Alnum}_./:@%+,=~-]})
+    " --gemfile #{shown}" unless found
   end
 
   # Text from elsewhere, such as a README, must neither control the terminal nor start a line, where GitHub Actions looks for commands.

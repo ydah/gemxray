@@ -152,6 +152,23 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "leaves a gem alone that a file outside of the project declares, too, but not one that a gemspec needs for development" do
+    gemspec = %(Gem::Specification.new { |spec| spec.name = "own"; spec.version = "1.0.0"; spec.add_development_dependency "beta" }\n)
+    files = { "app/Gemfile" => %(gemspec\neval_gemfile "../shared.rb"\ngem "alpha"\ngem "beta"\n), "app/own.gemspec" => gemspec, "shared.rb" => %(gem "alpha"\n) }
+    with_project(files) do |dir|
+      path = "#{dir}/app/Gemfile"
+      allow(Bundler.ui).to receive(:warn)
+      apply = lambda do |*entries|
+        results = entries.map { |name, line| GemXray::Result.new(gem_name: name, gemfile_line: line, gemfile_path: path, reasons: [], severity: :danger) }
+        described_class.new(path).apply(results, dry_run: false, comment: false, backup: false)
+      end
+
+      expect { apply.call(["alpha", 3]) }.to raise_error(GemXray::Error, /Gemfile was not changed, because another entry for alpha would stay;/)
+      expect(apply.call(["alpha", 3], ["beta", 4])).to have_attributes(removed: ["beta"], skipped: ["alpha"])
+      expect(File.read(path)).to eq(%(gemspec\neval_gemfile "../shared.rb"\ngem "alpha"\n))
+    end
+  end
+
   it "changes nothing if the result would not be valid Ruby" do
     source = %(true &&\n  gem("alpha")\ngem "beta"\n)
     with_project("Gemfile" => source) do |project_dir|

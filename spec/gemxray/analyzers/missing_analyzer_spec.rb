@@ -212,6 +212,21 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(paths.call("[]").last).to eq(["lib/tasks/data.rake"])
   end
 
+  it "does not follow what a gem loads into files that it does not publish or that Ruby cannot read" do
+    lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    paint (1.0.0)\n\n" \
+           "PLATFORMS\n  ruby\n\nDEPENDENCIES\n  paint\n  tidy!\n"
+    stub_installed_gems("paint" => { "paint.rb" => "" })
+    results = lambda do |published, code|
+      gemspec = %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.files = #{published} }\n)
+      scan({ "Gemfile" => %(gemspec\ngem "paint"\n), "Gemfile.lock" => lock, "tidy.gemspec" => gemspec,
+             "lib/tidy.rb" => %(require "tidy/color"\n), "lib/tidy/color.rb" => code }).map(&:gem_name)
+    end
+
+    expect(results.call(%w[lib/tidy.rb lib/tidy/color.rb], %(require "paint"\n))).to eq(["paint"])
+    expect(results.call(%w[lib/tidy.rb], %(require "paint"\n))).to be_empty
+    expect(results.call(%w[lib/tidy.rb lib/tidy/color.rb], %(# The encoding: is chosen below\nrequire "paint"\n))).to be_empty
+  end
+
   it "names the gemspec of a component that the Gemfile uses" do
     lock = "PATH\n  remote: parts/bill\n  specs:\n    bill (1.0.0)\n\n#{lockfile}  bill!\n"
     suggestion = lambda do |directory|

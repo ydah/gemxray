@@ -202,6 +202,9 @@ module GemXray
     # An empty string when the file did not exist.
     def earlier(path)
       relative = Pathname(path).relative_path_from(Pathname(config.project_root))
+      # Nothing tells whether a file outside of the repository changed.
+      return File.read(path, encoding: "utf-8") if relative.each_filename.count("..") > directory_in_repository.count("/")
+
       stdout, _stderr, status = git("show", "#{base}:./#{relative}")
       status.success? ? stdout : ""
     end
