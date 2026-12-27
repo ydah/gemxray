@@ -23,6 +23,13 @@ RSpec.describe GemXray::Formatters::Github do
       .to eq("::error file=apps/web/Gemfile,line=3,endLine=5,title=foo (unused)::not used%0ARemove it")
   end
 
+  it "points at another file only if that is in the repository" do
+    place = ->(path) { render(result(severity: :info, detail: "x", gemfile_path: path, gemfile_line: 3))[/file=.*(?=,title)/] }
+
+    expect(place.call(File.join(Dir.pwd, "shared/Gemfile.common"))).to eq("file=shared/Gemfile.common,line=3,endLine=3")
+    expect(place.call(File.expand_path("../Gemfile.common", Dir.pwd))).to eq("file=apps/web/Gemfile")
+  end
+
   it "maps severities and leaves out unknown lines" do
     expect(render(result(severity: :warning, detail: "x"))).to start_with("::warning file=apps/web/Gemfile,title=")
     expect(render(result(severity: :info, detail: "x"))).to start_with("::notice ")

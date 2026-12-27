@@ -58,6 +58,19 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "is not certain when Bundler cannot evaluate the Gemfile, so that no gem is removed by itself" do
+      stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
+      scan = lambda do |gemfile|
+        with_project("Gemfile" => gemfile, "a.rb" => "puts 1\n") { |dir| GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results.first }
+      end
+
+      expect(scan.call(%(gem "fancy"\n))).to have_attributes(severity: :danger, auto_removable?: true)
+      [%(gem "fancy"\nraise "x"\n), %(gem "fancy\ngem 'fancy'\n)].each do |gemfile|
+        expect(scan.call(gemfile)).to have_attributes(severity: :warning, auto_removable?: false)
+        expect(scan.call(gemfile).reasons.first.detail).to end_with("verify manually because the Gemfile could not be evaluated")
+      end
+    end
+
     it "is not certain when there is no code next to the Gemfile" do
       stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
       files = { "ci/rails.gemfile" => %(gem "fancy"\n), "ci/rails.gemfile.lock" => "GEM\n  specs:\n    fancy (1.0.0)\n", "lib/a.rb" => "Fancy.call\n" }
