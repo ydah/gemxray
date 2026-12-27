@@ -130,7 +130,8 @@ module GemXray
 
       # The name can be on the line after "gem(".
       def declares?(lines, gem_name)
-        lines.to_a.join.match?(/\A\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/)
+        source = lines.to_a.join
+        source.match?(/\A\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/) && GemfileSourceParser.single_gem?(source)
       end
 
       def blank_line?(lines, number)

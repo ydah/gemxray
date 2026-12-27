@@ -17,11 +17,13 @@
 - Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
 - `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`. Before, `unused` had no code to look at and warned about every gem that it could not explain otherwise.
 - `gemfile_locations` in JSON and YAML lists all entries of a gem that the Gemfile declares more than once.
+- Reports show the line of entries that share it with other code, such as `if ENV["CI"] then gem "simplecov" end` or `%w[rack puma].each { |name| gem name }`, and `# gemxray:ignore` works there. `clean` leaves such entries alone, and now says so.
 - `missing` takes less time in projects with thousands of files.
 
 ### Fixed
 
 - `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.
+- `clean` no longer says that it removed a gem while Bundler still reads a second entry, one that shares its line with other code.
 - `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
 - `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.
 - If the Gemfile has to change for a fix, `security` suggests a version that is safe for all gems that are released together. Before, it could suggest a version for `activerecord` that left `actionpack` vulnerable.

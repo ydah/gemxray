@@ -11,6 +11,44 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "knows the lines of entries that share them with other code, but does not let clean touch them" do
+    gemfile = <<~GEMFILE
+      source "https://rubygems.org"
+      if true then gem "alpha" end # gemxray:ignore unused
+      gem "beta"; gem "gamma"
+      gem "delta"
+      delta = true && gem("delta")
+      %w[epsilon].each { |name| gem name }
+      def extra(name)
+        gem name
+      end
+      extra "zeta"
+      eval_gemfile "more.rb"
+      gem "theta"
+      gem "iota"; settings = 1
+    GEMFILE
+    with_project("Gemfile" => gemfile, "more.rb" => %(\nputs(gem("eta") && ""))) do |dir|
+      path = File.join(dir, "Gemfile")
+      parser = described_class.new(path)
+      entries = expect { parser.parse }.to(output.to_stderr) && parser.parse
+      # Bundler keeps both entries of delta.
+      lines = entries.group_by(&:name).transform_values { |group| group.flat_map { |entry| [entry.line_number, *entry.untaken_lines.map(&:first)] } }
+      expect(lines).to eq("alpha" => [2], "beta" => [3], "gamma" => [3], "delta" => [4, 5], "epsilon" => [6], "zeta" => [10],
+                          "eta" => [2], "theta" => [12], "iota" => [13])
+      expect(entries.find { |entry| entry.name == "eta" }.gemfile_path).to eq(File.join(dir, "more.rb"))
+      expect(parser.ignored_analyzers).to eq("alpha" => [:unused])
+
+      results = entries.map do |entry|
+        GemXray::Result.new(gem_name: entry.name, gemfile_line: entry.line_number, gemfile_path: entry.gemfile_path, untaken_lines: entry.untaken_lines)
+      end.group_by(&:gem_name).values.map { |group| group.reduce(:merge!) }
+      outcome = nil
+      expect { outcome = GemXray::Editors::GemfileEditor.new(path).apply(results, dry_run: false, comment: false) }.to output.to_stderr
+      expect(outcome.removed).to eq(["theta"])
+      expect(outcome.skipped).to match_array(lines.keys - ["theta"])
+      expect(File.read(path)).to eq(gemfile.sub(%(gem "theta"\n), ""))
+    end
+  end
+
   it "parses gem entries, dependency tree, and runtime versions" do
     with_project(sample_project_files) do |project_dir|
       parser = described_class.new(File.join(project_dir, "Gemfile"))

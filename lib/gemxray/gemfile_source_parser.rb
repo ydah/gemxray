@@ -37,6 +37,11 @@ module GemXray
     MAX_LINES_OF_NAMES = 20
     CONDITION_PATTERN = /\A(?:install_if|if|unless|case)\b/.freeze
 
+    # Whoever removes these lines must not remove anything else, as in "gem 'a', version; gem 'b'".
+    def self.single_gem?(statement)
+      Ripper.sexp(statement)&.at(1)&.length == 1 && Ripper.lex(statement).one? { |token| token[1..2] == [:on_ident, "gem"] }
+    end
+
     def initialize(gemfile_path, source: nil)
       @gemfile_path = gemfile_path
       @source = source
@@ -146,13 +151,8 @@ module GemXray
       !Ripper.sexp("begin\n#{statement}\nend\n").nil?
     end
 
-    # Whoever removes these lines must not remove anything else, as in "gem 'a', version; gem 'b'".
-    def single_gem?(statement)
-      Ripper.sexp(statement)&.at(1)&.length == 1 && Ripper.lex(statement).one? { |token| token[1..2] == [:on_ident, "gem"] }
-    end
-
     def parse_statement(statement, start_line, blocks)
-      return unless single_gem?(statement)
+      return unless self.class.single_gem?(statement)
 
       invocation = evaluate(statement, start_line)
       name = invocation ? invocation.fetch(:name) : statement[NAME_PATTERN, 1]

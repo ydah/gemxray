@@ -59,7 +59,7 @@ module GemXray
           source_metadata(gemfile_path).select(&:evaluated).map { |entry| build_entry_from_metadata(entry, []) }
         else
           dependencies.group_by { |dependency| [dependency.name, declaring_file(dependency)] }.flat_map do |(name, path), group|
-            declarations = editable?(path) ? metadata[path].fetch(name, []) : []
+            declarations = editable?(path) ? metadata[path].fetch(name, []) + calls_within_lines(group, path, metadata[path]) : []
             build_entries(group, path, declarations)
           end
         end
@@ -315,7 +315,7 @@ module GemXray
     end
 
     def bundler_dependencies
-      dsl = evaluate_gemfile
+      dsl = evaluate_gemfile(calls: @calls = {})
       @overrides = dsl.overrides if dsl.respond_to?(:overrides)
       @gem_files = dsl.gemspecs.to_h { |spec| [spec.name, spec.files] }
       own_names = @gem_files.keys
@@ -328,9 +328,16 @@ module GemXray
     end
 
     # Relative paths, as in File.read(".ruby-version"), depend on the directory. That is not always the one of the Gemfile.
-    def evaluate_gemfile(contents = {})
+    # +calls+ receives the lines that lead to each call of "gem", for the name and the file.
+    def evaluate_gemfile(contents = {}, calls: {})
       evaluation = lambda do
+        calls.clear
         dsl = Bundler::Dsl.new
+        dsl.define_singleton_method(:gem) do |name, *arguments|
+          lines = caller_locations.select { |location| location.path == @gemfile.to_s }.map(&:lineno)
+          (calls[[name.to_s, File.expand_path(@gemfile.to_s)]] ||= []) << lines if lines.any?
+          super(name, *arguments)
+        end
         # The Gemfile calls this as well, with a path that is relative to its own.
         dsl.define_singleton_method(:eval_gemfile) do |path, content = nil|
           super(path, content || contents[File.expand_path(path, *@gemfile&.dirname&.to_s)])
@@ -343,6 +350,21 @@ module GemXray
       rescue StandardError
         Dir.chdir(File.dirname(gemfile_path)) { evaluation.call }
       end
+    end
+
+    # Entries that do not have lines of their own, as in: if ENV["CI"] then gem "simplecov" end
+    # They have a place in the report, but GemfileEditor leaves them alone.
+    def calls_within_lines(dependencies, path, metadata)
+      return [] if dependencies.any? { |dependency| only_in_gemspec?(dependency) }
+
+      name = dependencies.first.name
+      known = metadata.fetch(name, []).flat_map { |declaration| (declaration.line_number..declaration.end_line).to_a }
+      source = File.readlines(path, encoding: "utf-8").map(&:scrub)
+      numbers = @calls.fetch([name, path], []).reject { |lines| lines.intersect?(known) }.map do |lines|
+        # A method or a loop in the Gemfile can make the call.
+        lines.find { |number| source[number - 1].include?(name) } || lines.first
+      end
+      numbers.uniq.map { |number| GemfileSourceParser::Metadata.new(name: name, options: {}, line_number: number, end_line: number, evaluated: false) }
     end
 
     # Declarations in branches that were not taken have no dependency. They belong to the gem all the same.
