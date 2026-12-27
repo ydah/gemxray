@@ -74,7 +74,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       LOCK
     end
     files = { "tidy.gemspec" => %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0" }\n), "Gemfile" => "gemspec\ngem \"csv\"\n" }
-    results = ->(code, *dependencies, path: "lib/tidy.rb") { scan(files.merge(path => code, "Gemfile.lock" => lock.call(*dependencies))) }
+    results = ->(code, *dependencies, path: "lib/tidy.rb", **options) { scan(files.merge(path => code, "Gemfile.lock" => lock.call(*dependencies)), **options) }
 
     expect(results.call(%(require "csv"\n)).first).to have_attributes(
       gem_name: "csv", suggestion: 'Consider adding the dependency "csv" to tidy.gemspec, because those who install your gem need it, too',
@@ -85,6 +85,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(results.call("CSV.parse(text)\n", path: "spec/tidy_spec.rb")).to be_empty
     expect(results.call(%(require "csv"\n), "csv")).to be_empty
     expect(results.call(%(require "csv"\n), "table")).to be_empty
+    skipped = [{ whitelist: ["csv"] }, { overrides: { csv: { ignore: ["missing"] } } }]
+    expect(skipped.flat_map { |options| results.call(%(require "csv"\n), **options) }).to be_empty
     expect(results.call(%(require "csv"\n), path: "spec/tidy_spec.rb")).to be_empty
     expect(results.call(%(begin\n  require "csv"\nrescue LoadError\nend\n))).to be_empty
     expect(results.call(%(require "rake"\n))).to be_empty
@@ -207,6 +209,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       %(require "tidy/view" if defined?(Web)), %(def self.view\n  require "tidy/view"\nend), %(if ENV["VIEW"]\n  require_relative "view"\nend),
       %(return unless defined?(Web)\nrequire "tidy/view"), %(module Tidy\n  require "tidy/view"\nrescue LoadError\nend), %(require "tidy/\#{name}")
     ].each { |code| expect(details.call(code, view)).to be_empty, code }
+    skipped = [{ whitelist: ["web"] }, { overrides: { web: { ignore: ["missing"] } } }]
+    expect(skipped.flat_map { |options| scan(files.merge("lib/tidy/cli.rb" => %(require "web"\n)), **options) }).to be_empty
     # The lockfile does not have it yet.
     declared = files.fetch("tidy-cli.gemspec").sub(" }", %(; spec.add_dependency "web" }))
     expect(details.call(%(require "web"), "tidy-cli.gemspec" => declared)).to be_empty
@@ -436,6 +440,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan_app("Fetcher.get\n", "app/services/fetcher.rb": "class Fetcher\nend\n")).to be_empty
       expect(scan_app("Fetcher = Struct.new(:url)\nFetcher.new(1)\n")).to be_empty
       expect(scan_app("Fetcher.get\n", "app.gemspec": "")).to be_empty
+      expect(scan_app("Fetcher.get\n", ".gemxray.yml": "whitelist: [fetcher]\n")).to be_empty
+      expect(scan_app("Fetcher.get\n", ".gemxray.yml": "overrides:\n  fetcher:\n    ignore: [missing]\n")).to be_empty
     end
   end
 end
