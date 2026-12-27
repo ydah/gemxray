@@ -18,7 +18,7 @@ module GemXray
               gem_entry: gem_entry,
               type: :version_redundant,
               severity: :warning,
-              detail: "Ruby #{ruby_version} already ships this as a default gem"
+              detail: "Ruby #{ruby_version} already includes this"
             )
           end
 

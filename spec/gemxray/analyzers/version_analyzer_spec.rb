@@ -51,7 +51,7 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
 
         expect(results.length).to eq(1)
         expect(results.first.reasons.first.type).to eq(:version_redundant)
-        expect(results.first.reasons.first.detail).to include("default gem")
+        expect(results.first.reasons.first.detail).to include("already includes this")
       end
     end
 
@@ -358,7 +358,7 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
         results = analyzer.analyze(gems)
 
         # Should not report default gem finding (pinned version)
-        default_results = results.select { |r| r.reasons.any? { |reason| reason.detail.include?("default gem") } }
+        default_results = results.select { |r| r.reasons.any? { |reason| reason.detail.include?("already includes this") } }
         expect(default_results).to be_empty
       end
     end

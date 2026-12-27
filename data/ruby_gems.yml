@@ -347,7 +347,6 @@ default:
     - forwardable
     - io-console
     - io-nonblock
-    - io-wait
     - ipaddr
     - json
     - net-http
@@ -377,6 +376,15 @@ default:
     - weakref
     - yaml
     - zlib
+# Default gems that became part of Ruby itself. "require" still works.
+core:
+  "4.0":
+    - pathname
+    - set
+  "4.1":
+    - io-wait
+    - pathname
+    - set
 bundled:
   "3.1":
     - debug

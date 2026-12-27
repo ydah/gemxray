@@ -21,7 +21,7 @@ GemXray combines nine analyzers to find issues in your Gemfile and lockfile:
 | --- | --- | --- |
 | `unused` | No `require`, constant, executable, config file mention, gemspec dependency, or Rails autoload signal was found. | On |
 | `redundant` | Another top-level gem installed in the same groups already brings the gem in through `Gemfile.lock`. | On |
-| `version` | The gem is a default gem of your Ruby version, or your Rails version already provides its features. With `--ruby` or `--rails`, also locked gems that do not allow that version. | On |
+| `version` | The gem is a default gem or a part of your Ruby version, or your Rails version already provides its features. With `--ruby` or `--rails`, also locked gems that do not allow that version. | On |
 | `missing` | Code requires a gem that your Ruby version only bundles, such as `csv` since Ruby 3.4, but `Gemfile.lock` does not contain it. Or the application uses a gem that the Gemfile only has for development or tests. | On |
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |

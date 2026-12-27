@@ -65,7 +65,7 @@ The `redundant_depth` setting limits how far gemxray follows dependencies. This 
 
 Reports an entry that your Ruby or Rails version makes unnecessary:
 
-- The gem is a default gem of your Ruby version, and the entry has no version requirement. Entries only for other implementations, such as `platforms: :jruby`, do not count.
+- The gem is a default gem of your Ruby version, or became part of Ruby itself like `set`, and the entry has no version requirement. Entries only for other implementations, such as `platforms: :jruby`, do not count.
 - Your Rails version has the feature built in. For example, Rails 7.0 replaced most uses of marginalia with `ActiveRecord::QueryLogs`.
 
 With `--ruby` or `--rails`, it also reports the gems in the lockfile that do not allow that version. It includes gems that you only have as dependencies of others:

@@ -9,7 +9,7 @@ module GemXray
     end
 
     def default_gems_for(version)
-      gems_for("default", version)
+      gems_for("default", version) + gems_for("core", version)
     end
 
     def bundled_gems_for(version)
