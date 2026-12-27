@@ -128,6 +128,23 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(path.call("#{loader}loader.ignore(optional_files)")).to be_nil
   end
 
+  it "looks at the commands of a gem and at what they always load" do
+    lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    csv (3.3.0)\n    paint (1.0.0)\n\n" \
+           "PLATFORMS\n  ruby\n\nDEPENDENCIES\n  csv\n  paint\n  tidy!\n"
+    stub_installed_gems("csv" => { "csv.rb" => "" }, "paint" => { "paint.rb" => "" })
+    found = lambda do |files, directory: "exe"|
+      gemspec = %(Gem::Specification.new { |spec| spec.name = "tidy"; spec.version = "1.0.0"; spec.bindir = "#{directory}"; spec.executables = ["tidy"] }\n)
+      scan({ "Gemfile" => %(gemspec\ngem "csv"\ngem "paint"\n), "Gemfile.lock" => lock, "tidy.gemspec" => gemspec, "lib/tidy.rb" => "" }.merge(files))
+        .to_h { |result| [result.gem_name, result.reasons.first.detail[/\S+/]] }
+    end
+    start = "#!/usr/bin/env ruby\n"
+
+    expect(found.call({ "exe/tidy" => %(#{start}require "csv"\nrequire "paint"\n) })).to eq("csv" => "exe/tidy", "paint" => "exe/tidy")
+    expect(found.call({ "exe/tidy" => "#{start}CSV.parse(text)\n" })).to eq("csv" => "exe/tidy")
+    expect(found.call({ "bin/tidy" => %(#{start}require "tidy/cli"\n), "lib/tidy/cli.rb" => %(require "paint"\n) }, directory: "bin")).to eq("paint" => "lib/tidy/cli.rb")
+    expect(found.call({ "bin/console" => %(#{start}require "csv"\nrequire "paint"\n), "exe/tidy" => %(#{start}begin\n  require "csv"\nrescue LoadError\nend\n) })).to be_empty
+  end
+
   it "looks at all files of a gem that extends the namespace of another one" do
     lock = "PATH\n  remote: .\n  specs:\n    net-tidy (1.0.0)\n      zeitwerk\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    paint (1.0.0)\n    " \
            "zeitwerk (2.7.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  net-tidy!\n  paint\n"

@@ -26,8 +26,8 @@ module GemXray
       # The code of a gem that its users get.
       SHIPPED_PATHS = %w[app/ lib/].freeze
       RUNTIME_DEPENDENCY_PATTERN = /^[^#\n]*\badd_(?:runtime_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
-      # These files cope with a library that is not there, may run without Bundler, or are for other projects.
-      INDEPENDENT_PATTERN = /\A#!|\b(?:Load|Name)Error\b|\bdefined\?|\bRUBY_VERSION\b/.freeze
+      # These files cope with a library that is not there, or are for other projects.
+      INDEPENDENT_PATTERN = /\b(?:Load|Name)Error\b|\bdefined\?|\bRUBY_VERSION\b/.freeze
 
       # Code that runs in production, and the ways in which it can do without a gem.
       PRODUCTION_PATHS = %w[app/ config/initializers/ config/application.rb config/environments/production.rb config/puma.rb].freeze
@@ -35,11 +35,11 @@ module GemXray
                             (?:/|\.rb\z)|_(?:spec|test)\.rb\z|/(?:spec|test|rails)_helper\.rb\z}x.freeze
       CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
 
-      Gemspec = Struct.new(:file, :name, :directory, :files, :installed) do
+      Gemspec = Struct.new(:file, :name, :directory, :files, :commands, :installed) do
         # Whether those who install the gem get this file.
         def ships?(path)
           location = path.delete_prefix("#{directory}/")
-          location != path && location.start_with?(*SHIPPED_PATHS) && (files.empty? || files.include?(location))
+          location != path && (commands.include?(location) || (location.start_with?(*SHIPPED_PATHS) && (files.empty? || files.include?(location))))
         end
       end
 
@@ -65,7 +65,7 @@ module GemXray
         dropped = stdgems_client.dropped_gems_for(ruby_version)
         missing_among(bundled + dropped, locked).filter_map do |name|
           state = dropped.include?(name) || name == "cgi" ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
-          feature, path = required_library(name)
+          feature, path = required_library(name, only: ->(file) { !script?(file) })
           next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
 
           usage, path = library_call(name)
@@ -116,10 +116,11 @@ module GemXray
         gem_metadata_resolver.require_paths_for(name, version_requirement: version.to_s)
       end
 
-      # The files that "require 'tidy'" loads, as far as the names are plain strings.
+      # The files that "require 'tidy'" and the commands load, as far as the names are plain strings.
       def always_loaded_files(gemspec)
         root = "#{gemspec.directory}/lib"
-        queue = [gemspec.name, gemspec.name.tr("-", "/")].uniq.map { |name| "#{root}/#{name}.rb" }.select { |path| File.file?(path) }
+        main_files = [gemspec.name, gemspec.name.tr("-", "/")].uniq.map { |name| "#{root}/#{name}.rb" }
+        queue = (main_files + gemspec.commands.map { |command| "#{gemspec.directory}/#{command}" }).select { |path| File.file?(path) }
         loaded = queue.to_set
         until queue.empty?
           path = queue.shift
@@ -191,7 +192,7 @@ module GemXray
           # The lockfile does not have the dependencies that were just added.
           declared = read(path).scan(RUNTIME_DEPENDENCY_PATTERN).flatten
           installed = dependency_resolver.installed_by([name] + declared) | declared
-          Gemspec.new(path.delete_prefix("#{config.project_root}/"), name, directory, gemfile_parser.files_of(name), installed)
+          Gemspec.new(path.delete_prefix("#{config.project_root}/"), name, directory, gemfile_parser.files_of(name), gemfile_parser.commands_of(name), installed)
         end
       end
 
@@ -347,7 +348,7 @@ module GemXray
         paths.empty? || paths.include?(feature)
       end
 
-      def required_library(name, only: nil)
+      def required_library(name, only:)
         # Ruby 4.0 still loads a part of it.
         return if name == "cgi"
 
@@ -377,7 +378,12 @@ module GemXray
       end
 
       def independent?(path)
-        CodeScanner.for_ci?(path, config.project_root) || path.match?(%r{/generators/.*/templates/}) || read(path).match?(INDEPENDENT_PATTERN)
+        CodeScanner.for_ci?(path, config.project_root) || path.match?(%r{/generators/.*/templates/}) || read(path).match?(INDEPENDENT_PATTERN) || script?(path)
+      end
+
+      # Scripts may run without Bundler, except for the commands of a gem.
+      def script?(path)
+        read(path).start_with?("#!") && gemspecs.none? { |gemspec| gemspec.ships?(path) }
       end
 
       # Whether a file requires the library, but copes with an error.

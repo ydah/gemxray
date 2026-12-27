@@ -274,10 +274,16 @@ module GemXray
       in_root.merge(@loaded_gemspecs.to_a.to_h { |spec| [spec.name, File.expand_path(spec.loaded_from)] }.slice(*locked_specs.keys))
     end
 
-    # What the gemspec says to publish, relative to its directory. Empty if that is not known.
+    # What the gemspec says to publish, relative to its directory. Empty if that is not known, for example without Git.
+    # RubyGems adds the commands itself.
     def files_of(own_gem)
-      parse
-      @loaded_gemspecs.to_a.find { |spec| spec.name == own_gem }&.files || []
+      (loaded_gemspec(own_gem)&.files || []) - commands_of(own_gem)
+    end
+
+    # Such as "exe/tidy".
+    def commands_of(own_gem)
+      spec = loaded_gemspec(own_gem)
+      spec ? spec.executables.map { |name| "#{spec.bindir}/#{name}" } : []
     end
 
     def from_git?(gem_entry)
@@ -295,6 +301,11 @@ module GemXray
 
     def project_root
       @project_root ||= self.class.project_root_for(gemfile_path)
+    end
+
+    def loaded_gemspec(own_gem)
+      parse
+      @loaded_gemspecs.to_a.find { |spec| spec.name == own_gem }
     end
 
     def ignore_comments_in(path)

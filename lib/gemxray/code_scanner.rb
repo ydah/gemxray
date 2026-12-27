@@ -183,7 +183,6 @@ module GemXray
     COMMENT_LINE_PATTERN = /\n[ \t]*+#(?!\{)[^\n]*/.freeze
     # "# Made by #{Prawn::VERSION}" is either disabled code or a line of a longer string.
     COMMENT_OR_STRING_PATTERN = /\n[ \t]*+#(?!\{)(?:[^\n#]|#(?!\{))*+#\{/.freeze
-    STANDALONE_PATTERN = /\A#!|LoadError/.freeze
     # Neither in a comment nor in "#{RUBY_VERSION}".
     RUBY_VERSION_PATTERN = /^[^\#\n]*\bRUBY_VERSION\b/.freeze
     REQUIRE_PATTERN = /
@@ -384,8 +383,8 @@ module GemXray
       payloads.each_with_object(Set.new) { |payload, values| values.merge(payload.fetch(key)) }
     end
 
-    # Files that rescue LoadError or ask for the version of Ruby cope with a library that is not there, scripts may run without
-    # Bundler, and the templates of generators are for other files.
+    # Files that rescue LoadError or ask for the version of Ruby cope with a library that is not there,
+    # and the templates of generators are for other files.
     def require_locations(payloads)
       payloads.reject { |payload| payload.fetch(:standalone) }.flat_map do |payload|
         payload.fetch(:requires).map { |feature| [feature, payload.fetch(:path)] }
@@ -546,7 +545,7 @@ module GemXray
     end
 
     def standalone?(content, path)
-      content.match?(STANDALONE_PATTERN) || (content.include?("RUBY_VERSION") && content.match?(RUBY_VERSION_PATTERN)) ||
+      content.include?("LoadError") || (content.include?("RUBY_VERSION") && content.match?(RUBY_VERSION_PATTERN)) ||
         path.delete_prefix(config.project_root).match?(%r{/generators/.*/templates/}) || self.class.for_ci?(path, config.project_root)
     end
 
