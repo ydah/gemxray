@@ -329,23 +329,36 @@ module GemXray
       parse(argv) do |parser|
         parser.banner = "Usage: gemxray licenses [options]"
         parser.on("-a", "--all", "include the gems that others depend on") { options[:all] = true }
-        data_format_option(parser, options)
+        data_format_option(parser, options, %w[terminal json yaml csv])
         project_options(parser, options)
       end
 
       options
     end
 
-    def data_format_option(parser, options)
-      parser.on("-f", "--format FORMAT", %w[terminal json yaml], "output format (terminal, json, yaml)") { |value| options[:format] = value }
+    def data_format_option(parser, options, formats = %w[terminal json yaml])
+      parser.on("-f", "--format FORMAT", formats, "output format (#{formats.join(', ')})") { |value| options[:format] = value }
     end
 
     def print_data(format, data)
       case format
       when "json" then out.puts(JSON.pretty_generate(data))
       when "yaml" then out.puts(Formatters::Yaml.dump(data))
+      when "csv" then out.puts(csv_lines(data))
       else yield
       end
+    end
+
+    def csv_lines(rows)
+      [%w[name version licenses source homepage], *rows.map(&:values)].map do |row|
+        row.map { |value| csv_field([*value].join(" | ")) }.join(",")
+      end
+    end
+
+    # The library csv is not part of Ruby 3.4. Spreadsheets run a text such as "=1+1" from a gemspec unless a quote precedes it.
+    def csv_field(text)
+      text = text.gsub(/\s+/, " ").strip.sub(/\A(?=[=+\-@])/, "'")
+      text.match?(/[",]/) ? %("#{text.gsub('"', '""')}") : text
     end
 
     def project_options(parser, options)

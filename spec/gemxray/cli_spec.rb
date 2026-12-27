@@ -648,6 +648,27 @@ RSpec.describe GemXray::CLI do
     expect(names.call({ "Gemfile" => %(gem "rails"\n) }, "--all")).to include("--all needs a lockfile")
   end
 
+  it "lists licenses as csv, which a spreadsheet must not run" do
+    with_project("Gemfile" => %(gem "a"\ngem "b"\ngem "c"\n)) do |project_dir|
+      fetcher = instance_double(GemXray::LicenseFetcher)
+      allow(GemXray::LicenseFetcher).to receive(:new).and_return(fetcher)
+      infos = { "a" => ["1.0", %w[MIT Ruby], "https://example.test/a,b"], "b" => [nil, [], nil], "c" => ["2.0", [%( =HYPERLINK("x")\nz)], "@SUM(1)"] }
+      allow(fetcher).to receive(:fetch) do |name, **|
+        version, licenses, homepage = infos.fetch(name)
+        GemXray::LicenseFetcher::GemLicenseInfo.new(name: name, version: version, licenses: licenses, source: :local, homepage: homepage)
+      end
+      out = StringIO.new
+
+      expect(described_class.start(["licenses", "--format", "csv", "--gemfile", File.join(project_dir, "Gemfile")], out: out, err: StringIO.new)).to eq(0)
+      expect(out.string).to eq(<<~CSV)
+        name,version,licenses,source,homepage
+        a,1.0,MIT | Ruby,local,"https://example.test/a,b"
+        b,,,local,
+        c,2.0,"'=HYPERLINK(""x"") z",local,'@SUM(1)
+      CSV
+    end
+  end
+
   it "lists licenses as json" do
     with_project(sample_project_files) do |project_dir|
       fetcher = instance_double(GemXray::LicenseFetcher)

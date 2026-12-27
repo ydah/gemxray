@@ -253,6 +253,7 @@ Behavior:
 bundle exec gemxray licenses
 bundle exec gemxray licenses --all
 bundle exec gemxray licenses --format json
+bundle exec gemxray licenses --all --format csv > licenses.csv
 bundle exec gemxray licenses --gemfile path/to/Gemfile
 ```
 

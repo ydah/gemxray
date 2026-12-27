@@ -142,7 +142,7 @@ A gem without license information shows `(unknown)`. Add `--all` to include the 
 | Option | Description |
 | --- | --- |
 | `-a`, `--all` | Include the gems that others depend on. This needs a lockfile. |
-| `-f`, `--format FORMAT` | `terminal` (default), `json`, or `yaml`. The last two add the homepage and where the license was found. |
+| `-f`, `--format FORMAT` | `terminal` (default), `json`, `yaml`, or `csv` for a spreadsheet. The last three add the homepage and where the license was found. |
 | `-g`, `--gemfile PATH` | Gemfile to read. |
 | `--config PATH` | Settings file to use. |
 | `--no-cache` | Ignore cached responses. |
