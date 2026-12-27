@@ -61,7 +61,8 @@ module GemXray
         rubies = gemfile_parser.pinned_rubies
         return [] if rubies.empty?
 
-        known = fetcher.fetch(SecurityAdvisoryFetcher::RUBY).reject { |advisory| advisory.identifiers.intersect?(ignored | checked.flat_map(&:identifiers)) }
+        settled = ignored | checked.flat_map(&:identifiers)
+        known = fetcher.fetch(SecurityAdvisoryFetcher::RUBY).reject { |advisory| advisory.identifiers.intersect?(settled) }
         rubies.filter_map do |version, files|
           advisories = known.select { |advisory| advisory.vulnerable?(version) }
           next if advisories.empty?

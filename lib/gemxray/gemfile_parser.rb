@@ -133,9 +133,11 @@ module GemXray
     def ruby_version
       @ruby_version ||= begin
         locked = lockfile_parser&.ruby_version.to_s[/\d+\.\d+(?:\.\d+)?/]
-        used = version_file_rubies.dig(0, 0)
-        # Bundler leaves an earlier version in the lockfile as long as the Gemfile allows both. But "3.4" is less exact than "3.4.9".
-        locked && (used.nil? || "#{locked}.".start_with?("#{used}.")) ? locked : used || RUBY_VERSION
+        # Bundler makes sure that the lockfile agrees with an exact version in the Gemfile.
+        exact = exact_ruby_in_gemfile
+        used = version_file_rubies.dig(0, 0) unless exact
+        # Otherwise, it leaves an earlier version in the lockfile as long as the Gemfile allows both. But "3.4" is less exact than "3.4.9".
+        locked && (used.nil? || "#{locked}.".start_with?("#{used}.")) ? locked : used || exact || RUBY_VERSION
       end
     end
 
@@ -339,11 +341,13 @@ module GemXray
       [dependency.requirement.to_s, dependency.groups, dependency.platforms, dependency.autorequire, dependency.should_include?, address].inspect
     end
 
+    def exact_ruby_in_gemfile
+      parse
+      @gemfile_ruby.versions.first[/\A(?:=\s*)?(\d+\.\d+\.\d+)\z/, 1] if @gemfile_ruby&.versions&.one?
+    end
+
     def pinned_ruby
-      if @gemfile_ruby
-        exact = @gemfile_ruby.versions.first[/\A(?:=\s*)?(\d+\.\d+\.\d+)\z/, 1] if @gemfile_ruby.versions.one?
-      end
-      exact ||= version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
+      exact = exact_ruby_in_gemfile || version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
       return unless exact
 
       files = version_file_rubies.select { |version, _name| version == exact }.map(&:last)
