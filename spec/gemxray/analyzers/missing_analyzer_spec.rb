@@ -346,6 +346,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       "CSV.generate { |csv| csv << row }", "x = BigDecimal('1')", "::Base64.strict_encode64(a)", "Benchmark.realtime { x }", "PStore.new(a)", "Logger.new($stdout)"
     ].each { |code| expect(detail.call("app/a.rb" => "#{code}\n").length).to eq(1), code }
     expect(detail.call("app/a.erb" => "<%= CSV.generate_line(row) %>\n").first).to start_with("app/a.erb uses CSV.generate_line,")
+    expect(detail.call("app/a.html.haml" => "%p= CSV.generate_line(row)\n").first).to start_with("app/a.html.haml uses CSV.generate_line,")
+    expect(detail.call("app/a.html.slim" => "p = CSV.generate_line(row)\n").first).to start_with("app/a.html.slim uses CSV.generate_line,")
     [
       "# CSV.parse(a)", "x = 'CSV.parse(a)'", "My::CSV.parse(a)", "CSV.parse(a) if defined?(CSV)", "#!/usr/bin/env ruby\nCSV.parse(a)", "class CSV; end\nCSV.parse(a)",
       "class Logger; end\nLogger.new", "CSV_OPTIONS.parse(a)", "BigDecimal", "Base64.name"
@@ -412,6 +414,20 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     it "distinguishes gems that share a namespace" do
       expect(scan_app("Cloud::Disk.new\nCloud.logger\n")).to be_empty
       expect(scan_app("Cloud::Disk.new\nCloud::Queue.new\n").map(&:gem_name)).to eq(["cloud-queue"])
+    end
+
+    it "names the gem that defines a class, and not one that adds to it" do
+      stub_installed_gems(
+        "fetcher" => { "fetcher.rb" => "module Fetcher\n  class Client\n  end\nend\n" },
+        "fetcher-cloud" => { "fetcher-cloud.rb" => "module Fetcher\n  class Client\n    class Cloud\n    end\n  end\nend\n" }
+      )
+      files = {
+        "Gemfile": %(gem "rack"\ngroup(:test) { gem "fetcher"\ngem "fetcher-cloud" }\n),
+        "Gemfile.lock": lockfile("fetcher (1.0.0)", "fetcher-cloud (1.0.0)", "  fetcher")
+      }
+
+      expect(scan_app("Fetcher::Client.new\n", **files).map(&:gem_name)).to eq(["fetcher"])
+      expect(scan_app("Fetcher::Client::Cloud.new\n", **files).map(&:gem_name)).to include("fetcher-cloud")
     end
 
     it "names the constant that tells the most" do

@@ -166,5 +166,15 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
 
       expect(advisory.identifier).to eq("CVE-2020-8161")
     end
+
+    it "uses the best identifier that there is" do
+      identifier = ->(**ids) { described_class.new(title: "Leak", patched_versions: [], unaffected_versions: [], **ids).identifier }
+
+      expect(identifier.call(cve: "2020-1", ghsa: "abcd", osvdb: 1)).to eq("CVE-2020-1")
+      expect(identifier.call(ghsa: "abcd", osvdb: 1)).to eq("GHSA-abcd")
+      expect(identifier.call(id: "X-1", osvdb: 1)).to eq("X-1")
+      expect(identifier.call(osvdb: 1)).to eq("OSVDB-1")
+      expect(identifier.call).to eq("Leak")
+    end
   end
 end
