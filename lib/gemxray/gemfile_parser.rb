@@ -118,8 +118,7 @@ module GemXray
     def insecure_sources
       files = [gemfile_path, lockfile_path].select { |path| File.file?(path) }
       addresses = files.flat_map { |path| File.read(path, encoding: "utf-8").scrub.scan(INSECURE_SOURCE_PATTERN).flatten }
-      # An address may contain a password.
-      addresses.map { |address| address.sub(%r{//[^/@]*@}, "//").chomp("/") }.uniq
+      addresses.map { |address| address.sub(CREDENTIALS_PATTERN, "").chomp("/") }.uniq
     end
 
     def dependency_tree
@@ -446,7 +445,7 @@ module GemXray
       dsl.dependencies.reject { |dependency| own_names.include?(dependency.name) || (dependency.respond_to?(:plugin?) && dependency.plugin?) }
     rescue StandardError => e
       @unevaluated = true
-      warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{evaluation_error(e.message)}"
+      warnings << "Gemfile could not be evaluated, so only plain gem lines were read: #{GemXray.without_passwords(evaluation_error(e.message))}"
       []
     end
 

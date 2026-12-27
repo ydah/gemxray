@@ -144,6 +144,7 @@ Other analyzers:
 - `pr --gemfile Gemfile.next` works if that file is a link to the Gemfile. Before, it failed because there was nothing to commit.
 - gemxray also reads `.gemxray.yaml`. Before, it ignored the settings there without a word.
 - gemxray stops if `.gemxray.yml` is a link to a file that does not exist. Before, it went on without settings, so `clean` could remove gems that they protect.
+- `clean --dry-run`, warnings, and errors no longer show the user name and password in a URL, such as `git: "https://user:password@example.com/shop.git"`.
 - gemxray reads a `.gemxray.yml` in UTF-16. Windows PowerShell writes it that way after `gemxray scan --format overrides > .gemxray.yml`.
 - A `.ruby-version` in UTF-16, as PowerShell writes it, no longer stops gemxray. It also reads the version after a comment or a byte order mark.
 - `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.

@@ -75,6 +75,19 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "hides passwords in the preview, but not in the file" do
+    line = %(gem "inhouse", git: "https://bot:hunter2@git.example.test/inhouse.git"\n)
+    with_project("Gemfile" => line) do |dir|
+      path = File.join(dir, "Gemfile")
+      reason = GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)
+      results = [GemXray::Result.new(gem_name: "inhouse", gemfile_line: 1, reasons: [reason])]
+      preview = described_class.new(path).apply(results, dry_run: true, comment: true, backup: false).preview
+
+      expect(preview).to include("https://***@git.example.test/inhouse.git")
+      expect([preview.include?("hunter2"), File.read(path)]).to eq([false, line])
+    end
+  end
+
   it "returns a preview during dry-run without mutating the file" do
     with_project(sample_project_files) do |project_dir|
       gemfile_path = File.join(project_dir, "Gemfile")

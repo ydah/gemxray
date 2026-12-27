@@ -88,6 +88,14 @@ module GemXray
     " --gemfile #{shown}" unless found
   end
 
+  # "user:password@" in a URL. A password can contain "@" itself.
+  CREDENTIALS_PATTERN = %r{(?<=://)[^/\s"']+@}.freeze
+
+  # People paste the output into issues, and CI keeps it in logs.
+  def self.without_passwords(text)
+    text.scrub.gsub(CREDENTIALS_PATTERN, "***@")
+  end
+
   # Text from elsewhere, such as a README, must neither control the terminal nor start a line, where GitHub Actions looks for commands.
   def self.plain(text)
     text.encode("utf-8", invalid: :replace, undef: :replace).scrub.gsub(/[[:cntrl:]\u2028-\u202E\u2066-\u2069]+/, " ")

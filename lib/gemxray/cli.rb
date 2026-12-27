@@ -43,7 +43,7 @@ module GemXray
       err.puts("Error: #{e.message}", %(Run "gemxray help #{command}" to list the options.))
       1
     rescue Error => e
-      err.puts("Error: #{e.message}")
+      err.puts("Error: #{GemXray.without_passwords(e.message)}")
       1
     rescue SystemCallError => e
       # "Permission denied @ rb_sysopen - Gemfile" also names a function of Ruby.

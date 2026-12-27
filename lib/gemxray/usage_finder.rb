@@ -6,8 +6,6 @@ module GemXray
   class UsageFinder < Analyzers::UnusedAnalyzer
     MAX_USAGES = 10
     TEST_PATTERN = %r{(?:\A|/)(?:spec|test|features)/}.freeze
-    # "user:password@" in a URL
-    CREDENTIALS_PATTERN = %r{(?<=://)[^/\s"']+@}.freeze
 
     # +reason+ tells why the gem counts as used without a place in the code, and +finding+ is what the scan reports.
     Explanation = Struct.new(:gem_name, :locations, :usages, :reason, :finding, :installed_through, :needed_by, :ignored, :warnings, keyword_init: true)
@@ -157,11 +155,8 @@ module GemXray
       Usage.new(path, last, without_secrets(lines[last - 1].strip, path))
     end
 
-    # People paste the output into issues, and CI keeps it in logs.
     def without_secrets(text, path)
-      return text.sub(/=.*/, "=...") if File.basename(path).start_with?(".env")
-
-      text.gsub(CREDENTIALS_PATTERN, "***@")
+      File.basename(path).start_with?(".env") ? text.sub(/=.*/, "=...") : GemXray.without_passwords(text)
     end
 
     def used_in_lines?(path, range)

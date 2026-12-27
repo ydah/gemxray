@@ -185,7 +185,7 @@ module GemXray
         header = "@@ #{path.delete_prefix("#{project_root}/")}:#{line_number}-#{line_number + original_lines.length - 1} #{gem_name} @@"
         removed = Array(original_lines).map { |line| "-#{line.chomp}" }
         added = Array(replacement_lines).map { |line| "+#{line.chomp}" }
-        ([header] + removed + added).join("\n")
+        GemXray.without_passwords(([header] + removed + added).join("\n"))
       end
 
       def leading_whitespace(line)

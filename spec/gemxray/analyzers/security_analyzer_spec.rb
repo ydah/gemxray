@@ -557,6 +557,15 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "hides passwords in warnings, even with an @ that Bundler does not accept" do
+    with_project("Gemfile" => %(source "http://shop:hun@ter2@gems.example.test"\ngem "rake"\n)) do |dir|
+      warnings = GemXray::Scanner.new(build_config(dir, only: ["security"])).run.warnings.join("\n")
+
+      expect(warnings).to include("http://***@gems.example.test", "http://gems.example.test is not encrypted")
+      expect(warnings).not_to match(/hun|ter2/)
+    end
+  end
+
   it "warns about sources that are not encrypted" do
     with_project("Gemfile" => %(source "http://rubygems.org"\n), "Gemfile.lock" => "GEM\n  specs:\n    rack (3.0)\n", "advisory-db/gems/x/y.yml" => "") do |dir|
       analyzer, parser = build_security_analyzer(dir)
