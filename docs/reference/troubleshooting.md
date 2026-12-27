@@ -51,6 +51,8 @@ If your network only allows certain hosts, gemxray needs these. A scan sends the
 | `raw.githubusercontent.com` | READMEs and gemspecs |
 | `api.github.com` | `archive`, `unmaintained`, and the `pr` command |
 
+These servers learn the names and versions of your public gems, and GitHub the names of their repositories. A scan does not send your code. gemxray does not look up gems from a private server or a local directory. Up to version 0.10.0, this only holds for a private server if there is a lockfile, so run `bundle lock` before you scan.
+
 ## The scan is slow
 
 - The first scan downloads data. The next ones use the cache.
