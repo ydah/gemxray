@@ -2,23 +2,34 @@
 
 ## Unreleased
 
-- **Breaking:** `--format yaml` has plain names such as `results:` instead of the Ruby symbols `:results:`, for `licenses` as well. Tools such as `yq` and `YAML.safe_load` can read the report now, and its data is the same as with `--format json`. If a Ruby script of yours reads the report, replace `report[:results]` with `report["results"]`.
-- If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them. The suggestion names the gemspec now, also that of a gem in the project that the Gemfile uses with `path:`.
+### Before you upgrade
+
+- `--format yaml` has plain names such as `results:` instead of the Ruby symbols `:results:`, for `licenses` as well. Tools such as `yq` and `YAML.safe_load` can read the report now, and its data is the same as with `--format json`. If a Ruby script of yours reads the report, replace `report[:results]` with `report["results"]`.
+- `scan --ci` may fail because of new findings, most of all if your project is a gem. `missing` and `redundant` now compare its gemspec with the code and the Gemfile, and report a `warning`.
+- In projects without Rails, `unused` now reports gems with a Railtie, such as `typhoeus`, if nothing uses them. They are a `danger`, so `clean --auto-fix` removes them, unless another gem may need them. Gems that extend other code, such as `scout_apm`, are not reported.
+
+### Added
+
+- If your project is a gem, `missing` also reports libraries such as `csv` that the code in `lib` needs and the Gemfile lists, but the gemspec does not declare. Those who install your gem do not get them.
 - `missing` also reports other gems that `lib` requires but the gemspec does not declare, such as `faraday`. Only files that your gem always loads count, so an optional `lib/tidy/rspec.rb` is no problem. Both checks skip code that is not among the `files` of the gemspec.
-- If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs. The findings are a `warning`, so `scan --ci` may fail because of them.
-- `unused` and `redundant` treat entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` like those with a version, and `version` leaves them out. Before, `clean --auto-fix` could remove them when the variable was not set.
-- After `clean --gemfile api/Gemfile`, the next step is `bundle install --gemfile api/Gemfile` instead of a command that fails in the current directory.
-- `unused` and `redundant` no longer ask you to remove entries with `force_ruby_platform: true` that choose the build of another gem's dependency.
-- `redundant` no longer reports development dependencies in a gemspec, because the Gemfile has no entry to remove.
-- If the Gemfile declares a gem more than once, the report shows each reason only once, and `gemfile_locations` in JSON and YAML lists all entries.
-- For a finding with the severity `info`, such as a gem that another one installs but your code uses directly, the reports for CI, JSON, and YAML no longer suggest that you remove the entry.
+- The suggestions of `missing` name the gemspec that lacks the dependency, also that of a gem in the project that the Gemfile uses with `path:`.
+- If your project is a gem, `redundant` reports entries in the Gemfile that the gemspec already declares, or that one of its dependencies installs.
+- Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
 - `--gemfile gemfiles/rails_8.gemfile` reads the code of the project above `gemfiles`. Before, `unused` had no code to look at and warned about every gem that it could not explain otherwise.
+- `gemfile_locations` in JSON and YAML lists all entries of a gem that the Gemfile declares more than once.
+
+### Fixed
+
+- `clean --auto-fix` no longer removes entries such as `gem "rack", ENV["RACK_VERSION"]` or `gem "rack", "#{version}"` when the variable is not set. `unused` and `redundant` treat them like those with a version, and `version` leaves them out.
 - `--gemfile api/Gemfile` works if that project has gems with `path:` and the current directory has no Gemfile. Before, gemxray stopped with the error `Could not locate Gemfile`.
 - `deprecated` no longer says that a version has been yanked if it was published after gemxray last downloaded the list of versions. This `danger` could appear for a day after an update.
-- Reports in the terminal and on the summary page of GitHub Actions end with the gems whose versions you have to change in the Gemfile to fix the other vulnerabilities. For example, a single entry for `rails` can hold back the fixes for six gems.
-- `unused` reports gems with a Railtie, such as `typhoeus`, in projects without Rails if nothing uses them. They are a `danger`, so `clean --auto-fix` removes them, unless another gem may need them. Gems that extend other code, such as `scout_apm`, are not reported.
 - If the Gemfile has to change for a fix, `security` suggests a version that is safe for all gems that are released together. Before, it could suggest a version for `activerecord` that left `actionpack` vulnerable.
-- When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away.
+- `unused` and `redundant` no longer ask you to remove entries with `force_ruby_platform: true` that choose the build of another gem's dependency.
+- `redundant` no longer reports development dependencies in a gemspec, because the Gemfile has no entry to remove.
+- When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away. For a finding with the severity `info`, such as a gem that another one installs but your code uses directly, it says to keep the entry if it is intentional.
+- After `clean --gemfile api/Gemfile`, the next step is `bundle install --gemfile api/Gemfile` instead of a command that fails in the current directory.
+- If the Gemfile declares a gem more than once, the report shows each reason only once.
+- When a log has both the report and the warnings, a warning no longer ends up in the last line of a long report.
 
 ## 0.9.0 (2026-12-27)
 
