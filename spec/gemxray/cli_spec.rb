@@ -514,6 +514,16 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "names the help of the command after a wrong option" do
+    errors = [%w[licenses --bogus], %w[--bogus]].map do |argv|
+      err = StringIO.new
+      expect(described_class.start(argv, out: StringIO.new, err: err, stdin: StringIO.new)).to eq(1)
+      err.string
+    end
+
+    expect(errors).to match(%w[licenses scan].map { |command| /\AError: invalid option: --bogus\n(.*\n)*Run "gemxray help #{command}" to list the options\.\n\z/ })
+  end
+
   it "explains that the Gemfile is missing" do
     err = StringIO.new
     code = described_class.start(["scan", "--gemfile", "/nonexistent/Gemfile"], out: StringIO.new, err: err, stdin: StringIO.new)

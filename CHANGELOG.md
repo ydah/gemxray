@@ -36,6 +36,7 @@
 - When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away. For a finding with the severity `info`, such as a gem that another one installs but your code uses directly, it says to keep the entry if it is intentional.
 - With `--gemfile api/Gemfile`, the suggested commands work in the current directory: `bundle install --gemfile api/Gemfile` after `clean`, and `bundle update --gemfile api/Gemfile --conservative rack` for a vulnerable gem. Before, Bundler did not find the Gemfile, or used the one in the current directory.
 - `clean` no longer fails if the Gemfile has a comment that is not UTF-8.
+- After a wrong option, gemxray names the command that lists the right ones, such as `gemxray help scan`, instead of printing the list of commands.
 - If the Gemfile declares a gem more than once, the report shows each reason only once.
 - When a log has both the report and the warnings, a warning no longer ends up in the last line of a long report.
 

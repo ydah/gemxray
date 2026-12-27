@@ -39,8 +39,7 @@ module GemXray
     rescue HelpRequested
       0
     rescue OptionParser::ParseError => e
-      err.puts(e.message)
-      err.puts(help_text)
+      err.puts("Error: #{e.message}", %(Run "gemxray help #{command}" to list the options.))
       1
     rescue Error => e
       err.puts("Error: #{e.message}")
