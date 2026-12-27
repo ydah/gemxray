@@ -54,6 +54,7 @@
 - With the new setting `security.danger_cvss: 7.0`, vulnerabilities with a lower CVSS score are only a `warning`. `scan --ci --fail-on danger` then fails for serious ones only.
 - `security` shows the CVSS score of each vulnerability, such as `CVSS 9.8 critical`, and lists the most severe ones first. JSON and YAML reports have the score as `cvss`.
 - `--format gitlab` prints a Code Quality report, which GitLab shows in merge requests.
+- `--format junit` prints the findings as test results, which CircleCI, Jenkins, and others show.
 - `--format sarif` prints a report that GitHub code scanning and other tools can import.
 - `licenses --format csv` prints the list for a spreadsheet.
 - `licenses --all` includes the gems that others depend on. With the new setting `license.dependencies: true`, `scan` checks their licenses too and names the gem that brings them in.

@@ -267,7 +267,11 @@ module GemXray
       return false unless ci?
       return true if @strict && warnings.any?
 
-      Array(results).any? { |result| severity_matches_threshold?(result.severity, ci_fail_threshold) }
+      Array(results).any? { |result| fails_ci?(result.severity) }
+    end
+
+    def fails_ci?(severity)
+      severity_matches_threshold?(severity, ci_fail_threshold)
     end
 
     def comment?

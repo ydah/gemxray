@@ -159,6 +159,18 @@ $ gemxray scan --ci --fail-on danger
 
 Status 1 means that there are findings, or that the command failed. See [Exit status](../commands/#exit-status).
 
+`--format junit` prints the findings as test results, which many services show on a page of their own. For CircleCI:
+
+```yaml
+      - run: |
+          mkdir -p test-results/gemxray
+          gemxray scan --format junit --ci --fail-on danger > test-results/gemxray/results.xml
+      - store_test_results:
+          path: test-results
+```
+
+For Jenkins, add `junit 'test-results/**/*.xml'` to the `post` section with the condition `always`. Findings below the level of `--fail-on` are skipped tests, so the page agrees with the exit status.
+
 ## Introduce it step by step
 
 An existing project often starts with many findings. To avoid a red build on day one, you can [ignore the current findings](../output/#overrides) and fail the build only for new ones. Or [check only what a pull request changes](#check-only-what-a-pull-request-changes).
