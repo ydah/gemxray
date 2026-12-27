@@ -37,6 +37,7 @@
 - When `unused` asks you to verify a finding, the suggestion in JSON, YAML, and the reports for CI no longer says to remove the gem right away. For a finding with the severity `info`, such as a gem that another one installs but your code uses directly, it says to keep the entry if it is intentional.
 - With `--gemfile api/Gemfile`, the suggested commands work in the current directory: `bundle install --gemfile api/Gemfile` after `clean`, and `bundle update --gemfile api/Gemfile --conservative rack` for a vulnerable gem. Before, Bundler did not find the Gemfile, or used the one in the current directory.
 - `clean` no longer fails if the Gemfile has a comment that is not UTF-8.
+- `version --rails` also compares gems with what the new Rails itself requires. Before, it suggested `jquery-rails` 4.0.1 for Rails 8.0, although Bundler cannot install both, because they need different versions of `rails-dom-testing`.
 - `version` reports `gem "set"` and `gem "pathname"` for Ruby 4.0 and later, too, where they are part of Ruby itself.
 - After a wrong option, gemxray names the command that lists the right ones, such as `gemxray help scan`, instead of printing the list of commands.
 - If the Gemfile declares a gem more than once, the report shows each reason only once.

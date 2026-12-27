@@ -77,6 +77,22 @@ RSpec.describe GemXray::UpgradeLimits do
       .to eq([false, true])
   end
 
+  it "knows that a gem can rule out what the new Rails needs itself" do
+    pages = { "rails" => "8.0.4 actionpack:= 8.0.4,rack:>= 2|checksum:a", "actionpack" => "8.0.4 testing:~> 2.2,thor:>= 0|checksum:b",
+              "testing" => %w[1.0.9 2.0.0 2.2.0].map { |version| "#{version} |checksum:#{version}" }.join("\n"),
+              "query" => "3.0.0 railties:< 5|checksum:a\n4.0.0 testing:~> 1.0,thor:>= 0|checksum:b\n4.1.0 testing:< 2.1|checksum:c\n4.2.0 testing:< 3&>= 1|checksum:d" }
+    http = FakeHttp.new(pages.transform_keys { |name| "https://index.rubygems.org/info/#{name}" })
+    query = lambda do |rails_gems, requirement|
+      limits = described_class.new(http: http, rails: "8.0", rails_gems: rails_gems)
+      edge = GemXray::GemfileParser::DependencyEdge.new(name: "testing", requirement: Gem::Requirement.new(requirement))
+      [limits.limits_of("query", "4.0.0", [edge], ["ruby"], published: true).map(&:to_a), limits.fix_for("query", "3.0.0", ["ruby"], "3.3").version.to_s]
+    end
+
+    expect(query.call(%w[rails actionpack], "~> 1.0")).to eq([[["testing ~> 1.0", "Rails 8.0", false]], "4.2.0"])
+    expect(query.call(%w[rails actionpack], ">= 1")).to eq([[], "4.2.0"])
+    expect(query.call([], "~> 1.0")).to eq([[], "4.0.0"])
+  end
+
   it "names a version that needs a newer Ruby than the project has" do
     expect(fix_for(rails: "8.1")).to eq("newer_ruby 1.2.0 >= 3.4")
     expect(fix_for(rails: "8.1", ruby: "3.3")).to eq("newer_ruby 1.2.0 >= 3.4")

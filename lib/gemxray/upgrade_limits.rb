@@ -18,10 +18,12 @@ module GemXray
     # +kind+ is :update, :source, :newest_source, :windows, :older, :newer_ruby, :none, or :unknown.
     Fix = Struct.new(:kind, :version, :needed_ruby)
 
-    def initialize(http:, ruby: nil, rails: nil)
+    # +rails_gems+ are the gems of Rails that the project uses.
+    def initialize(http:, ruby: nil, rails: nil, rails_gems: [])
       @http = http
       @ruby = ruby
       @rails = rails
+      @rails_gems = rails_gems
       @releases = {}
       @requirements = {}
     end
@@ -32,7 +34,9 @@ module GemXray
       requirement = ruby_requirement(name, version, platforms) if ruby && published
       limits << Limit.new("Ruby #{text_of(requirement)}", "Ruby #{ruby}", below?(requirement, ruby)) if requirement
       limit = dependencies.find { |dependency| limits_rails?(name, dependency.name, dependency.requirement) }
-      limits << Limit.new("#{limit.name} #{text_of(limit.requirement)}", "Rails #{rails}", below?(limit.requirement, rails)) if limit
+      too_old = !limit.nil? && below?(limit.requirement, rails)
+      limit ||= dependencies.find { |dependency| rules_out_need_of_rails?(dependency.name, dependency.requirement) } unless RAILS_GEMS.include?(name)
+      limits << Limit.new("#{limit.name} #{text_of(limit.requirement)}", "Rails #{rails}", too_old) if limit
       limits
     end
 
@@ -96,7 +100,7 @@ module GemXray
 
     private
 
-    attr_reader :http, :ruby, :rails
+    attr_reader :http, :ruby, :rails, :rails_gems
 
     def versions_for_windows(releases, platforms, target)
       return [] unless platforms.include?(WINDOWS.first) && Gem::Version.new(target) >= Gem::Version.new("3.1")
@@ -143,6 +147,23 @@ module GemXray
       releases.reject { |release| release.version.prerelease? || rules_out_rails?(name, release) }
     end
 
+    # jquery-rails 4.0.1 allows railties 8.0, but not the version of rails-dom-testing that actionpack 8.0 requires.
+    def rules_out_need_of_rails?(dependency, requirement)
+      return false unless needs_of_rails.key?(dependency)
+
+      versions = releases_in_index(dependency).map(&:version)
+      versions.any? && versions.none? { |version| [requirement, *needs_of_rails[dependency]].all? { |needed| needed.satisfied_by?(version) } }
+    end
+
+    # The requirements of the newest version that the user can mean: { "rack" => [">= 2.2.4", ">= 3.0"] }
+    def needs_of_rails
+      @needs_of_rails ||= begin
+        version = newest_rails if rails
+        needs = version ? rails_gems.flat_map { |name| needs_of(name, version).to_a } : []
+        needs.group_by(&:first).except(*RAILS_GEMS).transform_values { |pairs| pairs.map(&:last) }
+      end
+    end
+
     # "x86_64-linux" and "x86_64-linux-gnu" are the same.
     def for_platforms(releases, platforms)
       wanted = platforms.map { |platform| cpu_and_system(platform) }
@@ -159,7 +180,9 @@ module GemXray
     end
 
     def rules_out_rails?(name, release)
-      release.dependencies.any? { |dependency, requirement| limits_rails?(name, dependency, requirement) }
+      release.dependencies.any? do |dependency, requirement|
+        limits_rails?(name, dependency, requirement) || (!RAILS_GEMS.include?(name) && rules_out_need_of_rails?(dependency, requirement))
+      end
     end
 
     def limits_rails?(name, dependency, requirement)

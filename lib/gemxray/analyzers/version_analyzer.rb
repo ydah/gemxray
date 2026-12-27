@@ -44,17 +44,18 @@ module GemXray
           return []
         end
 
-        limits = UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: config.rails_version)
+        locked = gemfile_parser.locked_versions
+        rails_gems = UpgradeLimits::RAILS_GEMS & locked.keys
+        limits = UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: config.rails_version, rails_gems: rails_gems)
         warnings << "RubyGems.org has no Rails #{config.rails_version}, so only the limits that gems declare in advance are known" if config.rails_version && limits.unknown_rails?
         # The other parser returns the versions that the user asks about.
         project = GemfileParser.new(gemfile_parser.gemfile_path, lockfile_path: gemfile_parser.lockfile_path)
         platforms = gemfile_parser.locked_platforms
         declared = gems.to_h { |gem_entry| [gem_entry.name, gem_entry] }
-        locked = gemfile_parser.locked_versions
         project_rails = locked.values_at(*UpgradeLimits::RAILS_GEMS).compact.first&.to_s
-        current = UpgradeLimits.new(http: http, ruby: project.ruby_version, rails: project_rails)
+        current = UpgradeLimits.new(http: http, ruby: project.ruby_version, rails: project_rails, rails_gems: rails_gems)
         # What Ruby needs has to work with the Rails that the project keeps.
-        wanted = config.rails_version ? limits : UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: project_rails)
+        wanted = config.rails_version ? limits : UpgradeLimits.new(http: http, ruby: config.ruby_version, rails: project_rails, rails_gems: rails_gems)
         tree = gemfile_parser.dependency_tree
         # One finding is enough for all gems that change together with Rails.
         locked = locked.except(*UpgradeLimits::RAILS_GEMS - ["rails"]) if locked.key?("rails")
