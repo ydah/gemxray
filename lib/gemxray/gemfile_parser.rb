@@ -98,8 +98,9 @@ module GemXray
     # Analyzers named in comments such as "# gemxray:ignore unused, redundant -- systemd starts it", for each gem.
     def ignored_analyzers
       files = [gemfile_path, *parse.filter_map(&:gemfile_path)].uniq
-      files.flat_map { |path| ignore_comments_in(path) }.each_with_object({}) do |(path, number, names), ignored|
+      files.flat_map { |path| ignore_comments_in(path) }.each_with_object({}) do |(path, number, names, sets_ruby), ignored|
         gem_names = parse.select { |entry| (entry.gemfile_path || gemfile_path) == path && entry.line_range&.cover?(number) }.map(&:name).uniq
+        gem_names << "ruby" if sets_ruby
         warn_about_comment(path, number) if gem_names.empty?
         gem_names.each { |gem_name| ignored[gem_name] = ignored.fetch(gem_name, []) | names }
       end
@@ -291,7 +292,7 @@ module GemXray
         next unless names
         raise Error, "#{location(path, index + 1)}: gemxray:ignore needs the names of analyzers, such as \"# gemxray:ignore unused\"" if names.empty?
 
-        [path, index + 1, names.split(",").map { |name| name.strip.to_sym }]
+        [path, index + 1, names.split(",").map { |name| name.strip.to_sym }, line.scrub.match?(/\A\s*ruby[\s(]/)]
       end
     end
 

@@ -152,6 +152,20 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(reported(advisories.merge("Gemfile" => %(ruby "~> 3.4"), "Gemfile.lock" => lockfile))).to eq([])
     end
 
+    it "can be left out with a comment" do
+      reported = lambda do |gemfile|
+        with_project(advisories.merge("Gemfile" => gemfile, "advisory-db/gems/rack/none" => "")) do |dir|
+          security = { enabled: true, advisory_db_path: File.join(dir, "advisory-db") }
+          report = GemXray::Scanner.new(build_config(dir, only: ["security"], security: security)).run
+          [report.results.map(&:gem_name), report.warnings.grep(/no effect/).size]
+        end
+      end
+
+      expect(reported.call(%(ruby "3.4.12" # gemxray:ignore security -- the image has the fixes\n))).to eq([[], 0])
+      expect(reported.call(%(ruby "3.4.12" # gemxray:ignore unused\n))).to eq([["ruby"], 0])
+      expect(reported.call(%(# gemxray:ignore security\nruby "3.4.12"\n))).to eq([["ruby"], 1])
+    end
+
     it "leaves the gems that come with it to the versions in the lockfile" do
       files = advisory("2026-1", ">= 3.4.10").merge(advisory_db_files(gem_name: "resolv", cve: "2026-1", patched_versions: [">= 0.6.2"]), ".ruby-version" => "3.4.9")
       lockfile = ->(name) { { "Gemfile.lock" => "GEM\n  specs:\n    #{name} (0.6.2)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  #{name}\n" } }
