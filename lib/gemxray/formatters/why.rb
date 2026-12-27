@@ -19,10 +19,11 @@ module GemXray
       attr_reader :explanation
 
       def heading
-        gem_entry = explanation.gem_entry
         path = explanation.installed_through
-        place = gem_entry.line_number ? Result::Location.new(gem_entry.gemfile_path, gem_entry.line_number).to_s : "Gemfile"
-        "#{gem_entry.name} is #{path ? "installed through #{path.join(' -> ')}" : "declared in #{place}"}"
+        return "#{explanation.gem_name} is installed through #{path.join(' -> ')}" if path
+
+        places = explanation.locations.empty? ? ["the Gemfile"] : explanation.locations.map(&:to_s).uniq
+        "#{explanation.gem_name} is declared in #{places.join(', ')}"
       end
 
       def usage_lines

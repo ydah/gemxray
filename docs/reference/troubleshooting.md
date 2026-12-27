@@ -24,6 +24,12 @@ overrides:
 
 If gemxray should have noticed, please [report it](https://github.com/ydah/gemxray/issues) with the name of the gem and the line that uses it.
 
+## A gem I do not use is not reported
+
+Run [`gemxray why`](../commands/#why) with the name of the gem. It shows the lines that count as usage, or another reason, such as a setting that skips the gem.
+
+A word in a list of names can count as well, because code can pass such a list to `require`. If none of the lines uses the gem, remove its entry from the Gemfile yourself.
+
 ## Results may be incomplete
 
 When a request fails, gemxray continues and prints a warning to standard error. The most common reason is the request limit of GitHub, which is 60 per hour without a token.

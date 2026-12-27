@@ -8,7 +8,7 @@ module GemXray
     TEST_PATTERN = %r{(?:\A|/)(?:spec|test|features)/}.freeze
 
     # +reason+ tells why the gem counts as used without a place in the code, and +finding+ is what the scan reports.
-    Explanation = Struct.new(:gem_entry, :usages, :reason, :finding, :installed_through, :needed_by, :ignored, :warnings, keyword_init: true)
+    Explanation = Struct.new(:gem_name, :locations, :usages, :reason, :finding, :installed_through, :needed_by, :ignored, :warnings, keyword_init: true)
     # +line+ is nil if the file itself is the sign, such as a Rakefile for rake.
     Usage = Struct.new(:path, :line, :text)
 
@@ -98,13 +98,18 @@ module GemXray
       finding = analyze(gems).find { |result| result.gem_name == gem_entry.name } if direct && reason.nil? && usages.empty?
 
       Explanation.new(
-        gem_entry: gem_entry, usages: usages, reason: reason, finding: finding, installed_through: path_to(gem_entry, gems),
+        gem_name: gem_entry.name, locations: gems.select { |entry| entry.name == gem_entry.name }.flat_map { |entry| locations_of(entry) },
+        usages: usages, reason: reason, finding: finding, installed_through: path_to(gem_entry, gems),
         needed_by: dependency_resolver.requirements_on(gem_entry.name),
         ignored: direct && (skipped?(gem_entry) || config.ignored_analyzers(gem_entry.name).include?(:unused))
       )
     end
 
     private
+
+    def locations_of(gem_entry)
+      build_result(gem_entry: gem_entry, type: :unused, severity: :info, detail: "").locations
+    end
 
     def look_at(files, lines: nil)
       @asset_references.select(files, lines)

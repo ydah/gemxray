@@ -92,6 +92,9 @@ RSpec.describe GemXray::UsageFinder do
     expect(why("rake")).to include("Not reported as unused, because gemxray knows it as a tool for development, which the code does not have to mention.")
     expect(why("rake", Rakefile: "task :a\n")).to include(/\ANot reported/, "Used by the code:", "  Rakefile")
     expect(why("gamma")).to include("Not reported as unused, because Jekyll and Nanoc load all gems of its group.")
+    expect(why("bootsnap", Gemfile: %(gem "bootsnap"\n), "Gemfile.lock": lock.gsub("alpha", "bootsnap"))).to include(
+      "Not reported as unused, because it does its work as soon as Bundler or Rails loads it, so the code does not have to mention it."
+    )
   end
 
   it "shows what unused reports, and that the settings hide it" do
@@ -104,6 +107,14 @@ RSpec.describe GemXray::UsageFinder do
   it "accepts gems that others install" do
     expect(why("omega", "a.rb": "puts 1\n")).to eq(["omega is installed through beta -> omega", "Your code does not use it.", "Needed by: beta (>= 1)"])
     expect(why("omega", "a.rb": "Omega.run\n")).to include("  a.rb:1: Omega.run")
+    # That Rails loads it does not mean that the code uses it.
+    expect(why("bootsnap", "a.rb": "puts 1\n", "Gemfile.lock": lock.gsub("omega", "bootsnap"))).to include("Your code does not use it.")
+  end
+
+  it "names all entries of the gem" do
+    entries = %(if ENV["NONE"]\n  gem "alpha", "~> 1"\nelse\n  gem "alpha"\nend\ngem "alpha", group: :test\n)
+
+    expect(why("alpha", Gemfile: entries).first).to eq("alpha is declared in Gemfile:4, Gemfile:2, Gemfile:6")
   end
 
   it "explains wrong names" do

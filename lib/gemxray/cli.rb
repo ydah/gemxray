@@ -210,7 +210,7 @@ module GemXray
         parser.banner = "Usage: gemxray why GEM [options]"
         project_options(parser, options)
       end
-      raise Error, "name a gem, such as: gemxray why rack" if names.empty?
+      raise Error, "name a gem, such as: gemxray why rack" if names.first.to_s.empty?
 
       scanner = Scanner.new(Config.load(options))
       explanation = scanner.explain(names.first)
