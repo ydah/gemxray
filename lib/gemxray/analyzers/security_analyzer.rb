@@ -234,9 +234,11 @@ module GemXray
 
       # The gem, and those that require exactly their own version of it.
       def released_together(names)
-        parents = names.flat_map do |name|
-          (dependency_resolver&.requirements_on(name) || {}).select { |parent, requirement| exact_version(requirement) == exact_version(gemfile_parser.resolved_version(parent)) }.keys
+        @same_version_parents ||= Hash.new do |all, name|
+          requirements = dependency_resolver&.requirements_on(name) || {}
+          all[name] = requirements.select { |parent, requirement| exact_version(requirement) == exact_version(gemfile_parser.resolved_version(parent)) }.keys
         end
+        parents = @same_version_parents.values_at(*names).flatten
         (parents - names).empty? ? names : released_together(names | parents)
       end
     end
