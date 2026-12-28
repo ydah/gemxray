@@ -268,9 +268,10 @@ module GemXray
         # Bundler only takes what is there.
         return "#{suggestion}; it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes" if gemfile_parser.from_git?(gem_entry)
         return "#{suggestion}; it is in a local directory, so change it there" if gemfile_parser.local?(gem_entry)
-        return "#{suggestion}: #{update_command(gem_entry, gems)}" if fix && limits.empty? && needs.empty?
+        dropped = dropped_by(gem_entry, version, fix, gems) if fix
+        return ["#{suggestion}: #{update_command(gem_entry, gems)}", dropped].compact.join("; ") if fix && limits.empty? && needs.empty?
 
-        [suggestion, *needs, limits_text(limits), partial_fix(gem_entry, requirements, version, known, gems), (acceptance_of(version, known) unless fix)].compact.join("; ")
+        [suggestion, *needs, limits_text(limits), dropped, partial_fix(gem_entry, requirements, version, known, gems), (acceptance_of(version, known) unless fix)].compact.join("; ")
       end
 
       # The gems of Rails need each other in the same version, which their limits tell already. One of them is enough for other gems.
@@ -280,6 +281,22 @@ module GemXray
         rails = UpgradeLimits::RAILS_GEMS
         unmet_needs(gem_entry, version, gems, rails.include?(gem_entry.name) ? rails : [])
           .uniq { |text| text[/needs (\S+)/, 1].then { |name| rails.include?(name) ? "rails" : name } }
+      end
+
+      # image_processing 2 no longer needs ruby-vips, so an update alone would remove that from the bundle, although Rails uses it.
+      def dropped_by(gem_entry, version, fix, gems)
+        name = gem_entry.name
+        # The gems of Rails take over dependencies from each other.
+        return if !gemfile_parser.from_rubygems_org?(gem_entry) || UpgradeLimits::RAILS_GEMS.include?(name)
+        return if upgrade_index.versions_meeting(name, Gem::Requirement.new(fix.to_s)).empty?
+
+        before, after = [version, fix].map { |item| upgrade_index.needs_of(name, Gem::Version.new(item)) }
+        gone = (before.keys - after.keys - gems.map(&:name)).select { |needed| dependency_resolver&.requirements_on(needed)&.keys == [name] }
+        return if gone.empty?
+
+        # Such as faraday-multipart, which faraday needs instead of multipart-post, and which needs that itself.
+        gone -= after.except(*before.keys).flat_map { |added, needed| upgrade_index.needs_of(added, upgrade_index.versions_meeting(added, needed).max).keys }
+        "#{fix} no longer installs #{gone.sort.join(' and ')}, so add what you still need to the Gemfile" if gone.any?
       end
 
       # What an update achieves that changes nothing else.

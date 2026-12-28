@@ -384,6 +384,30 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "names the gems that the fixed version no longer installs" do
+    specs = "    images (1.0.0)\n      magick\n      vips (>= 1)\n    magick (1.0.0)\n    vips (1.0.0)\n"
+    suggestion = lambda do |fixed, gemfile: "", more: "", others: {}|
+      lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n#{specs}#{more}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  images\n"
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "images"\n#{gemfile}), "Gemfile.lock" => lock }
+              .merge(advisory_db_files(gem_name: "images", patched_versions: [">= 2.0.0"]))
+      index = { "images" => "1.0.0 magick:>= 0,vips:>= 1|checksum:a\n2.0.0 #{fixed}|checksum:b\n", **others }
+      with_project(files) do |project_dir|
+        http = FakeHttp.new(index.transform_keys { |name| "https://index.rubygems.org/info/#{name}" })
+        analyzer, parser = build_security_analyzer(project_dir, http: http)
+        analyzer.analyze(parser.parse).first.suggestion[/vulnerabilities(.*)/, 1]
+      end
+    end
+    note = ": bundle update --conservative images; 2.0.0 no longer installs %s, so add what you still need to the Gemfile"
+
+    expect(suggestion.call("")).to eq(format(note, "magick and vips"))
+    expect(suggestion.call("magick:>= 0")).to eq(format(note, "vips"))
+    expect(suggestion.call("", gemfile: %(gem "vips"\n))).to eq(format(note, "magick"))
+    expect(suggestion.call("", more: "    web (1.0.0)\n      vips\n")).to eq(format(note, "magick"))
+    expect(suggestion.call("magick:>= 0,vips:>= 1")).to eq(": bundle update --conservative images")
+    # The new dependency installs one of them, too.
+    expect(suggestion.call("images-vips:>= 1", others: { "images-vips" => "1.0.0 vips:>= 1|checksum:c\n" })).to eq(format(note, "magick"))
+  end
+
   it "tells what keeps Bundler from reaching the fixed version" do
     lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    jobs (1.0.0)\n    store (6.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  jobs\n  store\n"
     suggestion = lambda do |store, needed|
