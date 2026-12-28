@@ -63,7 +63,8 @@ RSpec.describe GemXray::Editors::GithubPr do
   let(:today) { Time.now.strftime("%Y%m%d") }
 
   it "pushes a cleanup branch from the default branch of the remote and returns to the current branch" do
-    with_repository(default_branch: "trunk") do |pull_request, dir|
+    with_repository(default_branch: "trunk", github: { reviewers: ["someone"] }) do |pull_request, dir|
+      git(dir, "commit", "--allow-empty", "-m", "unfinished work")
       gh = stub_gh(pull_request, "https://example.test/pr/1\n")
 
       outcome = pull_request.create([result("one", 2), result("absent", 3)], bundle_install: false)
@@ -71,8 +72,10 @@ RSpec.describe GemXray::Editors::GithubPr do
       branch = "gemxray/cleanup-#{today}"
       expect(outcome).to include(branch: branch, pr_url: "https://example.test/pr/1")
       expect(git(dir, "show", "origin/#{branch}:Gemfile")).not_to include("one")
+      expect(git(dir, "log", "--format=%s", "origin/#{branch}")).to eq("chore: remove one from Gemfile\ninit")
       expect(git(dir, "branch", "--show-current")).to eq("feature")
       expect(gh.first).to include("trunk", "chore: remove one from Gemfile", "--label", "cleanup")
+      expect(gh.first.each_cons(2)).to include(["--reviewer", "someone"])
       expect(gh.first[gh.first.index("--body") + 1]).to include("one is unused").and(satisfy { |body| !body.include?("absent") })
     end
   end
@@ -152,6 +155,23 @@ RSpec.describe GemXray::Editors::GithubPr do
       expect { pull_request.create([result("one", 2)]) }.to raise_error(GemXray::Error, "bundle install failed")
       expect(git(dir, "status", "--short", "--branch")).to eq("## feature")
       expect(git(dir, "branch", "--list", "gemxray/*")).to eq("")
+    end
+  end
+
+  it "leaves the repository as it was when a hook refuses the commit" do
+    with_repository do |pull_request, dir|
+      git(dir, "config", "core.hooksPath", ".git/hooks")
+      File.write(File.join(dir, ".git/hooks/pre-commit"), "#!/bin/sh\necho refused >&2\nexit 1\n", perm: 0o755)
+
+      expect { pull_request.create([result("one", 2)], bundle_install: false) }.to raise_error(GemXray::Error, /git commit failed: refused/)
+      expect(git(dir, "status", "--short", "--branch")).to eq("## feature")
+      expect(git(dir, "branch", "--list", "gemxray/*")).to eq("")
+    end
+  end
+
+  it "says so when there is no repository" do
+    with_project("Gemfile" => "") do |dir|
+      expect { described_class.new(build_config(dir)).create([result("one", 2)]) }.to raise_error(GemXray::Error, /not a git repository/)
     end
   end
 
