@@ -215,6 +215,14 @@ module GemXray
       (lockfile_parser&.specs || []).group_by(&:name).transform_values { |specs| specs.map { |spec| spec.platform.to_s } }
     end
 
+    # The SHA-256 of the gems below "CHECKSUMS". Builds for single platforms have their own, so gems with such builds are left out.
+    def locked_checksums
+      return {} unless lockfile_parser
+
+      sums = Bundler.read_file(lockfile_path).scan(/^  (\S+) \((\S+)\) (?:\S+,)?sha256=(\h{64})\b/).to_h { |name, version, sum| [[name, version], sum] }
+      locked_platforms.select { |_name, platforms| platforms == ["ruby"] }.to_h { |name, _| [name, sums[[name, locked_versions[name].to_s]]] }.compact
+    end
+
     # Why the lockfile tells nothing about these gems, if so.
     def lockfile_problem(gems)
       return "there is no lockfile" unless File.exist?(lockfile_path)

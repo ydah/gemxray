@@ -157,7 +157,7 @@ Customers and security teams may ask for a list of everything that your applicat
 $ gemxray licenses --format cyclonedx > bom.json
 ```
 
-It always has all gems of the lockfile, with their versions, licenses, homepages, and dependencies on each other, so it needs a lockfile. Gems that only `development` and `test` need have the scope `excluded`, and the others `required`. Gems from GitHub point to the repository and the commit. Gems from private servers have no package URL, so that no tool takes them for gems with the same name on RubyGems.org. Ruby itself and libraries of the system are not in the list.
+It always has all gems of the lockfile, with their versions, licenses, homepages, and dependencies on each other, so it needs a lockfile. If the lockfile has `CHECKSUMS`, the list also has the SHA-256 of each gem, except for gems with builds for single platforms. Gems that only `development` and `test` need have the scope `excluded`, and the others `required`. Gems from GitHub point to the repository and the commit. Gems from private servers have no package URL, so that no tool takes them for gems with the same name on RubyGems.org. Ruby itself and libraries of the system are not in the list.
 
 ## init
 

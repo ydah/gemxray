@@ -758,9 +758,11 @@ RSpec.describe GemXray::CLI do
             helper
             shared
           helper (1.0)
+          helper (1.0-x86_64-linux)
 
       PLATFORMS
         ruby
+        x86_64-linux
 
       DEPENDENCIES
         direct
@@ -769,6 +771,13 @@ RSpec.describe GemXray::CLI do
         own!
         java_only
         tester
+
+      CHECKSUMS
+        direct (1.0) sha256=#{"a" * 64}
+        forked (2.0)
+        helper (1.0) sha256=#{"b" * 64}
+        helper (1.0-x86_64-linux) sha256=#{"c" * 64}
+        shared (1.4) sha256=#{"d" * 64}
     LOCK
     gemfile = <<~RUBY
       source "https://rubygems.org"
@@ -810,6 +819,7 @@ RSpec.describe GemXray::CLI do
         "shared" => [{ license: { id: "MIT" } }, { license: { name: "Our own terms" } }]
       )
       expect(components.filter_map { |name, component| name if component[:externalReferences] }).to eq(["direct"])
+      expect(components.transform_values { |component| component[:hashes] }.compact).to eq("direct" => [{ alg: "SHA-256", content: "a" * 64 }])
       expect(bom[:dependencies].to_h { |item| [item[:ref], item[:dependsOn]] }).to include(
         "project" => contain_exactly("direct@1.0", "forked@2.0", "in_house@1.0", "runtime@1.0", "tester@3.0"),
         "direct@1.0" => ["shared@1.5"], "tester@3.0" => contain_exactly("helper@1.0", "shared@1.5"), "shared@1.5" => []

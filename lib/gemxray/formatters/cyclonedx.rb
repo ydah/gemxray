@@ -15,6 +15,7 @@ module GemXray
       def initialize(gemfile_parser)
         @gemfile_parser = gemfile_parser
         @tree = gemfile_parser.dependency_tree
+        @checksums = gemfile_parser.locked_checksums
       end
 
       # Gems without a locked version are for other platforms, so they are not a part of the project.
@@ -54,6 +55,7 @@ module GemXray
         {
           type: "library", "bom-ref": reference, name: entry.name, version: version,
           scope: in_production ? "required" : "excluded",
+          hashes: ([{ alg: "SHA-256", content: @checksums[entry.name] }] if @checksums.key?(entry.name)),
           licenses: (licenses_of(entry.licenses) if entry.licenses.any?),
           purl: package_url(entry.name, version),
           externalReferences: ([{ type: "website", url: entry.homepage }] if entry.homepage.to_s.match?(URL_PATTERN))
