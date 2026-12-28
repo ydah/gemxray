@@ -2,18 +2,34 @@
 
 ## Unreleased
 
+### Before you upgrade
+
+- `scan --ci` may fail because of new `danger` findings: vulnerabilities in the version of Bundler below `BUNDLED WITH` in the lockfile, yanked versions of gems that you only have as dependencies of others, and vulnerabilities in a version of Ruby that gemxray did not find before. For Bundler, run `bundle update --bundler`.
+- `scan --ci --since` may fail for pull requests that passed before, because it now also reports what another version of a gem, Bundler, or Ruby brings in.
+- `scan --ci --strict` fails if the Gemfile has gems that the lockfile lacks, until you run `bundle install`.
+- A relative path in `security.advisory_db_path` starts from the directory of the project, like `scan_dirs`, and no longer from the directory where you run gemxray. If these are not the same for you, change the path.
+
+### Added
+
 - `licenses --format cyclonedx` writes a software bill of materials (SBOM) in the format CycloneDX 1.6, with the versions, licenses, checksums, and dependencies of all gems in the lockfile.
+- `security` reports known vulnerabilities in the version of Bundler that the lockfile names below `BUNDLED WITH`, because Bundler switches to that version.
+- `security` finds the version of Ruby in more places: in a `Dockerfile` that takes it from any `ARG` or a default, as in `FROM ruby:${VERSION}` or `FROM ruby:${RUBY_VERSION:-3.4.9}`, in a `Containerfile`, in `docker/`, `.docker/`, and `.dockerdev/`, and in a `mise.toml` with `ruby = { version = "3.4.9" }` or a list. Before, it left out Ruby there without a word.
+- `security` warns about gems that are in the Gemfile, but not in the lockfile, because it cannot check them for vulnerabilities. Before, it left them out without a word.
+- `deprecated` also finds yanked versions of gems that you only have as dependencies of others, because `bundle install` fails without them, too.
+- `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a `Dockerfile` with such a Ruby. Before, it only counted them as findings that are not shown.
+- `security.advisory_db_path` can start with `~`.
+
+### Fewer wrong findings
+
+- `unused` no longer reports a gem whose command only runs in a `Containerfile`, a `Dockerfile` in `docker/`, `.docker/`, or `.dockerdev/`, or as `bundle exec …` in more places: files such as `fly.toml`, `render.yaml`, and `app.json`, all files of CI services in directories such as `.buildkite/`, hooks in `.husky/`, `.githooks/`, and `.kamal/hooks/`, `.devcontainer/`, and shell scripts in `scripts/`, `docker/`, and `deploy/`.
+- `missing` no longer suggests to add a gem such as `csv` that you have just added to the Gemfile, but not yet installed.
+- `license` no longer says that a gem has no license information if it could not read the gem, for example without a network or for a private gem that is not installed. It says so, and suggests to run `bundle install`.
+
+### Fixed
+
 - `scan` no longer stops with a stack trace if the Gemfile has an invalid version, as in `gem "rack", "oops"`, and that gem has a known vulnerability. It reports the vulnerability, and still warns that the Gemfile could not be evaluated.
 - gemxray no longer stops with a stack trace at some mistakes in `.gemxray.yml`, such as a number as the name of a setting or a list for `gemfile_path`, and says what is wrong. Branches that look like numbers need quotes, as in `base_branch: "1.10"`, because YAML reads them as `1.1` otherwise.
-- `security` warns about gems that are in the Gemfile, but not in the lockfile, because it cannot check them for vulnerabilities. Before, it left them out without a word. With `--ci --strict`, the scan fails until you run `bundle install`.
-- `missing` no longer suggests to add a gem such as `csv` that you have just added to the Gemfile, but not yet installed.
-- `deprecated` also finds yanked versions of gems that you only have as dependencies of others, because `bundle install` fails without them, too. `scan --ci` may fail because of these new `danger` findings.
-- `security` reports known vulnerabilities in the version of Bundler that the lockfile names below `BUNDLED WITH`, because Bundler switches to that version. `scan --ci` may fail until you run `bundle update --bundler`.
-- `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a `Dockerfile` with such a Ruby. Before, it only counted them as findings that are not shown, so a pull request could pass with them.
-- `license` no longer says that a gem has no license information if it could not read the gem, for example without a network or for a private gem that is not installed. It says so, and suggests to run `bundle install`.
-- `security.advisory_db_path` can start with `~`, and a relative path starts from the directory of the project, like `scan_dirs`. Before, it started from the directory where you ran gemxray, so a scan with `--gemfile app/Gemfile` stopped with an error. If you wrote the path for that directory, change it.
-- `security` finds the version of Ruby in more places: in a `Dockerfile` that takes it from any `ARG` or a default, as in `FROM ruby:${VERSION}` or `FROM ruby:${RUBY_VERSION:-3.4.9}`, and in a `mise.toml` with `ruby = { version = "3.4.9" }` or a list. It also reads a `Containerfile`, and files in `docker/`, `.docker/`, and `.dockerdev/`. Before, it left out Ruby there without a word, so `scan --ci` may fail because of new findings.
-- `unused` no longer reports a gem whose command only runs in a `Containerfile`, a `Dockerfile` in `docker/`, `.docker/`, or `.dockerdev/`, or as `bundle exec …` in more places: files such as `fly.toml`, `render.yaml`, and `app.json`, all files of CI services in directories such as `.buildkite/`, hooks in `.husky/`, `.githooks/`, and `.kamal/hooks/`, `.devcontainer/`, and shell scripts in `scripts/`, `docker/`, and `deploy/`.
+- A scan with `--gemfile app/Gemfile` no longer stops with an error if `security.advisory_db_path` is a relative path.
 
 ## 0.7.0 (2026-12-27)
 
