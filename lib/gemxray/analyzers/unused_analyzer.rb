@@ -12,6 +12,9 @@ module GemXray
       # Plugins of these tools are loaded by the tool itself.
       DEV_TOOL_FAMILIES = /\A(?:capistrano|danger|guard|pronto|pry|rubocop|ruby-lsp|simplecov|spring|standard)(?:[-_]|\z)/.freeze
 
+      # Production has a use for these as well: tasks, consoles, sample data, deployment, and profiling.
+      DEPLOYED_TOOLS = /\A(?:(?:capistrano|pry)(?:[-_].*)?|faker|flamegraph|foreman|irb|kamal|listen|memory_profiler|racc|rake|rbs|rbtrace|ruby-prof|stackprof)\z/.freeze
+
       # Gems that these libraries load by themselves, without depending on them.
       OPTIONAL_BACKENDS = {
         "activerecord" => %w[mysql2 pg sqlite3 trilogy],
@@ -55,7 +58,7 @@ module GemXray
 
       def analyze(gems)
         unused = unused_in_gemfile(gems)
-        unused + only_in_tests(gems, unused) + unused_in_gemspecs(gems)
+        unused + only_for_development(gems, unused) + unused_in_gemspecs(gems)
       end
 
       protected
@@ -80,27 +83,38 @@ module GemXray
         end
       end
 
+      # A binstub or a file of settings mentions the tool, but only a Rakefile or other code needs it in production.
+      def idle_tool?(gem_entry)
+        return false if !known_dev_tool?(gem_entry.name) || gem_entry.name.match?(DEPLOYED_TOOLS) || skipped?(gem_entry)
+
+        constants = gem_metadata_resolver.constant_candidates_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        !code_snapshot.require_used?(require_candidates(gem_entry)) && !code_snapshot.constant_used?(constants)
+      end
+
       private
 
       attr_reader :asset_references
 
-      # What would be unused without the tests, although production installs it.
-      def only_in_tests(gems, unused)
-        return [] unless deployed?
-
-        outside_tests = code_snapshot.outside_tests
+      # What production installs, although only the tests or the developers need it.
+      def only_for_development(gems, unused)
+        outside_tests = code_snapshot.outside_tests if deployed?
         return [] unless outside_tests
 
-        deployed = gems.reject(&:development_group?)
-        found = with_code(outside_tests).unused_in_gemfile(deployed).to_h { |result| [result.gem_name, result] }
-        found = found.except(*unused.map(&:gem_name))
-        deployed.select { |gem_entry| found.key?(gem_entry.name) && !installed_by_others?(gem_entry, deployed) }.map do |gem_entry|
-          doubt = found[gem_entry.name].reasons.first.detail[/; verify manually .*/]
-          build_result(
-            gem_entry: gem_entry, type: :test_only, severity: :info, detail: "only the tests use it, but production installs it as well#{doubt}",
-            suggestion: "Consider moving this entry to the group test"
-          )
+        deployed = gems.select { |gem_entry| gem_entry.groups.empty? || gem_entry.groups.intersect?(%i[default production]) }
+        without_tests = with_code(outside_tests)
+        found = without_tests.unused_in_gemfile(deployed).to_h { |result| [result.gem_name, result] }.except(*unused.map(&:gem_name))
+        deployed.reject { |gem_entry| installed_by_others?(gem_entry, deployed) }.filter_map do |gem_entry|
+          if found.key?(gem_entry.name)
+            doubt = found[gem_entry.name].reasons.first.detail[/; verify manually .*/]
+            misplaced(gem_entry, "only the tests use it, but production installs it as well#{doubt}", "group test")
+          elsif without_tests.idle_tool?(gem_entry)
+            misplaced(gem_entry, "it is a tool for development, but production installs it as well", "groups development and test")
+          end
         end
+      end
+
+      def misplaced(gem_entry, detail, groups)
+        build_result(gem_entry: gem_entry, type: :development_only, severity: :info, detail: detail, suggestion: "Consider moving this entry to the #{groups}")
       end
 
       # Keeps the asset references, because reading them again takes a while. The rest depends on the gems.

@@ -35,7 +35,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   describe "#analyze" do
-    describe "gems that only the tests use" do
+    describe "gems that only development needs" do
       def scan(gemfile, **files)
         names = %w[fetch paint wire]
         lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    fetch (1.0.0)\n      wire\n    paint (1.0.0)\n    wire (1.0.0)\n\n" \
@@ -49,7 +49,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         results = scan(%(gem "fetch"\ngem "paint"\n), "lib/app.rb": "Fetch.get\n", "spec/app_spec.rb": "Fetch.get(Paint)\n")
 
         expect(results.map(&:gem_name)).to eq(["paint"])
-        expect(results.first).to have_attributes(severity: :info, type_label: "test-only", gemfile_line: 2, cleanup_candidate?: false,
+        expect(results.first).to have_attributes(severity: :info, type_label: "development-only", gemfile_line: 2, cleanup_candidate?: false,
                                                  suggestion: "Consider moving this entry to the group test")
         expect(results.first.reasons.map(&:detail)).to eq(["only the tests use it, but production installs it as well"])
       end
@@ -58,7 +58,20 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         test = { "lib/app.rb": "Fetch.get\n", "spec/app_spec.rb": "Paint.new(Wire)\n" }
 
         expect(scan(%(gem "fetch"\ngem "wire"\ngem "paint", group: :test\n), **test)).to be_empty
+        expect(scan(%(gem "fetch"\ngem "paint", group: :ci\n), **test)).to be_empty
+        expect(scan(%(gem "fetch"\ngem "paint", groups: %i[production test]\n), **test).map(&:gem_name)).to eq(["paint"])
         expect(scan(%(gem "fetch"\ngem "paint" # gemxray:ignore unused\n), **test)).to be_empty
+      end
+
+      it "reports tools for development, even if only their binstub or settings mention them" do
+        tools = %(gem "brakeman"\ngem "rake"\ngem "pry-rails"\ngem "reek", group: :development\n)
+        results = scan(tools, "bin/brakeman": %(#!/usr/bin/env ruby\nload Gem.bin_path("brakeman", "brakeman")\n))
+
+        expect(results.map { |result| [result.gem_name, result.severity, result.suggestion] }).to eq(
+          [["brakeman", :info, "Consider moving this entry to the groups development and test"]]
+        )
+        expect(results.first.reasons.map(&:detail)).to eq(["it is a tool for development, but production installs it as well"])
+        expect(scan(tools, Rakefile: %(require "brakeman"\n))).to be_empty
       end
 
       it "takes a directory of the application such as app/features for what it is" do

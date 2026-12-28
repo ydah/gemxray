@@ -37,17 +37,19 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 
 Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. Rails makes these available, but your application has to load them. gemxray therefore reports such a gem when no file of the project mentions its assets, for example with `//= require select2`, `@import "select2"`, or `image_tag "select2.png"`.
 
-Well-known development tools, such as rspec, rubocop, and their plugins, are never reported.
+Well-known development tools, such as rspec, rubocop, and their plugins, are never reported as unused.
 
 In an application, which has a directory `app` or a file `config.ru` but no gemspec, gemxray also looks for gems that only the files in `spec`, `test`, and `features` use, although production installs them:
 
 ```text
-[INFO] webmock (test-only) Gemfile:4
+[INFO] webmock (development-only) Gemfile:4
   └─ only the tests use it, but production installs it as well
   → Consider moving this entry to the group test
 ```
 
-These findings are always `info`, and `clean` and `pr` do not move the entry.
+The same goes for well-known development tools, such as rubocop and brakeman, unless a Rakefile or other code of the application loads them. gemxray leaves out tools that production often has a use for, such as rake, kamal, pry, and profilers.
+
+These findings are always `info`, and `clean` and `pr` do not move the entry. gemxray does not know which groups you install, so it only looks at gems without a group and at those in `production`.
 
 If your project is a gem, gemxray also checks the dependencies that its gemspec declares, because everyone who installs your gem gets them:
 
