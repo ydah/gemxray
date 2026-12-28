@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 RSpec.describe GemXray::Formatters::Github do
-  def render(*results)
+  def render(*results, gemfile_path: File.join(Dir.pwd, "apps/web/Gemfile"))
     report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results)
-    described_class.new(gemfile_path: File.join(Dir.pwd, "apps/web/Gemfile")).render(report)
+    described_class.new(gemfile_path: gemfile_path).render(report)
   end
 
   def result(severity:, detail:, **attributes)
@@ -28,6 +28,8 @@ RSpec.describe GemXray::Formatters::Github do
 
     expect(place.call(File.join(Dir.pwd, "shared/Gemfile.common"))).to eq("file=shared/Gemfile.common,line=3,endLine=3")
     expect(place.call(File.expand_path("../Gemfile.common", Dir.pwd))).to eq("file=apps/web/Gemfile")
+    outside = render(result(severity: :info, detail: "x", gemfile_line: 3), gemfile_path: File.expand_path("../Gemfile", Dir.pwd))
+    expect(outside).to include("/Gemfile,line=3,")
   end
 
   it "maps severities and leaves out unknown lines" do

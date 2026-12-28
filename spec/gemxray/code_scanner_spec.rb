@@ -192,11 +192,13 @@ RSpec.describe GemXray::CodeScanner do
     end
 
     it "notes directories that are only linked to the project" do
-      with_project("shared/a.rb" => "", "app/Gemfile" => "", "app/lib/b.rb" => "") do |dir|
-        links = [["#{dir}/shared", "#{dir}/app/shared"], ["#{dir}/app/lib", "#{dir}/app/same"]]
+      with_project("shared/a.rb" => "", ".hidden/a.rb" => "Hidden", "app/Gemfile" => "", "app/lib/b.rb" => "") do |dir|
+        links = [["#{dir}/shared", "#{dir}/app/shared"], ["#{dir}/.hidden", "#{dir}/app/hidden"], ["#{dir}/app/lib", "#{dir}/app/same"]]
         links.each { |target, link| File.symlink(target, link) }
+        snapshot = described_class.new(build_config("#{dir}/app")).scan
 
-        expect(described_class.new(build_config("#{dir}/app")).scan.unreadable).to eq(["#{dir}/app/shared"])
+        expect(snapshot.unreadable).to contain_exactly("#{dir}/app/shared", "#{dir}/app/hidden")
+        expect(snapshot.constants).to be_empty
       rescue NotImplementedError, Errno::EACCES
         skip "Windows needs a permission for links"
       end

@@ -780,14 +780,19 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(suggestion.call(">= 2")).to end_with("without known vulnerabilities: bundle update --conservative rack")
     end
 
-    it "prefers a fixed version that the requirements allow" do
-      result = nil
+    it "prefers a fixed version that the requirements allow, or else the lowest" do
       files = advisory_db_files(gem_name: "rack", patched_versions: ["~> 2.0.9", ">= 2.1.1"])
-      with_project(files.merge("Gemfile" => %(gem "rack", "!= 2.0.9"\n), "Gemfile.lock" => "GEM\n  specs:\n    rack (2.0.8)\n")) do |dir|
-        analyzer, parser = build_security_analyzer(dir)
-        result = analyzer.analyze(parser.parse).first
+      suggestion = lambda do |gemfile, specs|
+        with_project(files.merge("Gemfile" => gemfile, "Gemfile.lock" => "GEM\n  specs:\n#{specs}")) do |dir|
+          analyzer, parser = build_security_analyzer(dir)
+          analyzer.analyze(parser.parse).first.suggestion
+        end
       end
-      expect(result.suggestion).to eq("Update rack to 2.1.1, the lowest listed version without known vulnerabilities: bundle update --conservative rack")
+
+      expect(suggestion.call(%(gem "rack", "!= 2.0.9"\n), "    rack (2.0.8)\n"))
+        .to eq("Update rack to 2.1.1, the lowest listed version without known vulnerabilities: bundle update --conservative rack")
+      expect(suggestion.call(%(gem "a"\ngem "rack", "2.0.8"\n), "    a (1.0)\n      rack (!= 2.0.9)\n    rack (2.0.8)\n"))
+        .to start_with("Update rack to 2.0.9, the lowest listed version")
     end
 
     it "considers the overrides of Bundler" do

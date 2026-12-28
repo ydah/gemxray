@@ -42,6 +42,8 @@ RSpec.describe GemXray::LicenseFile do
     expect(names.call("#{mit}\n#{'word ' * 9}")).to eq([])
     expect(names.call(mit.delete_suffix(mit[/(?:\S+\s+){8}\z/]))).to eq(["MIT"])
     expect(names.call(mit.delete_suffix(mit[/(?:\S+\s+){9}\z/]))).to eq([])
+    # Missing words do not make up for others.
+    expect(names.call("#{mit.delete_suffix(mit[/(?:\S+\s+){3}\z/])}\n#{'word ' * 9}")).to eq([])
   end
 
   it "leaves out texts that limit their use" do
