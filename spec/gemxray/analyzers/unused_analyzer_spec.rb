@@ -134,6 +134,14 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(scan(%w[fetch paint], "def tidy = 1\n", "tidy.gemspec": gemspec).map(&:gem_name)).to eq(["fetch"])
       end
 
+      it "suggests a development dependency if only the tests use the gem" do
+        result, *others = scan(%w[fetch paint], "def tidy = Fetch.get\n", "spec/tidy_spec.rb": "Paint.new\n")
+
+        expect(others).to be_empty
+        expect(result).to have_attributes(gem_name: "paint", severity: :warning, type_label: "unused-dependency", suggestion: start_with("Consider making it a development dependency in tidy.gemspec"))
+        expect(result.reasons.first.detail).to eq("tidy.gemspec declares it, but only the tests use it")
+      end
+
       it "passes over gems that are in the Gemfile as well, and has doubts about what Rails loads" do
         expect(scan(%w[fetch paint], "def tidy = Fetch.get\n", Gemfile: %(gemspec\ngem "paint"\n))).to be_empty
 
@@ -730,6 +738,21 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(results.first.severity).to eq(:warning)
         expect(results.first.reasons.first.detail).to include("plugin of puma")
       end
+    end
+
+    it "finds the commands of a gem that Ruby code runs, but not a gem with the name of another program" do
+      stub_installed_gems({ "paint" => { "paint.rb" => "module Paint\nend\n" } }, ["paint-it"])
+      found = lambda do |code|
+        with_project("Gemfile" => %(gem "paint"\n), "app.rb" => code) do |dir|
+          config = build_config(dir)
+          build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan).analyze([GemXray::GemEntry.new(name: "paint")]).empty?
+        end
+      end
+      used = [%(system("paint-it", path)), %(system "paint-it a.png"), %(sh "paint-it a.png"), %(IO.popen(["paint-it", path])), %(Open3.capture2e("paint-it")),
+              %(pid = spawn({ "A" => "1" }, "paint-it")), "x = `paint-it a.png`", "x = %x(paint-it a.png)"]
+
+      expect(used.reject(&found)).to be_empty
+      expect([%(system("paint a.png")), %(puts "paint-it"), %(# system("paint-it"))].select(&found)).to be_empty
     end
 
     it "finds usage through the files and executables that the gem ships" do

@@ -30,6 +30,7 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 - the kind of database in a URL such as `DATABASE_URL=postgres://localhost/app`, also in `.env*` files, for `pg`, `mysql2`, `sqlite3`, `tiny_tds`, and `trilogy`
 - the gem's name or its commands in files such as `config/*.yml`, `bin/*`, `Procfile`, `Dockerfile`, `_config.yml`, `config.rb`, and CI workflows
 - a dependency in a gemspec of the project, for an entry in the Gemfile
+- Ruby code that runs one of its commands, such as `system("asciidoctor", path)`
 - a command such as `bundle exec erblint` in `package.json` or a `Makefile`
 - a symbol in a setting, such as `queue_adapter = :sneakers`, or an RSpec matcher that the gem defines
 - a Railtie, which makes Rails load the gem, if your project has Rails or the gem also extends other code
@@ -59,7 +60,7 @@ If your project is a gem, gemxray also checks the dependencies that its gemspec 
   → Consider removing the dependency from widget.gemspec, so that those who install your gem do not get it
 ```
 
-These findings are at most a `warning`, and `info` if there is a reason to doubt them. `clean` and `pr` never edit a gemspec. gemxray leaves out dependencies that another one installs anyway, because they often limit its version, and gems without a method of their own, because these only bundle others.
+A dependency that only the tests use is reported as well, because it can be a development dependency. These findings are at most a `warning`, and `info` if there is a reason to doubt them. `clean` and `pr` never edit a gemspec. gemxray leaves out dependencies that another one installs anyway, because they often limit its version, and gems without a method of their own, because these only bundle others.
 
 **Severity.** A finding is `danger` when gemxray found no sign of use and no reason to doubt that. It is `warning` when the gem is in a development or test group, or when the gem may work without leaving a trace. The report then says "verify manually because", followed by the reason. For example, the gem may be a plugin of another gem, another gem may need it without declaring it, your code may use a gem that only this one installs, a Git submodule may not be checked out, or a part of the code or another gem could not be read. It is `info` when the entry limits the version of another gem's dependency or points it to a fork, for example `gem "rexml", ">= 3.4.2"` to rule out a vulnerable version.
 

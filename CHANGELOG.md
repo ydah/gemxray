@@ -55,7 +55,7 @@
 - `security` shows the CVSS score of each vulnerability, such as `CVSS 9.8 critical`, and lists the most severe ones first. JSON and YAML reports have the score as `cvss`.
 - `--format gitlab` prints a Code Quality report, which GitLab shows in merge requests.
 - In an application, `unused` reports gems that only the tests use and tools such as `rubocop` if production installs them as well, as the new type `development_only`.
-- If your project is a gem, `unused` reports dependencies in its gemspec that the code does not use, as the new type `unused_dependency`. Everyone who installs your gem gets them.
+- If your project is a gem, `unused` reports dependencies in its gemspec that the code does not use, or that only the tests use, as the new type `unused_dependency`. Everyone who installs your gem gets them.
 - `--format junit` prints the findings as test results, which CircleCI, Jenkins, and others show.
 - `--format sarif` prints a report that GitHub code scanning and other tools can import.
 - `licenses --format csv` prints the list for a spreadsheet.
@@ -95,6 +95,7 @@
 - by a symbol in a setting, such as `config.active_job.queue_adapter = :sneakers` in `config/environments/production.rb`
 - by the name of a Faraday extension: `request :retry` for `faraday-retry`, `adapter :typhoeus` for `faraday-typhoeus`
 - by a database adapter, such as `establish_connection(adapter: "sqlite3")`, `Sequel.connect("sqlite://app.db")`, `DATABASE_URL=postgres://localhost/app` in `.env` or `compose.yml`, or `config/docker/database.yml`, also for gems such as `activerecord-postgis-adapter` and JDBC gems such as `activerecord-jdbcsqlite3-adapter`
+- by Ruby code that runs a command of the gem, such as `system("asciidoctor", path)`
 - by a command in `package.json`, `Makefile`, `Justfile`, and similar files, such as `bundle exec erblint`, and `i18n-js` also by its npm package
 - by a call in a template, such as `<%= active_link_to "Home", root_path %>` or `%li= gravatar_image_tag email`
 - by a method: `has_one_time_password` for `active_model_otp`, `import` for `activerecord-import`, `amoeba` for `amoeba`, `two_factor_authenticatable` for `devise-two-factor`, `semantic_form_for` for `formtastic`, `gon` for `gon`, `median` for `active_median`, `nested_form_for` for `nested_form`, `MultiJson.use :oj` for `oj`, `page_entries_info` and `paginates_per` for `kaminari`, `positioned` for `positioning`, `svg IO.read(path)` for `prawn-svg`, `ransack` and `sort_link` for `ransack`, `content_tag_for` and `div_for` for `record_tag_helper`, `localized` for `route_translator`, `save_and_open_page` for `launchy`, `respond_with` for `responders`, `safely` for `safely_block`, `state_machine` for `state_machines-activerecord`, `stubs` for `mocha`, `to_ascii` for `unidecoder`, and `translates` for `globalize` and `json_translate`

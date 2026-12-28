@@ -221,6 +221,9 @@ module GemXray
     # "ruby -rjwt app.rb", Gem.loaded_specs["jwt"], and Gem::Specification.find_by_name("jwt")
     # Other commands have an option "-r" as well. They end where another command can start.
     COMMAND_REQUIRE_PATTERN = %r{(?<![\w-])(?:cp|scp|rsync|rm|grep|egrep|rg|zip|diff|chmod|chown)[ \t](?:(?!\bruby\b|\$\()[^\n;|&"'`])*|[\s"'=]-r[ "',]*([a-z][\w/-]*)}.freeze
+    # The program that Ruby code runs: system("sass a.scss"), IO.popen(["sass", path]), and spawn({ "A" => "1" }, "sass").
+    PROGRAM_PATTERN = /\b(?:system|exec|spawn|sh|run|capture2e?|capture3|popen(?:2e?|3)?)[ (]+(?:\{[^}\n]*\},[ ]*)?\[?["']([a-z][\w.-]*)/.freeze
+    SHELL_PATTERN = /(?:`|%x[({\[])([a-z][\w.-]*)/.freeze
     GEM_LOOKUP_PATTERN = /\b(?:loaded_specs(?:\[|&?\.\w+\??[ (]+)|find_by_name[ (]+|rubygems\.find_name[ (]+)["']([\w.-]+)["']/.freeze
     CONSTANT_PATTERN = /\b(?:[A-Z][A-Za-z0-9_]*)(?:::[A-Z][A-Za-z0-9_]*)*\b/.freeze
     # Calls at the start of a line, such as class-level declarations, calls with a receiver, and calls in templates,
@@ -270,7 +273,7 @@ module GemXray
                   :methods_by_file
 
       def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, method_names: Set.new,
-                     matchers: Set.new, require_locations: [], unreadable: [], constants_by_file: {}, methods_by_file: {}, outside_tests: nil)
+                     matchers: Set.new, require_locations: [], unreadable: [], constants_by_file: {}, methods_by_file: {}, outside_tests: nil, programs: Set.new)
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
@@ -282,6 +285,7 @@ module GemXray
         @constants_by_file = constants_by_file
         @methods_by_file = methods_by_file
         @outside_tests = outside_tests
+        @programs = programs
         @require_locations = require_locations
         @require_index = expand_prefixes(requires, "/").to_set
         @constant_index = constant_index
@@ -325,6 +329,11 @@ module GemXray
         # Names of a single word, such as "form", are part of many methods.
         prefix = "#{name}_"
         name.include?("_") && @sorted_method_names.bsearch { |method_name| method_name >= prefix }.to_s.start_with?(prefix)
+      end
+
+      # Not for the name of a gem, because "git" is a program that does not come from the gem git.
+      def runs?(executable)
+        mentioned?(executable) || @programs.include?(executable)
       end
 
       def dependency_used?(gem_name)
@@ -408,6 +417,7 @@ module GemXray
         mentions: collect(payloads, :mentions).merge(mentions),
         method_names: collect(payloads, :method_names),
         matchers: collect(payloads, :matchers),
+        programs: collect(payloads, :programs),
         files: files,
         require_locations: require_locations(payloads),
         constants_by_file: payloads.to_h { |payload| [payload.fetch(:path), payload.fetch(:constants)] },
@@ -575,6 +585,7 @@ module GemXray
         standalone: standalone,
         method_names: content.scan(METHOD_PATTERN).flatten.uniq,
         matchers: ruby_file?(path) ? content.scan(MATCHER_PATTERN).flatten.uniq - STANDARD_MATCHERS : [],
+        programs: ruby_file?(path) ? programs_in(content) : [],
         requires: extract_requires(content),
         listed_requires: path == config.gemfile_path ? [] : listed_requires_in(content),
         # Most files share their constants, and Marshal writes the same object only once.
@@ -658,6 +669,11 @@ module GemXray
 
     def commands_in(content)
       (content.include?("bundle") ? content.scan(BUNDLE_EXEC_PATTERN).flatten : []) + (content.include?("-r") ? required_by_commands(content) : [])
+    end
+
+    def programs_in(content)
+      in_shell = content.include?("`") || content.include?("%x") ? content.scan(SHELL_PATTERN) : []
+      (content.scan(PROGRAM_PATTERN) + in_shell).flatten.uniq
     end
 
     # "-rnet/ftp/list" is for net-ftp-list, and "-rbundler/setup" is for bundler.

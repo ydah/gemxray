@@ -91,6 +91,28 @@ module GemXray
         !code_snapshot.require_used?(require_candidates(gem_entry)) && !code_snapshot.constant_used?(constants)
       end
 
+      def unused_dependency(gem_entry, kept, declared, gems, only_in_tests:)
+        # It may limit the version of what another dependency installs.
+        return if kept.include?(gem_entry.name)
+
+        blind_spot = needed_dependency(gem_entry, kept) ||
+                     ("Rails applications may load it on their own" if autoloaded_gem?(gem_entry)) ||
+                     usage_blind_spot(gem_entry, gems + declared - [gem_entry], installed_anyway: false)
+        gemspec = File.basename(gem_entry.gemfile_path)
+        detail = only_in_tests ? with_doubt("only the tests use it", blind_spot) : detail_for(gem_entry, blind_spot)
+        change = only_in_tests ? "making it a development dependency in" : "removing the dependency from"
+        build_result(
+          gem_entry: gem_entry, type: :unused_dependency, severity: blind_spot ? :info : :warning,
+          detail: "#{gemspec} declares it, but #{detail}",
+          suggestion: "Consider #{change} #{gemspec}, so that those who install your gem do not get it"
+        )
+      end
+
+      # Bundler loads entries of the Gemfile, but not the dependencies of a gemspec, so only this counts for them.
+      def used_by_code?(gem_entry, gems)
+        used_directly?(gem_entry) || uses_assets?(gem_entry) || used_through_component?(gem_entry.name, gems)
+      end
+
       private
 
       attr_reader :asset_references
@@ -136,13 +158,15 @@ module GemXray
         gemfile_parser.runtime_dependencies.group_by(&:gemfile_path).flat_map do |path, declared|
           next [] if only_bundles_others?(File.dirname(path))
 
+          # What only the tests use belongs to the development dependencies.
+          without_tests = with_code(code_snapshot.outside_tests || code_snapshot)
           unused = concurrent_filter_map(declared) do |gem_entry|
             next if gems.any? { |other| other.name == gem_entry.name } || skipped?(gem_entry) || known_dev_tool?(gem_entry.name)
 
-            gem_entry unless used_by_code?(gem_entry, gems)
+            gem_entry unless without_tests.used_by_code?(gem_entry, gems)
           end
           kept = dependency_resolver ? dependency_resolver.installed_by((declared - unused).map(&:name)) : []
-          concurrent_filter_map(unused) { |gem_entry| unused_dependency(gem_entry, kept, declared, gems) }
+          concurrent_filter_map(unused) { |gem_entry| without_tests.unused_dependency(gem_entry, kept, declared, gems, only_in_tests: used_by_code?(gem_entry, gems)) }
         end
       end
 
@@ -152,21 +176,6 @@ module GemXray
           path = File.join(directory, file)
           File.file?(path) && File.basename(file) != "version.rb" && File.read(path, encoding: "utf-8").scrub.match?(/^\s*def\b/)
         end
-      end
-
-      def unused_dependency(gem_entry, kept, declared, gems)
-        # It may limit the version of what another dependency installs.
-        return if kept.include?(gem_entry.name)
-
-        blind_spot = needed_dependency(gem_entry, kept) ||
-                     ("Rails applications may load it on their own" if autoloaded_gem?(gem_entry)) ||
-                     usage_blind_spot(gem_entry, gems + declared - [gem_entry], installed_anyway: false)
-        gemspec = File.basename(gem_entry.gemfile_path)
-        build_result(
-          gem_entry: gem_entry, type: :unused_dependency, severity: blind_spot ? :info : :warning,
-          detail: "#{gemspec} declares it, but #{detail_for(gem_entry, blind_spot)}",
-          suggestion: "Consider removing the dependency from #{gemspec}, so that those who install your gem do not get it"
-        )
       end
 
       # Like for redundant gems, a version or source for a dependency of another gem is probably there on purpose.
@@ -304,6 +313,10 @@ module GemXray
                  else
                    "no require or constant reference was found in the scanned code"
                  end
+        with_doubt(detail, blind_spot)
+      end
+
+      def with_doubt(detail, blind_spot)
         blind_spot ? "#{detail}; verify manually because #{blind_spot}" : detail
       end
 
@@ -317,11 +330,6 @@ module GemXray
           used_by_code?(gem_entry, gems) ||
           (autoloaded_gem?(gem_entry) && unused_assets(gem_entry).empty?) ||
           loads_railtie?(gem_entry, gems)
-      end
-
-      # Bundler loads entries of the Gemfile, but not the dependencies of a gemspec, so only this counts for them.
-      def used_by_code?(gem_entry, gems)
-        used_directly?(gem_entry) || uses_assets?(gem_entry) || used_through_component?(gem_entry.name, gems)
       end
 
       # Rails makes the assets of these gems available, but an application has to load them.

@@ -56,7 +56,7 @@ module GemXray
         code_snapshot.constant_used?(constants + validators) ||
           code_snapshot.method_names.intersect?(methods.to_set) ||
           code_snapshot.matchers.intersect?(gem_metadata_resolver.methods_of(gem_name, version_requirement: version).to_set) ||
-          executables.any? { |name| code_snapshot.mentioned?(name) } ||
+          executables.any? { |name| code_snapshot.runs?(name) } ||
           code_snapshot.requires.intersect?(
             gem_metadata_resolver.require_paths_for(gem_name, version_requirement: version).to_set
           )
