@@ -67,7 +67,10 @@ module GemXray
       end
 
       def finding_lines
-        return explanation.finding.reasons.map { |reason| "Unused: #{reason.detail}" } if explanation.finding
+        if explanation.finding
+          label = explanation.finding.type_label == "development-only" ? "In the wrong group" : "Unused"
+          return explanation.finding.reasons.map { |reason| "#{label}: #{reason.detail}" }
+        end
 
         "Your code does not use it." if explanation.usages.empty? && explanation.reason.nil?
       end

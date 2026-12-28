@@ -88,6 +88,19 @@ RSpec.describe GemXray::UsageFinder do
     expect(why("delta", **files)).to eq(["delta is declared in Gemfile:5", "Used by the code:", "  app/assets/application.js:2: //= require delta/picker"])
   end
 
+  it "tells that production installs a gem that only development needs" do
+    lock = "GEM\n  specs:\n    brakeman (1.0.0)\n    paint (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  brakeman\n  paint\n"
+    files = { Gemfile: %(gem "paint"\ngem "brakeman"\n), "Gemfile.lock": lock, "config.ru": "run App\n", "test/app_test.rb": "Paint.new\n" }
+    stub_installed_gems({ "paint" => { "paint.rb" => "module Paint\nend\n" }, "brakeman" => { "brakeman.rb" => "module Brakeman\nend\n" } })
+
+    expect(why("paint", **files)).to eq(
+      ["paint is declared in Gemfile:1", "Used by the code:", "  test/app_test.rb:1: Paint.new",
+       "In the wrong group: only the tests use it, but production installs it as well"]
+    )
+    expect(why("paint", **files, "app.rb": "Paint.new\n")).not_to include(/wrong group/)
+    expect(why("brakeman", **files)).to include("In the wrong group: it is a tool for development, but production installs it as well")
+  end
+
   it "names the gemspec that declares a gem, and what unused says about it" do
     gemspec = %(Gem::Specification.new do |spec|\n  spec.name = "tidy"\n  spec.version = "1.0.0"\n  spec.add_dependency "paint"\nend\n)
     lock = "PATH\n  remote: .\n  specs:\n    tidy (1.0.0)\n      paint\n\nGEM\n  specs:\n    paint (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  tidy!\n"

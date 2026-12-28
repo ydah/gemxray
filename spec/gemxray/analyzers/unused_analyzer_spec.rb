@@ -37,10 +37,10 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   describe "#analyze" do
     describe "gems that only development needs" do
       def scan(gemfile, **files)
-        names = %w[fetch paint wire]
-        lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    fetch (1.0.0)\n      wire\n    paint (1.0.0)\n    wire (1.0.0)\n\n" \
-               "PLATFORMS\n  ruby\n\nDEPENDENCIES\n#{names.select { |name| gemfile.include?(name) }.map { |name| "  #{name}\n" }.join}"
-        stub_installed_gems(names.to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
+        names = %w[fetch fetch-paint paint wire]
+        lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    fetch (1.0.0)\n      wire\n    fetch-paint (1.0.0)\n    paint (1.0.0)\n    wire (1.0.0)\n\n" \
+               "PLATFORMS\n  ruby\n\nDEPENDENCIES\n#{names.select { |name| gemfile.include?(%("#{name}")) }.map { |name| "  #{name}\n" }.join}"
+        stub_installed_gems(names.to_h { |name| [name, { "#{name}.rb" => "module #{name.delete('-').capitalize}\nend\n" }] })
         files = { "Gemfile" => gemfile, "Gemfile.lock" => lock, "config.ru" => "run App\n" }.merge(files.transform_keys(&:to_s)).compact
         with_project(files) { |dir| GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results }
       end
@@ -72,10 +72,31 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         )
         expect(results.first.reasons.map(&:detail)).to eq(["it is a tool for development, but production installs it as well"])
         expect(scan(tools, Rakefile: %(require "brakeman"\n))).to be_empty
+        expect(scan(tools, "lib/tasks/check.rake": "task(:check) { Brakeman.run }\n")).to be_empty
+        expect(scan(tools, ".gemxray.yml": "whitelist: [brakeman]\n")).to be_empty
       end
 
       it "takes a directory of the application such as app/features for what it is" do
         expect(scan(%(gem "paint"\n), "app/features/colors.rb": "Paint.new\n")).to be_empty
+        expect(scan(%(gem "paint"\n), "config.ru": nil, "app/a.rb": "A = 1\n", "test/a_test.rb": "Paint.new\n").map(&:gem_name)).to eq(["paint"])
+      end
+
+      it "does not take shared code outside of the project for tests because of where it is" do
+        Dir.mktmpdir do |dir|
+          FileUtils.mkdir_p("#{dir}/test/shared")
+          File.write("#{dir}/test/shared/colors.rb", "Paint.new\n")
+
+          expect(scan(%(gem "paint"\n), ".gemxray.yml": "scan_dirs: ['#{dir}/test/shared']\n")).to be_empty
+        end
+      end
+
+      it "shows what speaks against it" do
+        result = scan(%(gem "fetch"\ngem "fetch-paint"\n), "lib/app.rb": "Fetch.get\n", "spec/app_spec.rb": %(require "fetch-paint"\n)).first
+
+        expect(result.gem_name).to eq("fetch-paint")
+        expect(result.reasons.first.detail).to eq(
+          "only the tests use it, but production installs it as well; verify manually because it looks like a plugin of fetch"
+        )
       end
 
       it "says nothing about projects that are not deployed" do
@@ -111,6 +132,13 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
                   %(  spec.add_dependency "paint" # gemxray:ignore unused -- for the console\nend\n)
 
         expect(scan(%w[fetch paint], "def tidy = 1\n", "tidy.gemspec": gemspec).map(&:gem_name)).to eq(["fetch"])
+      end
+
+      it "passes over gems that are in the Gemfile as well, and has doubts about what Rails loads" do
+        expect(scan(%w[fetch paint], "def tidy = Fetch.get\n", Gemfile: %(gemspec\ngem "paint"\n))).to be_empty
+
+        result = scan(%w[fetch propshaft], "def tidy = Fetch.get\n").first
+        expect([result.severity, result.reasons.first.detail]).to match([:info, end_with("verify manually because Rails applications may load it on their own")])
       end
 
       it "passes over limits for other dependencies, and gems that only bundle others" do

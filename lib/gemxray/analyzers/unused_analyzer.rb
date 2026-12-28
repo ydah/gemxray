@@ -117,15 +117,9 @@ module GemXray
         build_result(gem_entry: gem_entry, type: :development_only, severity: :info, detail: detail, suggestion: "Consider moving this entry to the #{groups}")
       end
 
-      # Keeps the asset references, because reading them again takes a while. The rest depends on the gems.
+      # Keeps what is known about the gems and the asset references, because finding it out takes a while.
       def with_code(snapshot)
-        dup.tap do |copy|
-          copy.instance_exec do
-            @code_snapshot = snapshot
-            @needs = {}
-            @uninspected_gems = nil
-          end
-        end
+        dup.tap { |copy| copy.instance_variable_set(:@code_snapshot, snapshot) }
       end
 
       # A Rails engine has a directory "app" as well, but its Gemfile is only for its developers.

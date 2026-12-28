@@ -107,7 +107,7 @@ Needed by: redis-actionpack (>= 4, < 6), sidekiq (>= 4.5.0, < 5)
 ```
 
 - The places are those that count for the [`unused`](../analyzers/#unused) analyzer, so both always agree. It shows the first line in each file, for up to 10 files. Files outside of tests come first.
-- If nothing uses the gem, you see the finding that `unused` reports for it.
+- If nothing uses the gem, or only development needs it although production installs it, you see the finding that `unused` reports for it.
 - Gems that are only installed because others need them work as well. The first line then shows what installs them.
 - `Needed by` lists the gems in the lockfile that depend on it.
 

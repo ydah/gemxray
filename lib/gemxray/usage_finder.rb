@@ -97,7 +97,9 @@ module GemXray
       look_at(nil)
       usages = @usage.call ? find_usages(gem_entry) : []
       look_at(nil)
-      finding = analyze(gems).find { |result| result.gem_name == gem_entry.name } if (direct || declared.any?) && reason.nil? && usages.empty?
+      # This looks at all gems, so it is left out if the code of the application uses the gem.
+      possible = (reason.nil? || known_dev_tool?(gem_entry.name)) && usages.all? { |usage| test?(usage.path) }
+      finding = analyze(gems).find { |result| result.gem_name == gem_entry.name } if (direct || declared.any?) && possible
 
       Explanation.new(
         gem_name: gem_entry.name, locations: (declared + gems.select { |entry| entry.name == gem_entry.name }).flat_map { |entry| locations_of(entry) },
@@ -133,8 +135,12 @@ module GemXray
     def find_usages(gem_entry)
       files = @scanner.files
       files |= @asset_references.files if assets_of(gem_entry).any?
-      tests, others = files.partition { |path| path.delete_prefix("#{config.project_root}/").match?(CodeScanner::TEST_PATTERN) }
+      tests, others = files.partition { |path| test?(path) }
       [others, tests].reduce([]) { |found, paths| found + files_with_usage(paths, MAX_USAGES + 1 - found.length) }.map { |path| usage_in(path, gem_entry.name) }
+    end
+
+    def test?(path)
+      path.delete_prefix("#{config.project_root}/").match?(CodeScanner::TEST_PATTERN)
     end
 
     def files_with_usage(files, limit)
