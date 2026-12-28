@@ -207,7 +207,7 @@ Names are compared loosely, so "The MIT License" matches `MIT`, and "Apache 2" m
 
 Reports a gem when one of these is true:
 
-- The locked version was yanked from RubyGems.org.
+- The locked version was yanked from RubyGems.org. This includes gems that you only have as dependencies of others.
 - The message that the installed gem prints after installation says that it is deprecated.
 - The README on GitHub announces the end of the project, for example with "This gem is deprecated" or "This project is no longer maintained". The report quotes the notice, which often names a replacement.
 - The gem ended and continues under another name, or another gem replaced it, such as `factory_girl` and `sentry-raven`. gemxray comes with a list of these gems and names the new one.

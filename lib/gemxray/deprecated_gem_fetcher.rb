@@ -87,15 +87,6 @@ module GemXray
       )
     end
 
-    private
-
-    attr_reader :check_readme, :http, :repository_finder
-
-    # Many of these gems never got a notice in their README.
-    def successors
-      @successors ||= YAML.safe_load_file(File.join(GemXray.root, "data", "successors.yml"))
-    end
-
     # The compact index lists every version that can be installed, so a missing one has been yanked.
     # It may also be newer than the index in the cache.
     def yanked?(gem_name, version)
@@ -104,6 +95,15 @@ module GemXray
         available = response.success? ? response.body.each_line.map { |line| line[/\A[^\s-]+/] }.compact : []
         available.any? && !available.include?(version.to_s)
       end
+    end
+
+    private
+
+    attr_reader :check_readme, :http, :repository_finder
+
+    # Many of these gems never got a notice in their README.
+    def successors
+      @successors ||= YAML.safe_load_file(File.join(GemXray.root, "data", "successors.yml"))
     end
 
     # RubyGems.org does not expose this message, so it is only known for installed gems.

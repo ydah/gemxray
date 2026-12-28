@@ -32,7 +32,7 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
   end
 
   def build_analyzer(config:)
-    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true)
+    parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true, dependency_entries: [])
     allow(parser).to receive(:resolved_version).and_return(Gem::Version.new("1.0.0"))
     described_class.new(config: config, gemfile_parser: parser)
   end
@@ -54,10 +54,43 @@ RSpec.describe GemXray::Analyzers::DeprecatedAnalyzer do
       end
     end
 
+    it "reports yanked versions of gems that others need, but does not ask about gems from other sources" do
+      lock = <<~LOCK
+        GEM
+          remote: https://gems.example.com/
+          specs:
+            in_house (1.0)
+
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            direct (1.0)
+              gone (>= 1)
+              in_house
+              kept
+            gone (1.1)
+            kept (1.0)
+            skipped (1.1)
+      LOCK
+      with_project("Gemfile" => %(gem "direct"\n), "Gemfile.lock" => lock) do |dir|
+        http = FakeHttp.new(%w[direct gone kept skipped in_house].to_h { |name| ["https://index.rubygems.org/info/#{name}", "---\n1.0 |checksum:a\n"] })
+        parser = GemXray::GemfileParser.new(File.join(dir, "Gemfile"))
+        config = build_config(dir, whitelist: ["skipped"], deprecated: { check_readme: false })
+        analyzer = described_class.new(config: config, gemfile_parser: parser, http: http, dependency_resolver: GemXray::DependencyResolver.new(parser.dependency_tree))
+
+        results = analyzer.analyze(parser.parse)
+
+        expect(results.map(&:gem_name)).to eq(["gone"])
+        expect(results.first).to have_attributes(severity: :danger, suggestion: end_with("still available: bundle update --conservative gone"))
+        expect(results.first.reasons.map(&:detail)).to eq(["gone 1.1 has been yanked from RubyGems", "installed through direct -> gone"])
+        expect(http.requests.grep(/in_house/)).to be_empty
+      end
+    end
+
     it "asks about the locked version, or about an exact one in the Gemfile" do
       with_project("Gemfile" => "") do |dir|
         fetcher = stub_fetcher(deprecation_info(name: "active"))
-        parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true, local?: false, github_revisions: {})
+        parser = instance_double(GemXray::GemfileParser, from_rubygems_org?: true, local?: false, github_revisions: {}, dependency_entries: [])
         allow(parser).to receive(:resolved_version) { |name| "2.1.0" if name == "locked" }
         gems = { "locked" => "~> 2.0", "exact" => "1.4", "open" => "~> 3.0" }.map { |name, version| build_gem_entry(name: name, version: version) }
         described_class.new(config: build_config(dir, deprecated: { enabled: true }), gemfile_parser: parser).analyze(gems)

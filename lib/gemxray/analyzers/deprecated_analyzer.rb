@@ -6,7 +6,7 @@ module GemXray
       def analyze(gems)
         fetcher = DeprecatedGemFetcher.new(check_readme: config.deprecated_check_readme?, http: http)
 
-        concurrent_filter_map(gems) do |gem_entry|
+        results = concurrent_filter_map(gems) do |gem_entry|
           next if skipped?(gem_entry)
 
           info = fetcher.fetch(
@@ -18,9 +18,24 @@ module GemXray
 
           build_deprecated_result(gem_entry, info)
         end
+        results + yanked_dependencies(gems, fetcher)
       end
 
       private
+
+      # "bundle install" fails without these as well. Whether they are deprecated is up to the gems that need them.
+      def yanked_dependencies(gems, fetcher)
+        concurrent_filter_map(gemfile_parser.dependency_entries(gems)) do |gem_entry|
+          next if skipped?(gem_entry) || !gemfile_parser.from_rubygems_org?(gem_entry) || !fetcher.yanked?(gem_entry.name, gem_entry.version)
+
+          result = build_result(
+            gem_entry: gem_entry, type: :deprecated_yanked, severity: :danger,
+            detail: "#{gem_entry.name} #{gem_entry.version} has been yanked from RubyGems",
+            suggestion: "Update #{gem_entry.name} to a version that is still available: bundle update --conservative #{gem_entry.name}"
+          )
+          with_path(result, gem_entry, gems)
+        end
+      end
 
       def build_deprecated_result(gem_entry, info)
         first, *rest = reasons_for(gem_entry, info)

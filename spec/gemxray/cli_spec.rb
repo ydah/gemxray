@@ -16,7 +16,7 @@ RSpec.describe GemXray::CLI do
       readme_url: nil,
       source: :unknown
     )
-    deprecated_fetcher = instance_double(GemXray::DeprecatedGemFetcher, fetch: deprecated_info)
+    deprecated_fetcher = instance_double(GemXray::DeprecatedGemFetcher, fetch: deprecated_info, yanked?: false)
     allow(GemXray::DeprecatedGemFetcher).to receive(:new).and_return(deprecated_fetcher)
     unmaintained_analyzer = instance_double(GemXray::Analyzers::UnmaintainedAnalyzer, analyze: [], warnings: [])
     allow(GemXray::Analyzers::UnmaintainedAnalyzer).to receive(:new).and_return(unmaintained_analyzer)
