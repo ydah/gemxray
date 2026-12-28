@@ -38,7 +38,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       with_project(files.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
         security = { enabled: true, advisory_db_path: File.join(project_dir, "advisory-db"), cache_ttl: 0, ignore: ignore }
         analyzer, parser = build_security_analyzer(project_dir, security: security)
-        analyzer.analyze(parser.parse).map { |result| [result.gem_name, result.severity, result.reasons.first.detail, result.locations.map(&:to_s).map { |place| File.basename(place) }] }
+        analyzer.analyze(parser.parse).map { |result| [result.gem_name, result.severity, result.reasons.first.detail, result.locations.map { |place| [File.basename(place.path), place.line] }] }
       end
     end
 
@@ -46,9 +46,9 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       files = { "Gemfile" => %(gem "rails", "8.0.5"\n), ".ruby-version" => "3.2.9\n", "Dockerfile" => "FROM ruby:3.1-slim\n" }
 
       expect(scan(files)).to eq(
-        [["ruby", :warning, "Ruby 3.2 has not received security fixes since 2026-04-01", [".ruby-version:1"]],
-         ["ruby", :warning, "Ruby 3.1 has not received security fixes since 2025-03-26", ["Dockerfile:1"]],
-         ["rails", :info, "Rails 8.0 receives security fixes only until 2027-01-31", ["Gemfile:1"]]]
+        [["ruby", :warning, "Ruby 3.2 has not received security fixes since 2026-04-01", [[".ruby-version", 1]]],
+         ["ruby", :warning, "Ruby 3.1 has not received security fixes since 2025-03-26", [["Dockerfile", 1]]],
+         ["rails", :info, "Rails 8.0 receives security fixes only until 2027-01-31", [["Gemfile", 1]]]]
       )
       expect(scan(files, today: "2027-01-31").last).to include(:info)
       expect(scan(files, today: "2027-02-01").last).to include(:warning, "Rails 8.0 has not received security fixes since 2027-01-31")
@@ -58,7 +58,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
 
     it "knows series that are older or newer than its data" do
       expect(scan({ "Gemfile" => %(gem "activerecord", "2.3.18"\n) })).to eq(
-        [["activerecord", :warning, "Rails 2.3 no longer receives security fixes", ["Gemfile:1"]]]
+        [["activerecord", :warning, "Rails 2.3 no longer receives security fixes", [["Gemfile", 1]]]]
       )
       expect(scan({ "Gemfile" => %(gem "rails", "99.0.0"\n), ".ruby-version" => "99.1.0\n" })).to be_empty
     end
