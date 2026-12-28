@@ -29,7 +29,8 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       }
     }.merge(options)
     config = build_config(project_dir, **config_options)
-    [described_class.new(config: config, gemfile_parser: parser, http: http), parser]
+    resolver = GemXray::DependencyResolver.new(parser.dependency_tree)
+    [described_class.new(config: config, gemfile_parser: parser, dependency_resolver: resolver, http: http), parser]
   end
 
   describe "release series without security fixes" do
@@ -418,6 +419,53 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "does not ask RubyGems.org about a private gem that stands in the way" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    jobs (1.0.0)\n    store (6.0.0)\n\nGEM\n  remote: https://gems.example.com/\n  specs:\n" \
+           "    internal (1.0.0)\n      store (~> 6.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  internal!\n  jobs\n  store\n"
+    gemfile = %(source "https://rubygems.org"\ngem "jobs"\ngem "store"\nsource("https://gems.example.com") { gem "internal" }\n)
+    files = { "Gemfile" => gemfile, "Gemfile.lock" => lock }.merge(advisory_db_files(gem_name: "jobs", patched_versions: [">= 1.1.0"]))
+    index = { "jobs" => "1.0.0 |checksum:a\n1.1.0 store:>= 7|checksum:b\n", "store" => "6.0.0 |checksum:c\n7.0.0 |checksum:d\n",
+              "internal" => "1.0.0 |checksum:e\n2.0.0 store:>= 7|checksum:f\n" }
+    http = FakeHttp.new(index.transform_keys { |name| "https://index.rubygems.org/info/#{name}" })
+    with_project(files) do |project_dir|
+      analyzer, parser = build_security_analyzer(project_dir, http: http)
+
+      expect(analyzer.analyze(parser.parse).first.suggestion).to end_with("; it also needs store >= 7, but internal requires ~> 6.0")
+      expect(http.requests.grep(/internal/)).to be_empty
+    end
+  end
+
+  it "follows what the needed versions need, but not without end" do
+    suggestion = lambda do |length, gemfile = %(gem "g#{length}", "~> 1.0")|
+      names = (0..length).map { |number| "g#{number}" }
+      lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n#{names.map { |name| "    #{name} (1.0.0)\n" }.join}" \
+             "    other (1.0.0)\n      g#{length} (< 2)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  g0\n  g#{length}\n  other\n"
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "g0"\ngem "other"\n#{gemfile}\n), "Gemfile.lock" => lock }
+              .merge(advisory_db_files(gem_name: "g0", patched_versions: [">= 2.0.0"]))
+      index = names.zip(names.drop(1)).to_h { |name, needed| ["https://index.rubygems.org/info/#{name}", "1.0.0 |checksum:a\n2.0.0 #{"#{needed}:>= 2" if needed}|checksum:b\n"] }
+      index["https://index.rubygems.org/info/other"] = "1.0.0 g#{length}:< 2|checksum:a\n"
+      with_project(files) do |project_dir|
+        analyzer, parser = build_security_analyzer(project_dir, http: FakeHttp.new(index))
+        analyzer.analyze(parser.parse).first.suggestion[/vulnerabilities(.*)/, 1]
+      end
+    end
+
+    expect(suggestion.call(4)).to eq("; it also needs g1 >= 2, which needs g2 >= 2, which needs g3 >= 2, which needs g4 >= 2, but the Gemfile requires ~> 1.0")
+    expect(suggestion.call(5)).to eq(": bundle update --conservative g0")
+    # Bundler may take another version of g1, so what other gems require is no reliable obstacle further down.
+    expect(suggestion.call(1, "")).to eq("; it also needs g1 >= 2, but other requires < 2")
+    expect(suggestion.call(2, "")).to eq(": bundle update --conservative g0")
+  end
+
+  it "reports a gem even if the Gemfile has no valid version for it" do
+    files = { "Gemfile" => %(source "https://rubygems.org"\ngem "rack", "oops"\n), "Gemfile.lock" => "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (2.0.8)\n\nDEPENDENCIES\n  rack\n" }
+    with_project(files.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
+      analyzer, parser = build_security_analyzer(project_dir)
+
+      expect(analyzer.analyze(parser.parse).first.suggestion).to end_with("bundle update --conservative rack")
+    end
+  end
+
   it "passes over what a newer version of a gem needs if the locked one will do" do
     lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    engine (8.0.0)\n    jobs (1.0.0)\n    store (6.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  engine\n  jobs\n  store\n"
     suggestion = lambda do |needed|
@@ -432,6 +480,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
 
     expect(suggestion.call(">= 6")).to eq(": bundle update --conservative jobs")
+    expect(suggestion.call(">= 8")).to eq(": bundle update --conservative jobs")
     expect(suggestion.call(">= 7")).to eq("; it also needs store >= 7, which needs engine >= 9, but the Gemfile requires ~> 8.0")
   end
 

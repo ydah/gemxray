@@ -35,6 +35,16 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   describe "#analyze" do
+    it "leaves out gems that work without a trace in the code" do
+      names = %w[bootsnap paint tzinfo-data]
+      lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n#{names.map { |name| "    #{name} (1.0.0)\n" }.join}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n#{names.map { |name| "  #{name}\n" }.join}"
+      stub_installed_gems(names.to_h { |name| [name, { "#{name}.rb" => "module #{name.delete('-').capitalize}\nend\n" }] })
+
+      with_project("Gemfile" => names.map { |name| %(gem "#{name}"\n) }.join, "Gemfile.lock" => lock, "app.rb" => "puts 1\n") do |dir|
+        expect(GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results.map(&:gem_name)).to eq(["paint"])
+      end
+    end
+
     describe "gems that only development needs" do
       def scan(gemfile, **files)
         names = %w[fetch fetch-paint paint wire]

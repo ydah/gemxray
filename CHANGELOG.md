@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `scan` no longer stops with a stack trace if the Gemfile has an invalid version, as in `gem "rack", "oops"`, and that gem has a known vulnerability. It reports the vulnerability, and still warns that the Gemfile could not be evaluated.
+
 ## 0.7.0 (2026-12-27)
 
 ### Before you upgrade

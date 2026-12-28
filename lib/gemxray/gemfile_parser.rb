@@ -586,7 +586,7 @@ module GemXray
       options = metadata_entry.options
       GemEntry.new(
         name: metadata_entry.name,
-        version: metadata_entry.version,
+        version: declared_requirement(metadata_entry),
         groups: default_groups + metadata_entry.groups.to_a + extract_inline_groups(options),
         line_number: metadata_entry.line_number,
         end_line: metadata_entry.end_line,

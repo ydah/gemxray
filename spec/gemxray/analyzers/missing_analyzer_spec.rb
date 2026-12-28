@@ -254,7 +254,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     ].each { |code| expect(details.call(code, view)).to eq([detail.call("lib/tidy/view.rb")]) }
     [
       %(require "tidy/view" if defined?(Web)), %(def self.view\n  require "tidy/view"\nend), %(if ENV["VIEW"]\n  require_relative "view"\nend),
-      %(return unless defined?(Web)\nrequire "tidy/view"), %(module Tidy\n  require "tidy/view"\nrescue LoadError\nend), %(require "tidy/\#{name}")
+      %(return unless defined?(Web)\nrequire "tidy/view"), %(module Tidy\n  require "tidy/view"\nrescue LoadError\nend), %(require "tidy/\#{name}"), %(puts "view")
     ].each { |code| expect(details.call(code, view)).to be_empty, code }
     skipped = [{ whitelist: ["web"] }, { overrides: { web: { ignore: ["missing"] } } }]
     expect(skipped.flat_map { |options| scan(files.merge("lib/tidy/cli.rb" => %(require "web"\n)), **options) }).to be_empty
@@ -262,6 +262,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     declared = files.fetch("tidy-cli.gemspec").sub(" }", %(; spec.add_dependency "web" }))
     expect(details.call(%(require "web"), "tidy-cli.gemspec" => declared)).to be_empty
     expect(details.call(%(require "web"), "tidy-cli.gemspec" => declared.sub("add_", "add_development_"))).to eq([detail.call("lib/tidy/cli.rb")])
+    # Web will install tool.
+    expect(details.call(%(require "tool"), "tidy-cli.gemspec" => declared, "Gemfile.lock" => lock.sub("web (1.0.0)\n", "web (1.0.0)\n      tool\n"))).to be_empty
     # Text comes with table, and both text and tool have the last one.
     expect(details.call(%(require "json"\nrequire "table"\nrequire "text"\nrequire "shared"))).to be_empty
     expect(details.call("", "lib/tidy/web.rb" => %(require "web"\n), "spec/a_spec.rb" => %(require "web"\n))).to be_empty
@@ -400,6 +402,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       { "lib/tasks/a.rake" => %(puts "Use CSV.parse(a)"\n) },
       { "app/a.html.erb" => "<code>CSV.parse(text)</code>\n" },
       { "app/a.rb" => "=begin\nOpenStruct.new\n=end\n" },
+      { "app/a.rb" => "NKF.nkf('-w', text)\n" },
       { "lib/a.rb" => %(begin\n  require "csv"\nrescue LoadError\n  CSV_MISSING = true\nend\n), "lib/b.rb" => "CSV.parse(a) unless CSV_MISSING\n" },
       { "lib/a.rb" => "module SemanticLogger\n  LOG = Logger.new\nend\n", "Gemfile.lock" => lockfile("semantic_logger (4.16.1)") }
     ].each { |files| expect(scan(files, ruby_version: "4.0")).to be_empty, files.inspect }
@@ -459,8 +462,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
 
     it "names the gem that defines a class, and not one that adds to it" do
       stub_installed_gems(
-        "fetcher" => { "fetcher.rb" => "module Fetcher\n  class Client\n  end\nend\n" },
-        "fetcher-cloud" => { "fetcher-cloud.rb" => "module Fetcher\n  class Client\n    class Cloud\n    end\n  end\nend\n" }
+        "fetcher" => { "fetcher.rb" => "module Fetcher\n  class Client\n  end\n  def has_fetcher\n  end\nend\n" },
+        "fetcher-cloud" => { "fetcher-cloud.rb" => "module Fetcher\n  class Client\n    class Cloud\n    end\n  end\n  def has_fetcher\n  end\nend\n" }
       )
       files = {
         "Gemfile": %(gem "rack"\ngroup(:test) { gem "fetcher"\ngem "fetcher-cloud" }\n),
@@ -469,6 +472,14 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
 
       expect(scan_app("Fetcher::Client.new\n", **files).map(&:gem_name)).to eq(["fetcher"])
       expect(scan_app("Fetcher::Client::Cloud.new\n", **files).map(&:gem_name)).to include("fetcher-cloud")
+      expect(scan_app("class Item\n  has_fetcher :a\nend\n", **files).map(&:gem_name)).to eq(["fetcher"])
+    end
+
+    it "knows the main namespace of a gem from its size if the name differs" do
+      stub_installed_gems("fetcher" => { "fetcher.rb" => "module Getter\n  class Client\n  end\n  class Response\n  end\nend\nmodule Clock\n  class Zone\n  end\nend\n" })
+
+      expect(scan_app("Getter::Client.new\n").map(&:gem_name)).to eq(["fetcher"])
+      expect(scan_app("Clock::Zone.new\n")).to be_empty
     end
 
     it "names the constant that tells the most" do
@@ -495,6 +506,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan_app("Fetcher.get if Rails.env.test?\n")).to be_empty
       expect(scan_app("Fetcher.get\n", path: "app/mailers/previews/item_preview.rb")).to be_empty
       expect(scan_app("Fetcher.get\n", path: "lib/tasks/item.rb")).to be_empty
+      expect(scan_app("Fetcher.get\n", path: "script/item.rb")).to be_empty
       expect(scan_app("Fetcher.get\n", path: "app/components/item_component_spec.rb")).to be_empty
       expect(scan_app("Fetcher.get\n", path: "app/services/seeds/items.rb")).to be_empty
       expect(scan_app("Fetcher.get\n", path: "app/services/latest.rb").map(&:gem_name)).to eq(["fetcher"])

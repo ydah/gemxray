@@ -103,14 +103,9 @@ module GemXray
       def compatible_dependency?(gem_entry, edge)
         return true unless gem_entry.pinned_version?
 
-        requirement = edge.requirement
-        return true unless requirement
-
         pinned_requirement = Gem::Requirement.new(gem_entry.version.split(","))
         resolved_version = gemfile_parser.resolved_version(gem_entry.name)
-        !resolved_version.nil? && pinned_requirement.satisfied_by?(resolved_version) && requirement.satisfied_by?(resolved_version)
-      rescue ArgumentError
-        false
+        !resolved_version.nil? && pinned_requirement.satisfied_by?(resolved_version) && edge.requirement.satisfied_by?(resolved_version)
       end
     end
   end
