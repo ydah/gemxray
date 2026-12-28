@@ -179,6 +179,7 @@ RSpec.describe GemXray::UsageFinder do
 
   it "explains wrong names" do
     expect(why("alhpa", status: 1)).to eq("Error: alhpa is not in the bundle (did you mean alpha?)")
+    expect(why("bundler", status: 1)).to end_with("The lockfile names its version below BUNDLED WITH")
     expect(why(status: 1)).to eq("Error: name a gem, such as: gemxray why rack")
     expect(why("alpha", "beta", status: 1)).to eq("Error: unexpected argument: beta")
   end

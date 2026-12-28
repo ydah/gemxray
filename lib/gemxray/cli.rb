@@ -217,7 +217,10 @@ module GemXray
       config = Config.load(options)
       scanner = Scanner.new(config)
       explanation = scanner.explain(names.first)
-      raise Error, "#{names.first} is not in the bundle#{GemXray.suggestion(names.first, scanner.installed_gems)}" unless explanation
+      unless explanation
+        hint = names.first == "bundler" ? ", because it installs the others. The lockfile names its version below BUNDLED WITH" : GemXray.suggestion(names.first, scanner.installed_gems)
+        raise Error, "#{names.first} is not in the bundle#{hint}"
+      end
 
       formatter = Formatters::Why.new(explanation)
       print_data(config.format, formatter.to_h) { out.puts(formatter.lines) }

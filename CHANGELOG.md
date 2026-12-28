@@ -16,7 +16,7 @@
 - `security` finds the version of Ruby in more places: in a `Dockerfile` that takes it from any `ARG` or a default, as in `FROM ruby:${VERSION}` or `FROM ruby:${RUBY_VERSION:-3.4.9}`, in a `Containerfile`, in `docker/`, `.docker/`, and `.dockerdev/`, and in a `mise.toml` with `ruby = { version = "3.4.9" }` or a list. Before, it left out Ruby there without a word.
 - `security` warns about gems that are in the Gemfile, but not in the lockfile, because it cannot check them for vulnerabilities. Before, it left them out without a word.
 - `deprecated` also finds yanked versions of gems that you only have as dependencies of others, because `bundle install` fails without them, too.
-- `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a `Dockerfile` with such a Ruby. If they add a whole project with its Gemfile, it reports all findings. Before, it only counted them as findings that are not shown.
+- `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a file with such a Ruby, such as `.ruby-version` or a `Dockerfile`. If they add a whole project with its Gemfile, it reports all findings. Before, it only counted them as findings that are not shown.
 - `security.advisory_db_path` can start with `~`.
 
 ### Fewer wrong findings

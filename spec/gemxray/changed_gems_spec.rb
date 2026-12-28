@@ -330,6 +330,27 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "shows vulnerabilities of Ruby if the change adds the file with its version" do
+    advisory = %(cve: 2020-1\npatched_versions: [">= 3.4.13"]\n)
+    files = { "Gemfile" => %(gem "same"\n), "Gemfile.lock" => lockfile("same"), "advisory-db/gems/a/.keep" => "",
+              "advisory-db/rubies/ruby/CVE-2020-1.yml" => advisory }
+    with_project(files) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, ".gemxray.yml" => "security:\n  advisory_db_path: advisory-db\n")
+      File.write("#{dir}/.ruby-version", "3.4.1\n")
+
+      expect(scan_since(dir, "HEAD", "security")).to eq(["ruby"])
+      File.write("#{dir}/.git/info/exclude", ".ruby-version\n")
+      expect(scan_since(dir, "HEAD", "security")).to eq([])
+      File.write("#{dir}/.git/info/exclude", "")
+      commit(dir, {})
+      expect(scan_since(dir, "HEAD^", "security")).to eq(["ruby"])
+      File.delete("#{dir}/.ruby-version")
+      commit(dir, "mise.toml" => %([tools]\nruby = "3.4.1"\n))
+      expect(scan_since(dir, "HEAD^", "security")).to eq([])
+    end
+  end
+
   it "follows a link to the version of Ruby" do
     with_project(".ruby-version" => "3.4.1\n", "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/a.rb" => %(require "csv"\n)) do |dir|
       File.symlink("../.ruby-version", "#{dir}/web/.ruby-version")
