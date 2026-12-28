@@ -152,6 +152,26 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "sends the token to GitHub if there is one" do
+    stub_const("GemXray::HttpClient::GITHUB_API_HOST", "127.0.0.1")
+    with_server({}) do |base, requests|
+      client.get("#{base}/a", token: "secret")
+      client.get("#{base}/b", token: "")
+      client.get("#{base}/c")
+
+      expect(Array.new(3) { requests.pop.last["authorization"] }).to eq(["Bearer secret", nil, nil])
+    end
+  end
+
+  it "keeps to the limit of RubyGems.org" do
+    stub_const("GemXray::HttpClient::MIN_INTERVALS", { "127.0.0.1" => 1000 })
+    delays = []
+    allow(client).to receive(:sleep) { |delay| delays << delay }
+    with_server({}) { |base| 3.times { |index| client.get("#{base}/#{index}") } }
+
+    expect(delays).to match([be_within(100).of(1000), be_within(100).of(2000)])
+  end
+
   it "records connection errors" do
     port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
 
@@ -268,9 +288,9 @@ RSpec.describe GemXray::HttpClient do
     Dir.mktmpdir do |dir|
       with_server("/a" => [200, "é"]) do |base, requests|
         2.times do
-          expect(described_class.new(cache_dir: dir, cache_ttl: 60).get("#{base}/a").body.b).to eq("é".b)
+          expect(described_class.new(cache_dir: File.join(dir, "cache/http"), cache_ttl: 60).get("#{base}/a").body.b).to eq("é".b)
         end
-        described_class.new(cache_dir: dir, cache_ttl: 0).get("#{base}/a")
+        described_class.new(cache_dir: File.join(dir, "cache/http"), cache_ttl: 0).get("#{base}/a")
 
         expect(requests.size).to eq(2)
       end

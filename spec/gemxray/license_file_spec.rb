@@ -49,6 +49,7 @@ RSpec.describe GemXray::LicenseFile do
       { "LICENSE" => mit + bsd }, { "LICENSE" => "Mozilla Public License Version 1.1" }, { "LICENSE" => "#{mit}or the GNU General Public License" },
       { "LICENSE" => mit.sub("THE SOFTWARE IS", "The Software shall be used for Good, not Evil.\n\n\\0") },
       { "LICENSE" => "#{mit[/^Permission.*/m]}No one may sell this software or use it in a product that competes with ours.\n" },
+      { "LICENSE" => "The files of the Enterprise Edition have their own license.\n\n#{mit}" },
       { "LICENSE" => "Commercial use of this software requires a license.\n\n#{mit}" }, { "LICENSE" => "#{mit}\nCommercial use is prohibited.\n" },
       { "LICENSE" => "Elastic License 2.0\n\nPortions are under the Apache License, Version 2.0." },
       { "LICENSE" => "Commons Clause License Condition v1.0\n\nApache License, Version 2.0" },
