@@ -48,6 +48,7 @@ RSpec.describe GemXray::Report do
       expect(report.call(advice.keys).held_back_by).to eq(%w[nokogiri puma rails redis])
       line = "To fix the vulnerabilities that need a change to the Gemfile, start with the versions of: nokogiri, puma, rails, redis"
       expect(GemXray::Formatters::Terminal.new.render(report.call(advice.keys)).lines.last).to eq(line)
+      expect(GemXray::Formatters::Markdown.new.render(report.call(advice.keys)).lines.last).to eq("#{line}\n")
       expect(report.call(%w[puma store deep]).held_back_by).to be_empty
       expect(report.call(advice.keys, :upgrade_blocked).held_back_by).to be_empty
     end

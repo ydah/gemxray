@@ -128,6 +128,9 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
       .to eq("This gem is deprecated. Use new_gem.")
     expect(notice_in("This gem is no longer maintained.\n* a list\n")).to eq("This gem is no longer maintained.")
     expect(notice_in("# Old\n\n## Deprecation notice\nUse new_gem.\n")).to eq("Deprecation notice")
+    long = "This gem is deprecated. #{'x' * 126}"
+    expect(notice_in("# Old\n\n#{long}\n")).to eq(long)
+    expect(notice_in("# Old\n\n#{long}yz\n")).to eq("#{long}...")
   end
 
   it "does not mistake other uses of these words for the end of the gem" do

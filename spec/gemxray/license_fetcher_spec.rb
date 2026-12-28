@@ -29,14 +29,25 @@ RSpec.describe GemXray::LicenseFetcher do
     skip "needs RubyGems 3.5" unless defined?(Gem::SafeMarshal)
 
     spec = Gem::Specification.new("some_gem", "1.0") { |gem| gem.licenses = ["MIT"] }
+    with_page = Gem::Specification.new("some_gem", "1.0") { |gem| gem.homepage = "https://example.com" }
     published = "https://index.rubygems.org/quick/Marshal.4.8/some_gem-1.0.gemspec.rz"
     api = { "https://rubygems.org/api/v2/rubygems/some_gem/versions/1.0.json" => { "version" => "1.0", "licenses" => ["Ruby"] } }
     fetch = ->(body) { described_class.new(http: FakeHttp.new(api.merge(published => body))).fetch("some_gem", version: "1.0") }
 
     expect(fetch.call(Zlib::Deflate.deflate(Marshal.dump(spec))))
       .to have_attributes(licenses: ["MIT"], version: "1.0", source: :rubygems, homepage: "https://rubygems.org/gems/some_gem")
+    expect(fetch.call(Zlib::Deflate.deflate(Marshal.dump(with_page))).homepage).to eq("https://example.com")
     expect(fetch.call("broken").licenses).to eq(["Ruby"])
     expect(fetch.call(Zlib::Deflate.deflate(Marshal.dump(Object.new))).licenses).to eq(["Ruby"])
+  end
+
+  it "names the page of the gem, or else the one on RubyGems.org" do
+    page = lambda do |**data|
+      described_class.new(http: FakeHttp.new(api_url => { "version" => "2.0", "licenses" => ["MIT"] }.merge(data.transform_keys(&:to_s)))).fetch("some_gem").homepage
+    end
+
+    expect(page.call(homepage_uri: "https://example.com", project_uri: "https://rubygems.org/gems/some_gem")).to eq("https://example.com")
+    expect(page.call(project_uri: "https://rubygems.org/gems/some_gem")).to eq("https://rubygems.org/gems/some_gem")
   end
 
   it "asks for the license of the exact version" do
