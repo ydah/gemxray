@@ -135,7 +135,7 @@ module GemXray
 
       parser.specs.each_with_object({}) do |spec, tree|
         others = all_builds ? tree.fetch(spec.name, []) : []
-        tree[spec.name] = others | spec.dependencies.map do |dependency|
+        tree[spec.name] = others | rewritten(spec).map do |dependency|
           DependencyEdge.new(name: dependency.name, requirement: dependency.requirement)
         end
       end
@@ -200,6 +200,11 @@ module GemXray
     # Since Bundler 4.1: override "rack", version: ">= 3"
     def version_override(gem_name)
       @overrides&.find { |override| override.target == gem_name && override.field == :version }
+    end
+
+    # Since Bundler 4.1: override :all, required_ruby_version: :ignore_upper
+    def ruby_override(gem_name)
+      Bundler::Override.find_for(@overrides, gem_name, :required_ruby_version) if @overrides&.any?
     end
 
     # Bundler adds the platform of JRuby to the lockfile. Without a lockfile, nobody knows.
@@ -349,6 +354,13 @@ module GemXray
 
     def project_root
       @project_root ||= self.class.project_root_for(gemfile_path)
+    end
+
+    # Since Bundler 4.1: override "rack", with: "other", in: "sinatra". The lockfile still lists the original dependency.
+    def rewritten(spec)
+      return spec.dependencies if @overrides.nil? || @overrides.none? { |override| override.field == :with }
+
+      Bundler::Override.rewrite_dependencies(@overrides, spec.name, spec.dependencies)
     end
 
     def loaded_gemspec(own_gem)

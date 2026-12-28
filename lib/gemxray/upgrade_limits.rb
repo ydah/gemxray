@@ -29,9 +29,11 @@ module GemXray
     end
 
     # +dependencies+ and +platforms+ are those in the lockfile.
-    def limits_of(name, version, dependencies, platforms, published:)
+    def limits_of(name, version, dependencies, platforms, published:, ruby_override: nil)
       limits = []
       requirement = ruby_requirement(name, version, platforms) if ruby && published
+      requirement = ruby_override.apply_to(requirement) if requirement && ruby_override
+      requirement = nil if requirement && allowed?(requirement, ruby)
       limits << Limit.new("Ruby #{text_of(requirement)}", "Ruby #{ruby}", below?(requirement, ruby)) if requirement
       limit = dependencies.find { |dependency| limits_rails?(name, dependency.name, dependency.requirement) }
       too_old = !limit.nil? && below?(limit.requirement, rails)

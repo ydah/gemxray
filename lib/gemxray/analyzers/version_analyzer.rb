@@ -64,7 +64,7 @@ module GemXray
           next if skipped?(gem_entry)
 
           published = gemfile_parser.from_rubygems_org?(gem_entry)
-          found = limits.limits_of(name, version, tree.fetch(name, []).map { |edge| with_override(edge) }, platforms.fetch(name), published: published)
+          found = limits.limits_of(name, version, tree.fetch(name, []).map { |edge| with_override(edge) }, platforms.fetch(name), published: published, ruby_override: gemfile_parser.ruby_override(name))
           next if found.empty?
 
           fix = UpgradeLimits::Fix.new(gemfile_parser.local?(gem_entry) ? :local : :unknown)

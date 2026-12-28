@@ -103,6 +103,20 @@ RSpec.describe GemXray::GemfileParser do
     end
   end
 
+  it "follows overrides that drop or replace a dependency, which the lockfile still lists" do
+    skip "Bundler #{Bundler::VERSION} has no such overrides" unless defined?(Bundler::Override) && Bundler::Override.respond_to?(:rewrite_dependencies)
+
+    overrides = %(override "a", with: nil, in: "web"\noverride "b", with: "c", in: "web", version: "1.0"\n)
+    specs = "    a (1.0)\n    b (1.0)\n    c (1.0)\n    other (1.0)\n      a\n      b\n    web (1.0)\n      a\n      b (>= 2)\n"
+    with_project("Gemfile" => %(gem "web"\ngem "other"\n#{overrides}), "Gemfile.lock" => "GEM\n  specs:\n#{specs}") do |project_dir|
+      parser = described_class.new(File.join(project_dir, "Gemfile"))
+      parser.parse
+      tree = parser.dependency_tree.transform_values { |edges| edges.map { |edge| "#{edge.name} #{edge.requirement}" } }
+
+      expect(tree).to include("web" => ["c = 1.0"], "other" => ["a >= 0", "b >= 0"])
+    end
+  end
+
   it "parses gem entries, dependency tree, and runtime versions" do
     with_project(sample_project_files) do |project_dir|
       parser = described_class.new(File.join(project_dir, "Gemfile"))

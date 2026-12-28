@@ -86,6 +86,27 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
     end
 
+    it "considers the overrides of Bundler for the version of Ruby" do
+      skip "Bundler #{Bundler::VERSION} has no overrides" unless Bundler::Dsl.method_defined?(:override)
+
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new("https://index.rubygems.org/info/tables" => "1.0.0 |checksum:a,ruby:< 4&>= 3.0\n"))
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      lockfile = "GEM\n  remote: https://rubygems.org/\n  specs:\n    tables (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  tables\n"
+      blocked = lambda do |override, ruby_version: "4.0"|
+        with_project("Gemfile" => %(source "https://rubygems.org"\ngem "tables"\n#{override}\n), "Gemfile.lock" => lockfile) do |dir|
+          GemXray::Scanner.new(build_config(dir, only: ["version"], ruby_version: ruby_version)).run.results.map(&:gem_name)
+        end
+      end
+
+      expect(blocked.call("")).to eq(["tables"])
+      expect(blocked.call('override "tables", required_ruby_version: :ignore_upper')).to eq([])
+      expect(blocked.call('override :all, required_ruby_version: :ignore_upper')).to eq([])
+      expect(blocked.call('override "tables", required_ruby_version: nil')).to eq([])
+      expect(blocked.call('override "tables", required_ruby_version: "< 4.0"')).to eq(["tables"])
+      expect(blocked.call('override "other", required_ruby_version: :ignore_upper')).to eq(["tables"])
+      expect(blocked.call('override "tables", required_ruby_version: :ignore_upper', ruby_version: "2.7")).to eq(["tables"])
+    end
+
     it "reports gems that do not allow the version of Rails or Ruby that is asked for" do
       lockfile = <<~LOCK
         GEM

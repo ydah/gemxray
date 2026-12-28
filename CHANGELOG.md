@@ -18,6 +18,7 @@
 - `deprecated` also finds yanked versions of gems that you only have as dependencies of others, because `bundle install` fails without them, too.
 - `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a file with such a Ruby, such as `.ruby-version` or a `Dockerfile`. If they add a whole project with its Gemfile, it reports all findings. Before, it only counted them as findings that are not shown.
 - `security.advisory_db_path` can start with `~`.
+- gemxray follows more overrides of Bundler 4.1. With `override "tables", required_ruby_version: :ignore_upper`, `version --ruby` no longer says that the gem rules out the new Ruby. With `override "rack", with: "other", in: "sinatra"`, reports show that `sinatra` installs `other`, and `security` no longer suggests an update that the override prevents.
 
 ### Fewer wrong findings
 
