@@ -52,17 +52,19 @@ module GemXray
         return [] if gemfile_parser.lockfile_problem(gems)
 
         in_gemspecs = gemspecs.flat_map { |gemspec| missing_in_gemspec(gemspec, locked) + undeclared_in_gemspec(gemspec, locked) }
-        missing_from_bundle(locked) + in_gemspecs + missing_in_production(gems)
+        # Only "bundle install" is missing for those that someone has just added to the Gemfile.
+        added = gemfile_parser.missing_in_lockfile(gems).map(&:name)
+        missing_from_bundle(locked.keys + added) + in_gemspecs + missing_in_production(gems)
       end
 
       private
 
-      def missing_from_bundle(locked)
+      def missing_from_bundle(installed)
         ruby_version = gemfile_parser.ruby_version
         no_longer_included = "which Ruby #{ruby_version} no longer includes"
         bundled = stdgems_client.bundled_gems_for(ruby_version)
         dropped = stdgems_client.dropped_gems_for(ruby_version)
-        missing_among(bundled + dropped, locked).filter_map do |name|
+        missing_among(bundled + dropped, installed).filter_map do |name|
           state = dropped.include?(name) || name == "cgi" ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
           feature, path = required_library(name, only: ->(file) { !script?(file) })
           next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
@@ -337,8 +339,8 @@ module GemXray
         File.read(path, encoding: "utf-8").scrub
       end
 
-      def missing_among(names, locked)
-        (names - locked.keys).reject { |name| config.whitelisted?(name) || config.ignore_gem?(name) }
+      def missing_among(names, installed)
+        (names - installed).reject { |name| config.whitelisted?(name) || config.ignore_gem?(name) }
       end
 
       # The file benchmark/ips, for example, is part of benchmark-ips instead of benchmark.

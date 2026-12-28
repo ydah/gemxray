@@ -38,6 +38,13 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(scan(code.merge("Gemfile.lock" => empty))).to be_empty
   end
 
+  it "does not suggest a gem that the Gemfile already has, but not yet the lockfile" do
+    code = { "a.rb" => %(require "csv"\nrequire "base64"\n) }
+
+    expect(scan(code.merge("Gemfile" => %(gem "rack"\ngem "csv"\n))).map(&:gem_name)).to eq(["base64"])
+    expect(scan(code.merge("Gemfile" => %(gem "rack"\ngem "csv" if ENV["NEVER_SET"]\n))).map(&:gem_name)).to contain_exactly("csv", "base64")
+  end
+
   it "recognizes features whose paths differ from the gem name" do
     files = { "lib/mail.rb" => %(require "net/smtp"\nrequire "bigdecimal/util"\nrequire "kconv"\n) }
 
