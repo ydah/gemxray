@@ -38,12 +38,23 @@ jobs:
           bundler-cache: true
           # No gem in the bundle needs a compiler, and the download of the toolchain takes long.
           windows-toolchain: none
-      - name: Run the default task
+      - name: Run the specs
         shell: bash
         # Annotations can be read without signing in, unlike the log.
         run: |
-          bundle exec rake 2>&1 | tee "$RUNNER_TEMP/rake.log" && exit
-          echo "::error::$(sed -n '/^Failures:/,$p' "$RUNNER_TEMP/rake.log" | head -c 3500 | tr -d '\r' | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+          # Each of these files starts many processes and takes as long as all other files together.
+          slow="spec/gemxray/changed_gems_spec.rb spec/gemxray/editors/github_pr_spec.rb spec/integration/scan_and_clean_spec.rb"
+          rest=$(git ls-files 'spec/*_spec.rb' | grep -vxF "${slow// /$'\n'}")
+          for files in $slow "$rest"; do
+            n=$((n + 1))
+            # shellcheck disable=SC2086
+            bundle exec rspec $files > "$RUNNER_TEMP/rspec-$n.log" 2>&1 &
+            pids="$pids $!"
+          done
+          for pid in $pids; do wait "$pid" || failed=1; done
+          cat "$RUNNER_TEMP"/rspec-*.log
+          if [ -z "$failed" ]; then exit; fi
+          echo "::error::$(awk 'FNR == 1 { found = 0 } /^Failures:/ { found = 1 } found' "$RUNNER_TEMP"/rspec-*.log | head -c 3500 | tr -d '\r' | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
           exit 1
       - name: Scan the Gemfile with gemxray itself
         if: matrix.ruby == '4.0'
