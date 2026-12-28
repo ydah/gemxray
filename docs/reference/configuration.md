@@ -128,7 +128,7 @@ Five analyzers have their own section. Each has an `enabled` setting, which is `
 | Setting | Default | Description |
 | --- | --- | --- |
 | `enabled` | `true` | Run the analyzer. |
-| `advisory_db_path` | none | Local copy of [ruby-advisory-db](https://github.com/rubysec/ruby-advisory-db). Without it, gemxray downloads the database. |
+| `advisory_db_path` | none | Local copy of [ruby-advisory-db](https://github.com/rubysec/ruby-advisory-db). Without it, gemxray downloads the database. A relative path starts from the directory of the project, as in `scan_dirs`, and `~` is your home directory. |
 | `danger_cvss` | none | Lowest CVSS score that makes a vulnerability a `danger`, such as `7.0`. Lower scores become a `warning`. Vulnerabilities without a score stay `danger`. By default, all are `danger`. |
 | `ignore` | `[]` | Identifiers of vulnerabilities to leave out, such as `CVE-2020-8161`, and release series that you keep without security fixes, such as `rails-7.0-eol`. |
 

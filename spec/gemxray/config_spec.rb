@@ -469,7 +469,15 @@ RSpec.describe GemXray::Config do
       )
 
       expect(config.security_enabled?).to be true
-      expect(config.security_advisory_db_path).to eq("/tmp/ruby-advisory-db")
+      expect(config.security_advisory_db_path).to eq(File.expand_path("/tmp/ruby-advisory-db"))
+    end
+
+    it "takes a relative path for one from the project, like scan_dirs" do
+      path = ->(value) { described_class.load(gemfile_path: "/tmp/app/Gemfile", security: { advisory_db_path: value }).security_advisory_db_path }
+
+      expect(path.call("../db")).to eq(File.expand_path("/tmp/db"))
+      expect(path.call("~/db")).to eq(File.join(Dir.home, "db"))
+      expect(path.call("")).to be_nil
     end
   end
 

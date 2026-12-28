@@ -447,7 +447,7 @@ The `security` analyzer runs by default. Disable it with `--except security` or 
 | --- | --- | --- |
 | `security.enabled` | `true` | Include the `security` analyzer in default scans. |
 | `security.danger_cvss` | empty | Lowest CVSS score that makes a vulnerability a `danger`, such as `7.0`. Lower scores become a `warning`, and vulnerabilities without a score stay `danger`. |
-| `security.advisory_db_path` | empty | Optional path to a local `ruby-advisory-db` checkout. When omitted, gemxray downloads `rubysec/ruby-advisory-db` from GitHub as a single archive. No token is needed. |
+| `security.advisory_db_path` | empty | Optional path to a local `ruby-advisory-db` checkout, relative to the project. When omitted, gemxray downloads `rubysec/ruby-advisory-db` from GitHub as a single archive. No token is needed. |
 | `security.ignore` | `[]` | Advisory identifiers to leave out, such as `CVE-2020-8161` or `GHSA-xxxx-xxxx-xxxx`. |
 
 ### Deprecated fields

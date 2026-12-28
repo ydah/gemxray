@@ -11,6 +11,7 @@
 - `security` reports known vulnerabilities in the version of Bundler that the lockfile names below `BUNDLED WITH`, because Bundler switches to that version. `scan --ci` may fail until you run `bundle update --bundler`.
 - `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a `Dockerfile` with such a Ruby. Before, it only counted them as findings that are not shown, so a pull request could pass with them.
 - `license` no longer says that a gem has no license information if it could not read the gem, for example without a network or for a private gem that is not installed. It says so, and suggests to run `bundle install`.
+- `security.advisory_db_path` can start with `~`, and a relative path starts from the directory of the project, like `scan_dirs`. Before, it started from the directory where you ran gemxray, so a scan with `--gemfile app/Gemfile` stopped with an error. If you wrote the path for that directory, change it.
 
 ## 0.7.0 (2026-12-27)
 

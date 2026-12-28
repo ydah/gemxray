@@ -400,7 +400,8 @@ module GemXray
     end
 
     def security_advisory_db_path
-      security.fetch(:advisory_db_path, nil)
+      path = security.fetch(:advisory_db_path, nil).to_s
+      File.expand_path(path, project_root) unless path.empty?
     end
 
     # Lower scores are only a warning. Without a setting, every vulnerability is a danger.
