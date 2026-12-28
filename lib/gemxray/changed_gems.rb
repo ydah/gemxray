@@ -127,7 +127,8 @@ module GemXray
         copy_earlier(changed_files("DMT") | version_files, directory)
         top = File.expand_path("../" * directory_in_repository.count("/"), config.project_root)
         # Without an earlier version, for example because Git ignores the file, nothing tells that it changed.
-        version_files.each do |name|
+        # But a new Dockerfile brings in its Ruby.
+        (version_files - changed_files("A").grep(%r{(?:\A|/)Dockerfile[^/]*\z})).each do |name|
           current = File.join(top, name)
           copy = File.join(directory, name)
           next if !File.file?(current) || !File.readable?(current) || File.exist?(copy)

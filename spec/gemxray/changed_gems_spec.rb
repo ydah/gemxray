@@ -272,6 +272,9 @@ RSpec.describe GemXray::ChangedGems do
       expect(found.call(".ruby-version" => "3.4.20\n", "Dockerfile" => "FROM ruby:3.4.20\n")).to eq([])
       expect(found.call("Dockerfile" => "FROM ruby:3.4.1\n")).to eq(["ruby"])
       expect(found.call("a.rb" => "1\n")).to eq([])
+      expect(found.call("Dockerfile.dev" => "FROM ruby:3.4.1\n")).to eq([])
+      expect(found.call("Dockerfile" => "", "Dockerfile.dev" => "")).to eq([])
+      expect(found.call("Dockerfile.ci" => "FROM ruby:3.4.1\n")).to eq(["ruby"])
     end
   end
 
