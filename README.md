@@ -25,7 +25,7 @@ GemXray combines nine analyzers to find issues in your Gemfile and lockfile:
 | `missing` | Code requires a gem that your Ruby version only bundles, such as `csv` since Ruby 3.4, but `Gemfile.lock` does not contain it. Or the application uses a gem that the Gemfile only has for development or tests. | On |
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |
-| `security` | A locked gem version, or the version of Ruby itself, matches a known ruby-advisory-db vulnerability, or Ruby or Rails no longer receives security fixes. | On |
+| `security` | A locked gem version, or the version of Ruby or Bundler, matches a known ruby-advisory-db vulnerability, or Ruby or Rails no longer receives security fixes. | On |
 | `deprecated` | The locked version was yanked from RubyGems, the installed gem's post-install message says deprecated, or the README announces the end of the project. | On |
 | `unmaintained` | GitHub source repository has had no commits or releases for the configured threshold. | On |
 
@@ -122,7 +122,8 @@ If you run `gemxray` without a command, it behaves as `gemxray scan`.
 | `scan` | Analyze the Gemfile and print findings. | `--format`, `--only`, `--severity`, `--ci`, `--fail-on`, `--strict`, `--since`, `--gemfile`, `--config` |
 | `clean` | Remove selected gems from `Gemfile`. | `--dry-run`, `--auto-fix`, `--comment`, `--[no-]bundle` |
 | `pr` | Create a branch, commit the cleanup, and open a GitHub PR. | `--per-gem`, `--[no-]bundle`, `--comment` |
-| `licenses` | List licenses for all gems in the Gemfile. | `--all`, `--format`, `--gemfile`, `--config`, `--no-cache` |
+| `why` | Show what uses a gem, and which gems need it. | `--format`, `--gemfile`, `--config` |
+| `licenses` | List licenses for all gems in the Gemfile, or write a software bill of materials (SBOM). | `--all`, `--format`, `--gemfile`, `--config`, `--no-cache` |
 | `init` | Write a starter `.gemxray.yml`. | `--force` |
 | `version` | Print the installed gemxray version. | none |
 | `help` | Print top-level help. | none |

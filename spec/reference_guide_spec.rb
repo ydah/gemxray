@@ -51,4 +51,10 @@ RSpec.describe "Reference Guide" do
   it "describes every analyzer" do
     expect(GemXray::Scanner::ANALYZERS.keys.reject { |name| chapter("analyzers").include?("\n## #{name}\n") }).to eq([])
   end
+
+  it "lists every command and analyzer in the tables of the README" do
+    readme = File.read(File.expand_path("../README.md", __dir__))
+
+    expect((GemXray::CLI::COMMANDS + GemXray::Scanner::ANALYZERS.keys).reject { |name| readme.include?("\n| `#{name}` |") }).to eq([])
+  end
 end

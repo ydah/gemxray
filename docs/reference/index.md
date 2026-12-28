@@ -14,7 +14,7 @@ New to gemxray? Start with [Getting started](getting-started/). It takes you fro
 | [Severity and cleanup](severity/) | Know which gems `clean` and `pr` may remove. |
 | [Configuration](configuration/) | Set defaults for a project and silence findings. |
 | [Output formats](output/) | Read reports from a script. |
-| [Continuous integration](ci/) | Run gemxray in GitHub Actions. |
+| [Continuous integration](ci/) | Run gemxray in GitHub Actions, GitLab, and other services. |
 | [Troubleshooting](troubleshooting/) | Understand a warning or a finding that looks wrong. |
 
 ## At a glance
@@ -29,6 +29,7 @@ $ gemxray clean                                 # choose what to remove
 $ gemxray pr                                    # open a cleanup pull request
 $ gemxray why redis                             # show what uses a gem
 $ gemxray licenses                              # list the license of every gem
+$ gemxray licenses --format cyclonedx           # write a software bill of materials (SBOM)
 ```
 
 This guide writes `gemxray` for short. If gemxray is in your Gemfile, run `bundle exec gemxray` instead.

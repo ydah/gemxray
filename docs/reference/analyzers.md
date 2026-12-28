@@ -12,7 +12,7 @@ All nine analyzers run by default. Choose some with `--only` or `--except`, or [
 | [`redundant`](#redundant) | Another gem in the Gemfile installs it | warning, info | Yes |
 | [`version`](#version) | Ruby or Rails already includes it | warning | Yes |
 | [`missing`](#missing) | Your code needs a gem that the lockfile lacks, or that production does not load | warning | No |
-| [`security`](#security) | The locked version has a known vulnerability | danger | No |
+| [`security`](#security) | The locked version, or your version of Ruby or Bundler, has a known vulnerability, or Ruby or Rails no longer gets security fixes | danger, warning, info | No |
 | [`license`](#license) | The license is unknown or not allowed | danger, warning | No |
 | [`deprecated`](#deprecated) | The version was yanked or the gem is deprecated | danger, warning | No |
 | [`archive`](#archive) | The GitHub repository is archived | warning | No |
