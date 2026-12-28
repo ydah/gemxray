@@ -753,7 +753,10 @@ RSpec.describe GemXray::CLI do
           direct (1.0)
             shared (>= 1)
           runtime (1.0)
+          compiler (1.0)
           shared (1.5)
+            compiler
+          shared (1.5-x86_64-linux)
           tester (3.0)
             helper
             shared
@@ -813,7 +816,7 @@ RSpec.describe GemXray::CLI do
       expect(out.string).not_to include("null")
       expect(bom[:metadata][:component]).to include(name: File.basename(project_dir))
       expect(components.transform_values { |component| component.values_at(:version, :scope, :purl) }).to eq(
-        "direct" => ["1.0", "required", "pkg:gem/direct@1.0"], "forked" => ["2.0", "required", "pkg:github/example/forked@0123456789012345678901234567890123456789"],
+        "direct" => ["1.0", "required", "pkg:gem/direct@1.0"], "compiler" => ["1.0", "required", "pkg:gem/compiler@1.0"], "forked" => ["2.0", "required", "pkg:github/example/forked@0123456789012345678901234567890123456789"],
         "helper" => ["1.0", "excluded", "pkg:gem/helper@1.0"], "in_house" => ["1.0", "required", nil], "runtime" => ["1.0", "required", "pkg:gem/runtime@1.0"],
         "shared" => ["1.5", "required", "pkg:gem/shared@1.5"], "tester" => ["3.0", "excluded", "pkg:gem/tester@3.0"]
       )
@@ -826,7 +829,7 @@ RSpec.describe GemXray::CLI do
       expect(components.transform_values { |component| component[:hashes] }.compact).to eq("direct" => [{ alg: "SHA-256", content: "a" * 64 }])
       expect(bom[:dependencies].to_h { |item| [item[:ref], item[:dependsOn]] }).to include(
         "project" => contain_exactly("direct@1.0", "forked@2.0", "in_house@1.0", "runtime@1.0", "tester@3.0"),
-        "direct@1.0" => ["shared@1.5"], "tester@3.0" => contain_exactly("helper@1.0", "shared@1.5"), "shared@1.5" => []
+        "direct@1.0" => ["shared@1.5"], "tester@3.0" => contain_exactly("helper@1.0", "shared@1.5"), "shared@1.5" => ["compiler@1.0"]
       )
     end
   end

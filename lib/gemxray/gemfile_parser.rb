@@ -128,12 +128,14 @@ module GemXray
       addresses.map { |address| address.sub(CREDENTIALS_PATTERN, "").chomp("/") }.uniq
     end
 
-    def dependency_tree
+    # A gem can have a build for each platform, and only some of them may need another gem, such as mini_portile2 to compile nokogiri.
+    def dependency_tree(all_builds: false)
       parser = lockfile_parser
       return {} unless parser
 
       parser.specs.each_with_object({}) do |spec, tree|
-        tree[spec.name] = spec.dependencies.map do |dependency|
+        others = all_builds ? tree.fetch(spec.name, []) : []
+        tree[spec.name] = others | spec.dependencies.map do |dependency|
           DependencyEdge.new(name: dependency.name, requirement: dependency.requirement)
         end
       end

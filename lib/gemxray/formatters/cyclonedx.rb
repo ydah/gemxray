@@ -14,7 +14,7 @@ module GemXray
 
       def initialize(gemfile_parser)
         @gemfile_parser = gemfile_parser
-        @tree = gemfile_parser.dependency_tree
+        @tree = gemfile_parser.dependency_tree(all_builds: true)
         @checksums = gemfile_parser.locked_checksums
       end
 
