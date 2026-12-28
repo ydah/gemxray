@@ -737,6 +737,11 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(result.call({}, version: "< 2", locked_versions: {}).reasons.first.detail).to include("only a lockfile shows")
         expect(result.call({}, locked_versions: {}).severity).to eq(:danger)
         expect(result.call({ "host" => [edge] }).severity).to eq(:danger)
+        # The analyzer for redundant entries only follows two levels.
+        expect(result.call({ "host" => [edge] }).reasons.first.detail).to end_with("in the scanned code")
+        links = %w[a b].to_h { |name| [name, GemXray::GemfileParser::DependencyEdge.new(name: name)] }
+        far = result.call({ "host" => [links["a"]], "a" => [links["b"]], "b" => [edge] })
+        expect([far.severity, far.reasons.first.detail]).to match([:danger, end_with("in the scanned code; b installs it, too")])
       end
     end
 

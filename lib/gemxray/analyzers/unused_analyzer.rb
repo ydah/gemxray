@@ -73,12 +73,14 @@ module GemXray
           path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
           adjustment = adjusted_dependency(gem_entry, path[:gems][-2]) if path
           blind_spot = adjustment || needed_dependency(gem_entry, kept) || usage_blind_spot(gem_entry, gems, installed_anyway: !path.nil?)
+          # Closer gems are the subject of the analyzer for redundant entries.
+          installer = path[:gems][-2] if path && blind_spot.nil? && path[:edges].length > config.redundant_depth
 
           build_result(
             gem_entry: gem_entry,
             type: :unused,
             severity: severity_of(gem_entry, adjustment, blind_spot),
-            detail: detail_for(gem_entry, blind_spot)
+            detail: "#{detail_for(gem_entry, blind_spot)}#{"; #{installer} installs it, too" if installer}"
           )
         end
       end
