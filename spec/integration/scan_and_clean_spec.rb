@@ -125,11 +125,13 @@ RSpec.describe "scan and clean integration" do
 
   # The state after setup-ruby with bundler-cache, where gemxray itself is installed outside of the bundle.
   it "finds gems in the bundle path of the project" do
-    specifications = "vendor/bundle/#{Gem.ruby_engine}/#{Gem.ruby_api_version}/specifications"
+    bundle = "vendor/bundle/#{Gem.ruby_engine}/#{Gem.ruby_api_version}"
     files = {
       "Gemfile" => %(source "https://gems.example.com"\ngem "in_house"\n),
       ".bundle/config" => "---\nBUNDLE_PATH: \"vendor/bundle\"\n",
-      "#{specifications}/in_house-1.0.gemspec" => <<~RUBY
+      "app.rb" => "Indoors.open\n",
+      "#{bundle}/gems/in_house-1.0/lib/in_house.rb" => "module Indoors\nend\n",
+      "#{bundle}/specifications/in_house-1.0.gemspec" => <<~RUBY
         Gem::Specification.new do |s|
           s.name = "in_house"
           s.version = "1.0"
@@ -140,11 +142,13 @@ RSpec.describe "scan and clean integration" do
       RUBY
     }
     with_project(files) do |dir|
-      output, = Bundler.with_unbundled_env do
-        Open3.capture2e(RbConfig.ruby, File.join(GemXray.root, "exe/gemxray"), "licenses", "--gemfile", File.join(dir, "Gemfile"))
+      output = lambda do |*command|
+        Bundler.with_unbundled_env { Open3.capture2e(RbConfig.ruby, File.join(GemXray.root, "exe/gemxray"), *command, "--gemfile", File.join(dir, "Gemfile")).first }
       end
 
-      expect(output).to match(/in_house\s+1\.0\s+Proprietary-1/)
+      expect(output.call("licenses")).to match(/in_house\s+1\.0\s+Proprietary-1/)
+      # Only the code of the gem tells the name of this constant.
+      expect(output.call("why", "in_house")).to include("app.rb:1: Indoors.open")
     end
   end
 
