@@ -70,7 +70,12 @@ module GemXray
       "kitchen-" => "{,.}kitchen{,.*}.yml"
     }.freeze
     # Only the commands in these files count. An npm package in package.json often has the name of a gem.
-    COMMAND_FILES = %w[package.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile *.mk Taskfile.yml {,docker-}compose*.{yml,yaml} .env*].freeze
+    # Directories such as docker may also hold the data of a database.
+    COMMAND_FILES = [
+      *%w[{package,app,vercel}.json Makefile makefile GNUmakefile Justfile justfile Jenkinsfile Earthfile Vagrantfile *.mk *.{yml,yaml,toml} .env*],
+      *%w[.husky/* .githooks/* .kamal/hooks/* .devcontainer/**/*.{json,sh} scripts/* {,docker/**/,.docker/**/,.dockerdev/**/}*entrypoint*],
+      "{#{CI_DIRECTORIES.join(',')}}/**/*.{yml,yaml,sh}", "{ci,deploy,docker,.docker,.dockerdev,scripts}/**/*.sh"
+    ].freeze
     MENTION_PATTERN = /[A-Za-z0-9][A-Za-z0-9_-]*/.freeze
     # Gems that applications enable through another library's DSL or adapter name.
     MENTION_ALIASES = {

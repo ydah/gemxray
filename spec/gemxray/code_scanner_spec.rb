@@ -603,6 +603,21 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "finds commands wherever hosts, hooks, and scripts run them, but not in texts" do
+      places = %w[
+        fly.toml render.yaml azure-pipelines.yml app.json Vagrantfile .husky/pre-commit .kamal/hooks/pre-deploy .devcontainer/devcontainer.json
+        .buildkite/pipeline.yml .github/actions/setup/action.yml scripts/release scripts/db/reset.sh docker-entrypoint docker/web/entrypoint.sh deploy/start.sh
+      ]
+      others = %w[README.md notes.txt docker/data/dump.sql other/scripts/run]
+      commands = (places + others).each_with_index.to_h { |name, index| [name, "bundle exec tool-#{index} start\n# bundle exec old-#{index}\nnamed-#{index}\n"] }
+      with_project("Gemfile" => "", **commands) do |dir|
+        snapshot = described_class.new(build_config(dir)).scan
+
+        expect((places + others).select.with_index { |_name, index| snapshot.mentioned?("tool-#{index}") }).to eq(places)
+        expect(places.select.with_index { |_name, index| snapshot.mentioned?("old-#{index}") || snapshot.mentioned?("named-#{index}") }).to eq([])
+      end
+    end
+
     it "reads the commands in package.json and Makefile, but not the names of npm packages" do
       with_project(
         "Gemfile" => "",

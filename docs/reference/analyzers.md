@@ -31,7 +31,7 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 - the gem's name or its commands in files such as `config/*.yml`, `bin/*`, `Procfile`, `Dockerfile`, `_config.yml`, `config.rb`, and CI workflows
 - a dependency in a gemspec of the project, for an entry in the Gemfile
 - Ruby code that runs one of its commands, such as `system("asciidoctor", path)`
-- a command such as `bundle exec erblint` in `package.json` or a `Makefile`
+- a command such as `bundle exec erblint` in `package.json`, a `Makefile`, the settings of a host or CI service such as `fly.toml`, Git hooks in `.husky/`, or shell scripts in directories such as `scripts/` and `docker/`
 - a symbol in a setting, such as `queue_adapter = :sneakers`, or an RSpec matcher that the gem defines
 - a Railtie, which makes Rails load the gem, if your project has Rails or the gem also extends other code
 - a group that a tool loads itself: `jekyll_plugins` for Jekyll and `nanoc` for Nanoc
