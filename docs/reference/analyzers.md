@@ -160,6 +160,8 @@ It also checks Ruby itself, and reports it under the name `ruby`:
 
 This needs the exact version, from a line such as `ruby "3.4.12"` in the Gemfile, or from `.ruby-version`, `.tool-versions`, or `mise.toml`. A `Dockerfile` with `ARG RUBY_VERSION=3.4.12` or `FROM ruby:3.4.12` counts as well, so you also notice an image that still has an old version. The version in the lockfile does not count, because Bundler can leave an older one there after you update Ruby. JRuby and TruffleRuby are not checked. If your Ruby comes from a Linux distribution that adds the fixes to an older version, use `overrides.ruby.ignore: [security]`, or write `# gemxray:ignore security` on the `ruby` line of the Gemfile.
 
+The version of Bundler below `BUNDLED WITH` in the lockfile is checked, too, because Bundler installs that version and starts again with it. To update it, run `bundle update --bundler`. If you set the version in another way, such as with `BUNDLER_VERSION`, use `overrides.bundler.ignore: [security]`.
+
 Vulnerabilities in a release series that nobody maintains any more stay open. The database does not tell this, so gemxray also reports a Ruby or Rails without security fixes:
 
 ```text

@@ -56,8 +56,9 @@ module GemXray
             .then { |result| with_path(result, gem_entry, gems) }
         end
         rubies = vulnerable_rubies(fetcher, ignored, known_for.values.flatten, hidden)
+        bundler = vulnerable_bundler(known_for, hidden)
         warn_about(hidden)
-        results + rubies
+        [*results, *rubies, *bundler]
       rescue SecurityAdvisoryFetcher::UnavailableError => e
         warnings << e.message
         []
@@ -126,6 +127,24 @@ module GemXray
           advice = fix ? "to #{fix}, the lowest listed version without known vulnerabilities" : "as soon as a version without known vulnerabilities is listed"
           entries.map { |entry| build_security_result(entry, version, advisories, "Update Ruby in #{files.join(' and ')} #{advice}") }.reduce(:merge!)
         end
+      end
+
+      # Bundler installs the version that wrote the lockfile, and starts again with it.
+      def vulnerable_bundler(known_for, hidden)
+        version, line = gemfile_parser.locked_bundler
+        advisories = version ? known_for["bundler"].select { |advisory| advisory.vulnerable?(version) } : []
+        return if advisories.empty?
+
+        entry = GemEntry.new(name: "bundler", version: version.to_s, gemfile_path: config.lockfile_path, line_number: line)
+        if skipped?(entry)
+          hidden << "bundler"
+          return
+        end
+
+        fix = lowest_fix(version, known_for["bundler"], [])
+        advice = "Update Bundler in #{File.basename(config.lockfile_path)}: bundle update --bundler"
+        advice += " (#{fix} is the lowest listed version without known vulnerabilities)" if fix
+        build_security_result(entry, version, advisories, advice)
       end
 
       def ruby_entry(version, path)

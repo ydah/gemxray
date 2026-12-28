@@ -203,6 +203,12 @@ module GemXray
       locked_specs.transform_values(&:version)
     end
 
+    # The version below "BUNDLED WITH", and its line.
+    def locked_bundler
+      version = lockfile_parser&.bundler_version
+      [version, Bundler.read_file(lockfile_path).lines.index { |line| line.start_with?("BUNDLED WITH") }&.+(2)] if version
+    end
+
     # Maps the locked gems to the platforms of their builds, or "ruby" for the source.
     def locked_platforms
       (lockfile_parser&.specs || []).group_by(&:name).transform_values { |specs| specs.map { |spec| spec.platform.to_s } }

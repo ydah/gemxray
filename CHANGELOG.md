@@ -7,6 +7,7 @@
 - `security` warns about gems that are in the Gemfile, but not in the lockfile, because it cannot check them for vulnerabilities. Before, it left them out without a word. With `--ci --strict`, the scan fails until you run `bundle install`.
 - `missing` no longer suggests to add a gem such as `csv` that you have just added to the Gemfile, but not yet installed.
 - `deprecated` also finds yanked versions of gems that you only have as dependencies of others, because `bundle install` fails without them, too. `scan --ci` may fail because of these new `danger` findings.
+- `security` reports known vulnerabilities in the version of Bundler that the lockfile names below `BUNDLED WITH`, because Bundler switches to that version. `scan --ci` may fail until you run `bundle update --bundler`.
 
 ## 0.7.0 (2026-12-27)
 

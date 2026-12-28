@@ -708,6 +708,28 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "checks the version of Bundler that the lockfile asks for" do
+    findings = lambda do |version, **options|
+      lock = "GEM\n  specs:\n    rake (13.0.0)\n\nDEPENDENCIES\n  rake\n#{"\nBUNDLED WITH\n   #{version}\n" if version}"
+      files = advisory_db_files(gem_name: "bundler", cve: "2020-36327", patched_versions: ["= 2.2.10", ">= 2.2.18"])
+      with_project(files.merge("Gemfile" => %(gem "rake"\n), "Gemfile.lock" => lock)) do |dir|
+        analyzer, parser = build_security_analyzer(dir, **options)
+        [analyzer.analyze(parser.parse), analyzer.warnings]
+      end
+    end
+
+    (result,), = findings.call("2.1.4")
+    expect(result).to have_attributes(
+      gem_name: "bundler", severity: :danger, gemfile_line: 9, cleanup_candidate?: false,
+      suggestion: "Update Bundler in Gemfile.lock: bundle update --bundler (2.2.10 is the lowest listed version without known vulnerabilities)"
+    )
+    expect(File.basename(result.gemfile_path)).to eq("Gemfile.lock")
+    expect(result.reasons.first.detail).to start_with("bundler 2.1.4 is affected by CVE-2020-36327")
+    expect(findings.call("2.2.18")).to eq([[], []])
+    expect(findings.call(nil)).to eq([[], []])
+    expect(findings.call("2.1.4", whitelist: ["bundler"])).to match([[], [/skip gems with known vulnerabilities: bundler;/]])
+  end
+
   it "warns about gems that the lockfile does not know yet" do
     lock = "GEM\n  specs:\n    rake (13.0.0)\n\nDEPENDENCIES\n  rake\n  wdm\n"
     warnings = lambda do |gemfile, **options|
