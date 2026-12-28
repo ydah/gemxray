@@ -25,6 +25,7 @@
 
 - `unused` no longer reports a gem whose command only runs in a `Containerfile`, a `Dockerfile` in `docker/`, `.docker/`, or `.dockerdev/`, or as `bundle exec …` in more places: files such as `fly.toml`, `render.yaml`, and `app.json`, all files of CI services in directories such as `.buildkite/`, hooks in `.husky/`, `.githooks/`, and `.kamal/hooks/`, `.devcontainer/`, and shell scripts in `scripts/`, `docker/`, and `deploy/`.
 - `unused` recognizes the drivers behind `Sequel.sqlite("app.db")`, `Sequel.postgres`, and similar methods.
+- `unused` no longer reports `rake-compiler` in gems with an extension in Rust, whose `Rakefile` uses `RbSys::ExtensionTask`.
 - `unused` also names the command that someone may run by hand for gems that extend other code, such as `rerun` or `mutant`.
 - `missing` no longer suggests to add a gem such as `csv` that you have just added to the Gemfile, but not yet installed.
 - `license` no longer says that a gem has no license information if it could not read the gem, for example without a network or for a private gem that is not installed. It says so, and suggests to run `bundle install`.

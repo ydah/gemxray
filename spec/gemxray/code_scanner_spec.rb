@@ -542,6 +542,12 @@ RSpec.describe GemXray::CodeScanner do
       end
     end
 
+    it "recognizes rake-compiler by the task for extensions in Rust that needs it" do
+      with_project("Gemfile" => "", "Rakefile" => %(require "rb_sys/extensiontask"\nRbSys::ExtensionTask.new("a", GEMSPEC)\n)) do |dir|
+        expect(described_class.new(build_config(dir)).scan.mentioned?("rake-compiler")).to be(true)
+      end
+    end
+
     it "recognizes JDBC adapters by the adapter or a URL, but not by a file name" do
       names = %w[activerecord-jdbcsqlite3-adapter jdbc-sqlite3 sqlite3]
       mentioned = lambda do |code|

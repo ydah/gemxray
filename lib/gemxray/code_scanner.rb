@@ -130,6 +130,7 @@ module GemXray
       "pretender" => %w[impersonates],
       "protective" => %w[protect_if],
       "ptools" => %w[File.which],
+      "rake-compiler" => %w[RbSys::ExtensionTask],
       "ransack" => %w[ransack search_form_for sort_link],
       "record_tag_helper" => %w[content_tag_for div_for],
       "redis" => %w[redis_cache_store],
