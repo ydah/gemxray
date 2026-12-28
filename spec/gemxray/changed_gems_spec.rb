@@ -309,6 +309,27 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "shows all findings of a project that the change adds" do
+    lock = "#{lockfile("same")}  same\n\nBUNDLED WITH\n   2.1.4\n"
+    files = { "README.md" => "", "advisory-db/gems/bundler/CVE-2020-1.yml" => %(cve: 2020-1\npatched_versions: [">= 2.2"]\n), ".gitignore" => "ignored\n" }
+    with_project(files) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      %w[web ignored].each do |name|
+        FileUtils.mkdir_p("#{dir}/#{name}")
+        { "Gemfile" => %(gem "same"\n), "Gemfile.lock" => lock, ".gemxray.yml" => "security:\n  advisory_db_path: ../advisory-db\n" }
+          .each { |file, content| File.write("#{dir}/#{name}/#{file}", content) }
+      end
+
+      expect(scan_since("#{dir}/web", "HEAD", "security")).to eq(["bundler"])
+      expect(scan_since("#{dir}/ignored", "HEAD", "security")).to eq([])
+      commit(dir, {})
+      expect(scan_since("#{dir}/web", "HEAD^", "security")).to eq(["bundler"])
+      commit(dir, "web/Gemfile" => %(# A comment\ngem "same"\n))
+      expect(scan_since("#{dir}/web", "HEAD^", "security")).to eq([])
+    end
+  end
+
   it "follows a link to the version of Ruby" do
     with_project(".ruby-version" => "3.4.1\n", "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/a.rb" => %(require "csv"\n)) do |dir|
       File.symlink("../.ruby-version", "#{dir}/web/.ruby-version")

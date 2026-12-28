@@ -26,6 +26,8 @@ module GemXray
     end
 
     def select(results)
+      return results if new_project?
+
       others = results.reject { |result| changed?(result) }
       results - (others - caused_by_other_changes(others))
     end
@@ -91,12 +93,15 @@ module GemXray
       end
     end
 
+    def new_project?
+      (changed_files("A") + untracked_files).include?("#{directory_in_repository}#{config.gemfile_path.delete_prefix("#{config.project_root}/")}")
+    end
+
     # In the way in which findings name them: with a path from the project, or an absolute one outside of it.
     def changed_code
-      new_files = git("ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/")
       root = Pathname(config.project_root)
       top = Pathname(directory_in_repository)
-      (changed_files("AM") + names_in(new_files)).map do |name|
+      (changed_files("AM") + untracked_files).map do |name|
         "#{File.expand_path(Pathname(name).relative_path_from(top), root).delete_prefix("#{root}/")} "
       end
     end
@@ -104,6 +109,10 @@ module GemXray
     # Paths from the top of the repository.
     def changed_files(kinds)
       names_in(git("-c", "diff.relative=false", "diff", "--name-only", "--no-renames", "--diff-filter=#{kinds}", "-z", base))
+    end
+
+    def untracked_files
+      names_in(git("ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"))
     end
 
     def names_in(output)

@@ -54,6 +54,7 @@ By default, a pull request also fails because of findings that were there before
 - `missing` gems that a changed file needs, or that a removed gem installed before
 - gems that you no longer need, or that are `missing`, because the pull request updates Rails or changes the version of Ruby
 - vulnerabilities, yanked versions, ended support, and license problems that another version of a gem, Bundler, or Ruby brings in
+- everything in a project that the pull request adds with its Gemfile
 
 Change two steps of the workflow above. The last one becomes two, so that the weekly run still reports all findings:
 
