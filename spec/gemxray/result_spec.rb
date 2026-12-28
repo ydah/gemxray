@@ -137,12 +137,12 @@ RSpec.describe GemXray::Result do
       expect(merged.reasons.map(&:detail)).to eq(%w[c a d b])
     end
 
-    it "fills in missing gemfile_line from other" do
+    it "fills in what is missing from other" do
       result1 = described_class.new(gem_name: "foo", reasons: [])
-      result2 = described_class.new(gem_name: "foo", gemfile_line: 10, reasons: [])
+      result2 = described_class.new(gem_name: "foo", gemfile_line: 10, gemfile_group: "test", provided_by: "bar", reasons: [])
 
       result1.merge!(result2)
-      expect(result1.gemfile_line).to eq(10)
+      expect(result1).to have_attributes(gemfile_line: 10, gemfile_group: "test", provided_by: "bar")
     end
   end
 

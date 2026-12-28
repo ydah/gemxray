@@ -132,6 +132,8 @@ RSpec.describe GemXray::CodeScanner do
         File.write(File.join(dir, "ruby/3.4.0/gems/x/lib/deep/b.rb"), "Crack")
         dummy = build_config(File.join(dir, "ruby/3.4.0/gems/x/test/dummy"), scan_dirs: ["../../lib"])
         expect(described_class.new(dummy).scan.constants).to include("Crack")
+        outside = build_config(FileUtils.mkdir_p(File.join(dir, "app")).first, scan_dirs: ["../ruby"])
+        expect(described_class.new(outside).scan.constants).to be_empty
       end
     end
 
@@ -510,7 +512,7 @@ RSpec.describe GemXray::CodeScanner do
     end
 
     it "does not take the name of a gem in the Gemfile for its alias" do
-      with_project("Gemfile" => %(gem "ruby-vips"\ngem "uglifier"\n), "a.rb" => "") do |dir|
+      with_project("Gemfile" => %(gem "ruby-vips"\ngem "uglifier"\n), "a.rb" => "vips_count = uglifier_count\n") do |dir|
         scan = -> { described_class.new(build_config(dir), gem_names: %w[ruby-vips uglifier]).scan }
 
         expect(scan.call.mentioned?("ruby-vips")).to be(false)

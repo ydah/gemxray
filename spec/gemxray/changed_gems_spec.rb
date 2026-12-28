@@ -89,6 +89,8 @@ RSpec.describe GemXray::ChangedGems do
       commit(dir, "Gemfile" => "gem 'a'\ngem 'b'\n")
 
       expect(changed_since(dir, "HEAD^1").names).to eq(["b"])
+      commit(dir, "Gemfile" => "gem 'a', '2'\ngem 'b'\n")
+      expect(changed_since(dir, "HEAD~2").names).to eq(%w[a b])
     end
   end
 
