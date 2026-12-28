@@ -35,7 +35,12 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - name: Run the default task
-        run: bundle exec rake
+        shell: bash
+        # Annotations can be read without signing in, unlike the log.
+        run: |
+          bundle exec rake 2>&1 | tee "$RUNNER_TEMP/rake.log" && exit
+          echo "::error::$(sed -n '/^Failures:/,$p' "$RUNNER_TEMP/rake.log" | head -c 3500 | tr -d '\r' | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+          exit 1
       - name: Scan the Gemfile with gemxray itself
         if: matrix.ruby == '4.0'
         run: bundle exec ruby exe/gemxray scan --format github --except archive,unmaintained
