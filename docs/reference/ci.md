@@ -80,6 +80,25 @@ For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target bra
 
 Updates to another version of a gem do not count otherwise, so an update by Dependabot does not fail because of findings that the earlier version had, too. If an update brings in a new vulnerability, the report also lists the older ones of that gem. New vulnerabilities also appear without a pull request, and the weekly run finds them.
 
+## Several Gemfiles in one repository
+
+Scan them one after another in the same step:
+
+{% raw %}
+```yaml
+      - run: |
+          failed=0
+          while IFS= read -r gemfile; do
+            gemxray scan --gemfile "$gemfile" --format github --ci --fail-on danger || failed=1
+          done < <(git ls-files '*Gemfile')
+          exit $failed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+```
+{% endraw %}
+
+The findings appear in the right Gemfile, and later scans reuse what the first one downloaded. Add `--since "HEAD^1"` to [check only what a pull request changes](#check-only-what-a-pull-request-changes). A `.gemxray.yml` at the top of the repository applies to all scans. Without one, each scan uses the `.gemxray.yml` next to its Gemfile. `bundler-cache: true` only installs the gems of one Gemfile, and gemxray downloads the others that it needs to read.
+
 ## Comment on the pull request
 
 `--format markdown` prints the findings as a table. To keep one comment up to date, add this step after the scan:
