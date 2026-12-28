@@ -452,7 +452,9 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
 
     it "distinguishes gems that share a namespace" do
       expect(scan_app("Cloud::Disk.new\nCloud.logger\n")).to be_empty
-      expect(scan_app("Cloud::Disk.new\nCloud::Queue.new\n").map(&:gem_name)).to eq(["cloud-queue"])
+      results = scan_app("Cloud::Disk.new\nCloud::Queue.new\n")
+      expect(results.map(&:gem_name)).to eq(["cloud-queue"])
+      expect(results.first.suggestion).to start_with(%(Move gem "cloud-queue" out of the group test,))
     end
 
     it "names the gem that defines a class, and not one that adds to it" do
