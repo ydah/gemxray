@@ -126,6 +126,8 @@ RSpec.describe GemXray::Config do
       expect { load_yaml("- a\n") }.to raise_error(GemXray::Error, /must contain a mapping/)
       expect { load_yaml("overrides:\n  rake: ignore\n") }.to raise_error(GemXray::Error, /overrides.rake must be a mapping/)
       expect { load_yaml("security:\n  danger_cvss: high\n") }.to raise_error(GemXray::Error, /danger_cvss must be a number/)
+      expect { load_yaml("security:\n  danger_cvss: 10.1\n") }.to raise_error(GemXray::Error, /danger_cvss must be a number from 0 to 10/)
+      expect([0, 10].map { |score| load_yaml("security:\n  danger_cvss: #{score}\n").security_danger_cvss }).to eq([0, 10])
       expect { load_yaml("security: false\n") }.to raise_error(GemXray::Error, /\Asecurity must be a mapping with settings such as "enabled"/)
       expect { load_yaml("security:\n  enabled: 1\n") }.to raise_error(GemXray::Error, /\Asecurity.enabled must be true or false/)
       expect { load_yaml("unmaintained:\n  threshold_days: two\n") }.to raise_error(GemXray::Error, /\Aunmaintained.threshold_days must be a whole number/)

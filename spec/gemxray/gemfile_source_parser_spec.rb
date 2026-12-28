@@ -237,6 +237,14 @@ RSpec.describe GemXray::GemfileSourceParser do
       end
     end
 
+    it "leaves a group at its end, whatever blocks are within it" do
+      ["  %w[\n  a\n  ].each do |name|\n  puts name\nend\n", "{\n  a: 1\n}.each {\n  puts 1\n}\n"].each do |inner|
+        entries = described_class.new("Gemfile", source: %(group :test do\n#{inner}gem "one"\nend\ngem "two"\n)).parse
+
+        expect(entries.map { |entry| [entry.name, entry.groups] }).to eq([["one", [:test]], ["two", []]]), inner
+      end
+    end
+
     it "finds the end of blocks that contain braces or have their names on several lines" do
       gemfile = <<~RUBY
         group :test do

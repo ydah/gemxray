@@ -125,6 +125,14 @@ RSpec.describe GemXray::SecurityAdvisoryFetcher do
       end
     end
 
+    it "does not use a copy without a cache" do
+      with_fetchers(cache_ttl: 0) do |build, dir|
+        File.write(File.join(dir, "ruby-advisory-db.json"), JSON.generate("rack" => [advisory], described_class::RUBY => []))
+
+        expect { build.call(FakeHttp.new).fetch("rack") }.to raise_error(described_class::UnavailableError)
+      end
+    end
+
     it "raises rather than claiming that nothing is vulnerable" do
       with_fetchers do |build|
         expect { build.call(FakeHttp.new).fetch("rack") }

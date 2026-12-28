@@ -111,7 +111,8 @@ RSpec.describe GemXray::UpgradeLimits do
       limits.fix_for("some_gem", "1.0.0", ["x64-mingw32"], "3.0").to_a.compact.join(" ")
     end
 
-    expect(fix.call("#{index}1.1.0-x64-mingw-ucrt |checksum:d,ruby:>= 3.1\n", "3.3")).to eq("windows 1.1.0")
+    expect(%w[3.1 3.3].map { |ruby| fix.call("#{index}1.1.0-x64-mingw-ucrt |checksum:d,ruby:>= 3.1\n", ruby) }).to eq(["windows 1.1.0"] * 2)
+    expect(fix.call("1.0.0-x64-mingw32 |checksum:a,ruby:< 3.0\n1.1.0 |checksum:c\n1.1.0-x64-mingw-ucrt |checksum:d\n", "3.0")).to start_with("source 1.1.0")
     # Nobody has to wait for a build of a gem that has none anymore.
     expect(fix.call(index, "3.3")).to eq("newest_source 1.1.0")
   end
