@@ -5,6 +5,12 @@ require "stringio"
 require "uri"
 
 RSpec.describe GemXray::GemMetadataResolver do
+  it "finds what an extension in C requires" do
+    stub_installed_gems("store" => { "store.rb" => "", "../ext/store.c" => %(  rb_require("bigdecimal");\n  // rb_require("csv");\n), "../ext/store/more.c" => %(  rb_require("date");\n) })
+
+    expect(described_class.new.native_requires_of("store")).to contain_exactly("bigdecimal", "date")
+  end
+
   it "extracts constant candidates and detects railties from installed gem files" do
     Dir.mktmpdir("gem-metadata") do |dir|
       lib_dir = File.join(dir, "lib")

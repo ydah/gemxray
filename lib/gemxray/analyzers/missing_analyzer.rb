@@ -20,7 +20,9 @@ module GemXray
       }.transform_values { |call| /^(?:[^#\n]|#\{)*?(?<![\w:])(?:::)?(#{call})/ }.freeze
       LIBRARY_CONSTANTS = { "ostruct" => "OpenStruct" }.freeze
       # The names of files that differ from the name of their gem.
-      LIBRARY_FILES = { "nkf" => ["kconv"] }.freeze
+      LIBRARY_FILES = {
+        "bigdecimal" => ["bigdecimal/util"], "drb" => ["drb/drb"], "nkf" => ["kconv"], "racc" => ["racc/parser"], "rexml" => ["rexml/document"]
+      }.freeze
       # Code for these tools only runs in projects that have them, so gems do not declare them.
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
       # The code of a gem that its users get.
@@ -54,7 +56,8 @@ module GemXray
         in_gemspecs = gemspecs.flat_map { |gemspec| missing_in_gemspec(gemspec, locked) + undeclared_in_gemspec(gemspec, locked) }
         # Only "bundle install" is missing for those that someone has just added to the Gemfile.
         added = gemfile_parser.missing_in_lockfile(gems).map(&:name)
-        missing_from_bundle(locked.keys + added) + in_gemspecs + missing_in_production(gems)
+        from_bundle = missing_from_bundle(locked.keys + added)
+        from_bundle + missing_for_gems(locked, locked.keys + added + from_bundle.map(&:gem_name)) + in_gemspecs + missing_in_production(gems)
       end
 
       private
@@ -62,10 +65,8 @@ module GemXray
       def missing_from_bundle(installed)
         ruby_version = gemfile_parser.ruby_version
         no_longer_included = "which Ruby #{ruby_version} no longer includes"
-        bundled = stdgems_client.bundled_gems_for(ruby_version)
-        dropped = stdgems_client.dropped_gems_for(ruby_version)
-        missing_among(bundled + dropped, installed).filter_map do |name|
-          state = dropped.include?(name) || name == "cgi" ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
+        missing_among(separate_gems, installed).filter_map do |name|
+          state = dropped?(name) || name == "cgi" ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
           feature, path = required_library(name, only: ->(file) { !script?(file) })
           next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
 
@@ -74,10 +75,71 @@ module GemXray
         end
       end
 
+      # The gems that Bundler only finds in the bundle.
+      def separate_gems
+        stdgems_client.bundled_gems_for(gemfile_parser.ruby_version) + stdgems_client.dropped_gems_for(gemfile_parser.ruby_version)
+      end
+
+      def dropped?(name)
+        stdgems_client.dropped_gems_for(gemfile_parser.ruby_version).include?(name)
+      end
+
+      # Many gems require libraries that their Ruby had, such as jwt 2.7 and base64, and no longer load with a newer one.
+      # With the current Ruby, the project would not start, so this only matters for another one.
+      def missing_for_gems(locked, installed)
+        return [] unless config.ruby_version
+
+        libraries = (missing_among(separate_gems, installed) - TOOLS - %w[cgi]).flat_map { |name| files_of_library(name).map { |feature| [feature, name] } }.to_h
+        # They change together with Rails.
+        locked = locked.except(*UpgradeLimits::RAILS_GEMS) if config.rails_version
+        versions = locked.reject { |name, _version| gemfile_parser.local?(GemEntry.new(name: name)) }.transform_values(&:to_s)
+        gem_metadata_resolver.inspect_installed(versions)
+        needs = concurrent_filter_map(versions.to_a) do |name, version|
+          libraries.values_at(*libraries_loaded_by(name, version, libraries.keys)).uniq.map { |library| [library, name] }
+        end
+        needs.flatten(1).group_by(&:first).map do |library, pairs|
+          names = pairs.map(&:last)
+          # All gems of Rails need it, and a newer one declares it for them.
+          names -= UpgradeLimits::RAILS_GEMS - ["activesupport"] if names.include?("activesupport")
+          result_for_gems(library, versions.slice(*names))
+        end
+      end
+
+      def libraries_loaded_by(name, version, features)
+        native = gem_metadata_resolver.native_requires_of(name, version_requirement: version) & features
+        mentioned = gem_metadata_resolver.requires_of(name, version_requirement: version).to_a & features
+        return native if mentioned.empty?
+
+        files = gem_metadata_resolver.load_paths_of(name, version_requirement: version).flat_map { |root| always_loaded_files(root, main_files(root, name)) }
+        native | (files.flat_map { |path| plain_requires(path).map(&:last) } & mentioned)
+      end
+
+      def result_for_gems(library, users)
+        ruby = "Ruby #{gemfile_parser.ruby_version}"
+        listed = users.first(MAX_LISTED_LIMITS).map { |user| user.join(" ") }
+        listed << "#{users.length - listed.length} more" if users.length > listed.length
+        state = dropped?(library) ? "#{ruby} no longer includes" : "#{ruby} only bundles as a gem"
+        name, version = users.first
+        fixes = users.one? ? upgrade_index.versions_needing(name, Gem::Version.new(version), library) : []
+        if name == "activesupport"
+          name = "Rails"
+          # Rails 7.0.9 only exists in parts.
+          fixes &= upgrade_index.versions_meeting("rails", Gem::Requirement.default)
+        end
+        Result.new(
+          gem_name: library,
+          suggestion: ["Add gem \"#{library}\" to the Gemfile", ("or update #{name} to #{fixes.min}, which installs it" if fixes.any?)].compact.join(", "),
+          reasons: [Result::Reason.new(
+            type: :missing, severity: :warning,
+            detail: "#{listed.join(', ')} #{users.one? ? 'requires' : 'require'} it, which #{state} and #{File.basename(config.lockfile_path)} does not contain"
+          )]
+        )
+      end
+
       # The Gemfile lists these gems, but those who install the gem of this project do not get them.
       def missing_in_gemspec(gemspec, locked)
         ruby_version = gemfile_parser.ruby_version
-        names = stdgems_client.bundled_gems_for(ruby_version) + stdgems_client.dropped_gems_for(ruby_version) - TOOLS - gemspec.installed.to_a
+        names = separate_gems - TOOLS - gemspec.installed.to_a
         (names & locked.keys).filter_map do |name|
           next if config.whitelisted?(name) || config.ignore_gem?(name)
 
@@ -95,14 +157,15 @@ module GemXray
       def undeclared_in_gemspec(gemspec, locked)
         # The names settle most of them, so that no other gem has to be inspected or even downloaded.
         known = (gemspec.installed.to_a + default_gems).flat_map { |name| [name, name.tr("-", "/")] }.to_set
-        requires = always_loaded_files(gemspec).select { |path| gemspec.ships?(path) }.flat_map do |path|
+        root = "#{gemspec.directory}/lib"
+        entry_points = named_files(root, gemspec.name) + gemspec.commands.map { |command| "#{gemspec.directory}/#{command}" }
+        requires = always_loaded_files(root, entry_points).select { |path| gemspec.ships?(path) }.flat_map do |path|
           features = plain_requires(path).filter_map { |method, feature| feature if method == "require" }
           features.reject { |feature| prefixes_of(feature, "/").any? { |prefix| known.include?(prefix) } }.map { |feature| [feature, path] }
         end
         return [] if requires.empty?
 
-        ruby_version = gemfile_parser.ruby_version
-        others = locked.except(*gemspec.installed, *default_gems, *stdgems_client.bundled_gems_for(ruby_version), *stdgems_client.dropped_gems_for(ruby_version))
+        others = locked.except(*gemspec.installed, *default_gems, *separate_gems)
         provided = concurrent_filter_map(locked.slice(*gemspec.installed).to_a) { |name, version| features(name, version) }.flatten.to_set
         concurrent_filter_map(others.to_a) do |name, version|
           next if config.whitelisted?(name) || config.ignore_gem?(name)
@@ -117,11 +180,23 @@ module GemXray
         gem_metadata_resolver.require_paths_for(name, version_requirement: version.to_s)
       end
 
+      def named_files(root, name)
+        [name, name.tr("-", "/")].uniq.map { |feature| "#{root}/#{feature}.rb" }
+      end
+
+      # The only file does not need the name of the gem, as in rubyzip, which has zip.rb.
+      def main_files(root, name)
+        # Rails loads most of its files on its own, some of them only for tests.
+        return Dir.glob("#{root}/**/*.rb") if UpgradeLimits::RAILS_GEMS.include?(name)
+
+        named = named_files(root, name).select { |path| File.file?(path) }
+        others = named.empty? ? Dir.glob("#{root}/*.rb") : []
+        others.one? ? others : named
+      end
+
       # The files that "require 'tidy'" and the commands load, as far as the names are plain strings.
-      def always_loaded_files(gemspec)
-        root = "#{gemspec.directory}/lib"
-        main_files = [gemspec.name, gemspec.name.tr("-", "/")].uniq.map { |name| "#{root}/#{name}.rb" }
-        queue = (main_files + gemspec.commands.map { |command| "#{gemspec.directory}/#{command}" }).select { |path| File.file?(path) }
+      def always_loaded_files(root, entry_points)
+        queue = entry_points.select { |path| File.file?(path) }
         loaded = queue.to_set
         until queue.empty?
           path = queue.shift
@@ -353,7 +428,11 @@ module GemXray
         # Ruby 4.0 still loads a part of it.
         return if name == "cgi"
 
-        code_snapshot.required_feature([name, name.tr("-", "/"), *LIBRARY_FILES[name]].uniq, only: only) { |candidate| provides?(name, candidate) }
+        code_snapshot.required_feature(files_of_library(name), only: only) { |candidate| provides?(name, candidate) }
+      end
+
+      def files_of_library(name)
+        [name, name.tr("-", "/"), *LIBRARY_FILES[name]].uniq
       end
 
       def library_call(name, only: nil)

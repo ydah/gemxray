@@ -96,6 +96,11 @@ module GemXray
       end.map(&:version)
     end
 
+    # Newer versions that declare that dependency.
+    def versions_needing(name, after, dependency)
+      releases_in_index(name).select { |release| release.version > after && !release.version.prerelease? && release.dependencies.key?(dependency) }.map(&:version)
+    end
+
     def versions_meeting(name, requirement)
       releases_in_index(name).map(&:version).select { |version| requirement.satisfied_by?(version) }
     end

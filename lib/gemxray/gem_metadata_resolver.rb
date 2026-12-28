@@ -45,7 +45,8 @@ module GemXray
     ].freeze
     # Rails finds what gems add here by itself, whereas Rack middleware has to be named.
     RAILS_NAMESPACES = (SHARED_NAMESPACES - %w[Rack Rails]).map { |name| "#{name}::" }.freeze
-    Profile = Struct.new(:require_paths, :requires, :optional_constants, :executables, :constants, :method_names, :railtie, :extends_others,
+    NATIVE_REQUIRE_PATTERN = /^[^\/\n]*\brb_require\("([^"]+)"\)/.freeze
+    Profile = Struct.new(:require_paths, :requires, :native_requires, :optional_constants, :executables, :constants, :method_names, :railtie, :extends_others,
                          :assets,
                          keyword_init: true)
     RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, :engine_files, keyword_init: true)
@@ -89,6 +90,19 @@ module GemXray
     # What the code of the gem itself requires, or nil when the gem could not be inspected.
     def requires_of(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.requires
+    end
+
+    # What its extension in C requires. Downloaded gems come without that code.
+    def native_requires_of(gem_name, version_requirement: nil)
+      profile_for(gem_name, version_requirement)&.native_requires || []
+    end
+
+    # The directories in which +require+ finds the files of the gem.
+    def load_paths_of(gem_name, version_requirement: nil)
+      return [] unless profile_for(gem_name, version_requirement)
+
+      source = installed_spec_for(gem_name, version_requirement) || extracted_package(gem_name, version_requirement)
+      source ? source.require_paths.map { |path| File.expand_path(path, source.full_gem_path) } : []
     end
 
     # The constants for which the gem checks whether they exist, or nil when the gem could not be inspected.
@@ -248,6 +262,9 @@ module GemXray
       Profile.new(
         require_paths: files.map { |_root, path| path.delete_suffix(".rb") },
         requires: contents.flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
+        native_requires: Dir.glob("ext/{,*/}*.{c,cc,cpp}", base: source.full_gem_path).flat_map do |path|
+          read_source(File.join(source.full_gem_path, path)).to_s.scan(NATIVE_REQUIRE_PATTERN).flatten
+        end.uniq,
         optional_constants: contents.flat_map { |content| content.scan(OPTIONAL_CONSTANT_PATTERN).flatten }.uniq,
         executables: Array(source.executables),
         constants: constants,

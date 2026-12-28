@@ -429,6 +429,49 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     end
   end
 
+  describe "gems that need a library which another Ruby only bundles" do
+    def needs(gems, index: {}, project_ruby: "4.0", lock: nil, **options)
+      stub_installed_gems({ "rack" => { "rack.rb" => "" } }.merge(gems))
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new(index.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }))
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      scan({ "Gemfile.lock" => lockfile(*gems.keys.map { |name| "#{name} (1.0.0)" }, *lock) }, ruby_version: project_ruby, **options)
+        .map { |result| [result.gem_name, result.reasons.first.detail, result.suggestion] }
+    end
+
+    it "names the gems, and the version that installs the library" do
+      index = { "tokens" => "1.0.0 |checksum:a\n1.1.0 |checksum:b\n1.2.0 base64:>= 0|checksum:c\n1.3.0 base64:>= 0|checksum:d\n" }
+      tokens = { "tokens.rb" => %(module Tokens\nend\nrequire "tokens/codec"\n), "tokens/codec.rb" => %(require "base64"\n) }
+      expect(needs({ "tokens" => tokens }, index: index)).to eq(
+        [["base64", "tokens 1.0.0 requires it, which Ruby 4.0 only bundles as a gem and Gemfile.lock does not contain",
+          %(Add gem "base64" to the Gemfile, or update tokens to 1.2.0, which installs it)]]
+      )
+      expect(needs({ "tokens" => tokens, "tables" => { "tb.rb" => %(require "base64"\n) } }, index: index)).to eq(
+        [["base64", "tables 1.0.0, tokens 1.0.0 require it, which Ruby 4.0 only bundles as a gem and Gemfile.lock does not contain", %(Add gem "base64" to the Gemfile)]]
+      )
+      expect(needs({ "tokens" => tokens }, lock: ["base64 (0.3.0)"])).to be_empty
+      expect(needs({ "tokens" => tokens }, project_ruby: "3.3")).to be_empty
+      expect(needs({ "tokens" => tokens }, project_ruby: nil)).to be_empty
+    end
+
+    it "passes over what the gem does not always load" do
+      ["def self.csv\n  require \"csv\"\nend\n", "begin\n  require \"csv\"\nrescue LoadError\nend\n", "require \"csv\" if defined?(Rails)\n",
+       "autoload :Export, \"tables/export\"\n", "require \"csv/more\"\n"].each do |code|
+        expect(needs({ "tables" => { "tables.rb" => code, "tables/export.rb" => %(require "csv"\n) } })).to be_empty, code
+      end
+    end
+
+    it "treats Rails as one, whose new version another check covers" do
+      files = { "active_support.rb" => "", "active_support/notifications/fanout.rb" => %(require "mutex_m"\n) }
+      gems = { "activesupport" => files, "actionpack" => { "action_pack.rb" => "", "action_dispatch/routing.rb" => %(require "mutex_m"\n) } }
+      index = { "activesupport" => "1.0.0 |checksum:a\n1.0.1 mutex_m:>= 0|checksum:b\n1.0.2 mutex_m:>= 0|checksum:c\n", "rails" => "1.0.0 |checksum:d\n1.0.2 |checksum:e\n" }
+      expect(needs(gems, index: index).map { |_name, *texts| texts }).to eq(
+        [["activesupport 1.0.0 requires it, which Ruby 4.0 only bundles as a gem and Gemfile.lock does not contain",
+          %(Add gem "mutex_m" to the Gemfile, or update Rails to 1.0.2, which installs it)]]
+      )
+      expect(needs(gems, index: index, rails_version: "8.0")).to be_empty
+    end
+  end
+
   describe "gems that production does not load" do
     let(:gemfile) { %(gem "rack"\ngem "cloud-disk"\ngem "cloud-queue", group: :test\ngroup(:development, :test) { gem "fetcher" }\n) }
 
