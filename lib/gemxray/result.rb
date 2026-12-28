@@ -10,6 +10,10 @@ module GemXray
     GENERAL_ADVICE_PATTERN = /\balternative\b/.freeze
 
     Reason = Struct.new(:type, :detail, :severity, :cvss, keyword_init: true) do
+      def advisories
+        detail.scan(/\b(?:CVE|GHSA|OSVDB)-[\w-]+/)
+      end
+
       def initialize(detail:, **others)
         super(detail: GemXray.plain(detail), **others)
       end

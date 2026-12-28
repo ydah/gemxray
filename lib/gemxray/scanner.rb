@@ -82,9 +82,9 @@ module GemXray
     end
 
     # For code or versions that are not those of the Gemfile, such as earlier ones.
-    def names_found_by(type, gemfile_parser, gems)
+    def found_by(type, gemfile_parser, gems)
       @gemfile_parser = gemfile_parser
-      build_analyzers([type]).first.analyze(gems).map(&:gem_name)
+      build_analyzers([type]).first.analyze(gems)
     ensure
       http.close
     end

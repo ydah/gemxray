@@ -14,6 +14,7 @@ module GemXray
     IMAGE_PATTERN = %r{^\s*(?:ARG\s+RUBY_VERSION=["']?|FROM\s+(?:--\S+\s+)*(?:\S+/)?ruby:)(\d+\.\d+(?:\.\d+)?)}i.freeze
     # Also the line of a variable that the Gemfile passes to "ruby", but not one that is about a gem.
     GEMFILE_RUBY_PATTERN = /^(?!\s*(?:gem\b|#)).*?(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])/.freeze
+    RUBY_LINE_PATTERN = /^\s*ruby[\s(]+["'](?:=\s*)?(\d+\.\d+\.\d+)["']/.freeze
     DependencyEdge = Struct.new(:name, :requirement, keyword_init: true)
 
     # These serve the gems of rubygems.org. Namespaces such as gem.coop/@name have gems of their own.
@@ -156,8 +157,8 @@ module GemXray
       parse
       return {} if @gemfile_ruby && @gemfile_ruby.engine != "ruby"
 
-      in_images = Dir.glob("Dockerfile*", base: project_root).sort.flat_map do |name|
-        read_if_possible(File.join(project_root, name)).scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
+      in_images = Dir.glob("Dockerfile*", base: versions_root).sort.flat_map do |name|
+        read_if_possible(File.join(versions_root, name)).scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
       end
       in_files = pinned_ruby ? [pinned_ruby] : version_file_rubies.map { |version, name| [version, [name]] }
       [*in_files, *in_images].each_with_object({}) { |(version, names), all| all[version] = all.fetch(version, []) + names }
@@ -392,8 +393,19 @@ module GemXray
       [dependency.requirement.to_s, dependency.groups, dependency.platforms, dependency.autorequire, dependency.should_include?, address].inspect
     end
 
+    # An earlier lockfile is in a copy of the project, with the earlier files that name a version of Ruby.
+    def versions_root
+      File.expand_path(Pathname(project_root).relative_path_from(File.dirname(gemfile_path)), File.dirname(lockfile_path))
+    end
+
     def exact_ruby_in_gemfile
       parse
+      # The earlier Gemfile may not work in the copy, so only its text is read. The one that was evaluated may have read a newer .ruby-version.
+      if File.dirname(lockfile_path) != File.dirname(gemfile_path)
+        earlier = read_if_possible(File.join(File.dirname(lockfile_path), File.basename(gemfile_path)))[RUBY_LINE_PATTERN, 1]
+        earlier ||= version_file_rubies.map(&:first).find { |version| exact_ruby?(version) }
+        return earlier if earlier
+      end
       @gemfile_ruby.versions.first[/\A(?:=\s*)?(\d+\.\d+\.\d+)\z/, 1] if @gemfile_ruby&.versions&.one?
     end
 
@@ -413,16 +425,14 @@ module GemXray
     end
 
     def version_file_rubies
-      # An earlier lockfile is in a copy of the project.
-      root = File.expand_path(Pathname(project_root).relative_path_from(File.dirname(gemfile_path)), File.dirname(lockfile_path))
-      directories = Pathname(root).ascend.to_a
+      directories = Pathname(versions_root).ascend.to_a
       # Version managers also look above the project, where a repository with several projects may have the file.
       top = directories.index { |directory| directory.join(".git").exist? } || 0
       directories.first(top + 1).each do |directory|
         found = VERSION_FILES.filter_map do |name, pattern|
           path = directory.join(name)
           version = read_if_possible(path)[pattern, 1]
-          [version, path.relative_path_from(root).to_s] if version
+          [version, path.relative_path_from(versions_root).to_s] if version
         end
         return found if found.any?
       end

@@ -9,10 +9,13 @@ require "tmpdir"
 
 module GemXray
   # The gems that were added, removed, or declared differently since a Git revision, including uncommitted changes.
-  # Updates to other versions do not count. Otherwise, each update would bring up findings that have been there before.
+  # Updates to other versions count only for what they bring in, such as a vulnerability that the earlier version did not have.
   class ChangedGems
     # The analyzers behind the reasons that other changes can cause.
-    COMPARED_REASONS = { unused: :unused, version_redundant: :version, missing: :missing }.freeze
+    COMPARED_REASONS = {
+      unused: :unused, version_redundant: :version, missing: :missing, security_vulnerability: :security, end_of_life: :security,
+      deprecated_yanked: :deprecated, license_unknown: :license, license_violation: :license
+    }.freeze
 
     attr_reader :names
 
@@ -46,6 +49,7 @@ module GemXray
     end
 
     # The last use of a gem is gone, a new one needs a gem that is not there, or a new version of Ruby or Rails replaces a gem.
+    # Another version of a gem may be vulnerable, yanked, or under another license.
     def caused_by_other_changes(results)
       return [] if results.none? { |result| result.reasons.any? { |reason| COMPARED_REASONS.include?(reason.type) } }
 
@@ -54,10 +58,10 @@ module GemXray
           GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version, rails_version: config.rails_version,
                                                  lockfile_path: item.lockfile_path)
         end
-        found_before = Hash.new do |names, analyzer|
+        found_before = Hash.new do |found, analyzer|
           # What is unused now, but not with the earlier version of the changed files, has just lost its last use.
           code, parser = analyzer == :unused ? [earlier_config, now] : [config, before]
-          names[analyzer] = Scanner.new(code).names_found_by(analyzer, parser, now.parse)
+          found[analyzer] = Scanner.new(code).found_by(analyzer, parser, now.parse).flat_map { |result| result.reasons.map { |reason| identity(result, reason) } }
         end
         needed = missing_because_of_changes(results, before)
         results.select { |result| needed.include?(result) || result.reasons.any? { |reason| new?(result, reason, found_before) } }
@@ -69,7 +73,12 @@ module GemXray
       return false if reason.type == :missing && result.locations.any?
 
       analyzer = COMPARED_REASONS[reason.type]
-      !analyzer.nil? && !found_before[analyzer].include?(result.gem_name)
+      !analyzer.nil? && !found_before[analyzer].include?(identity(result, reason))
+    end
+
+    # The rest of the text can differ, such as the version. A gem that was vulnerable before can have more vulnerabilities now.
+    def identity(result, reason)
+      [result.gem_name, reason.type, reason.advisories]
     end
 
     def missing_because_of_changes(results, before)
@@ -112,7 +121,8 @@ module GemXray
         # The parser looks for the files with the version of Ruby up to the top of the repository.
         FileUtils.mkdir_p([root, File.join(directory, ".git")])
         parents = Pathname("/#{directory_in_repository}").ascend.map { |path| path.to_s.delete_prefix("/") }
-        version_files = ["#{directory_in_repository}#{config.lockfile_path.delete_prefix("#{config.project_root}/")}"] +
+        own_files = [config.lockfile_path, config.gemfile_path, *Dir.glob("#{config.project_root}/Dockerfile*")]
+        version_files = own_files.map { |path| "#{directory_in_repository}#{path.delete_prefix("#{config.project_root}/")}" } +
                         parents.product(GemfileParser::VERSION_FILES.keys).map { |parent, name| File.join(parent, name).delete_prefix("/") }
         copy_earlier(changed_files("DMT") | version_files, directory)
         top = File.expand_path("../" * directory_in_repository.count("/"), config.project_root)

@@ -237,6 +237,44 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "shows what another version brings in, but not what was there before" do
+    advisory = lambda do |directory, name, cve, unaffected, patched|
+      { "advisory-db/#{directory}/#{name}/CVE-#{cve}.yml" => <<~YAML }
+        cve: #{cve}
+        title: Vulnerable
+        unaffected_versions: ["< #{unaffected}"]
+        patched_versions: [">= #{patched}"]
+      YAML
+    end
+    locked = ->(rack, bundler) { "#{lockfile("rack").sub("1.0", rack)}  rack\n\nBUNDLED WITH\n   #{bundler}\n" }
+    gemfile = ->(ruby) { "ruby #{ruby}\ngem \"rack\"\n" }
+    files = {
+      "Gemfile" => gemfile.call('"3.4.20"'), "Gemfile.lock" => locked.call("1.0", "4.0.6"),
+      **advisory.call("gems", "rack", "2020-1", "1.0", "3.0"), **advisory.call("gems", "rack", "2020-2", "2.0", "3.0"),
+      **advisory.call("gems", "bundler", "2020-3", "1.0", "2.2.33"), **advisory.call("rubies", "ruby", "2020-4", "3.0", "3.4.13")
+    }
+    with_project(files) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, ".gemxray.yml" => "security:\n  advisory_db_path: #{dir}/advisory-db\n")
+      found = lambda do |changes|
+        commit(dir, changes)
+        scan_since(dir, "HEAD^1", "security")
+      end
+
+      expect(found.call("Gemfile.lock" => locked.call("1.1", "4.0.6"))).to eq([])
+      expect(found.call("Gemfile.lock" => locked.call("2.0", "4.0.6"))).to eq(["rack"])
+      expect(found.call("Gemfile.lock" => locked.call("2.1", "2.1.4"))).to eq(["bundler"])
+      expect(found.call("Gemfile" => gemfile.call('"3.4.1"'))).to eq(["ruby"])
+      expect(found.call("Gemfile" => gemfile.call('"3.4.2"'))).to eq([])
+      expect(found.call(".ruby-version" => "3.4.20\n")).to eq([])
+      expect(found.call("Gemfile" => gemfile.call('file: ".ruby-version"'))).to eq([])
+      expect(found.call(".ruby-version" => "3.4.1\n")).to eq(["ruby"])
+      expect(found.call(".ruby-version" => "3.4.20\n", "Dockerfile" => "FROM ruby:3.4.20\n")).to eq([])
+      expect(found.call("Dockerfile" => "FROM ruby:3.4.1\n")).to eq(["ruby"])
+      expect(found.call("a.rb" => "1\n")).to eq([])
+    end
+  end
+
   it "follows a link to the version of Ruby" do
     with_project(".ruby-version" => "3.4.1\n", "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/a.rb" => %(require "csv"\n)) do |dir|
       File.symlink("../.ruby-version", "#{dir}/web/.ruby-version")

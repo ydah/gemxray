@@ -96,7 +96,7 @@ module GemXray
 
       # Tells apart gems on the same line. A new vulnerability is a new finding, even if an earlier one was dismissed.
       def fingerprint(gem_name, type, reasons)
-        advisories = reasons.flat_map { |reason| reason.detail.scan(/\b(?:CVE|GHSA|OSVDB)-[\w-]+/) }.uniq.sort
+        advisories = reasons.flat_map(&:advisories).uniq.sort
         "#{Digest::SHA256.hexdigest([gem_name, type, *advisories].join(' '))[0, 16]}:1"
       end
 
