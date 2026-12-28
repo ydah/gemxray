@@ -117,6 +117,17 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "passes on what the settings, the Gemfile, and failed requests cast doubt on" do
+      with_project("Gemfile" => %(gem "sidekiq"\nraise "x"\n), "Gemfile.lock" => "GEM\n  specs:\n    sidekiq (7.0.0)\n\nDEPENDENCIES\n  sidekiq\n") do |dir|
+        failed = "results may be incomplete"
+        allow_any_instance_of(GemXray::HttpClient).to receive(:failure_messages).and_return([failed])
+        scanner = -> { described_class.new(build_config(dir, only: ["unused"], whitelist: ["sidekik"])) }
+
+        expect(scanner.call.run.warnings).to include(/not installed: sidekik /, /Gemfile/, failed)
+        expect(scanner.call.explain("sidekiq").warnings).to include(/Gemfile/, failed)
+      end
+    end
+
     it "respects the only filter" do
       with_project(sample_project_files) do |dir|
         config = build_config(dir, only: ["unused"])

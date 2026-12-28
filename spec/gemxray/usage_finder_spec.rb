@@ -72,6 +72,13 @@ RSpec.describe GemXray::UsageFinder do
     lines = why("alpha", **(10..40).to_h { |number| [:"lib/a#{number}.rb", "Alpha.run\n"] })
 
     expect(lines[2..-2]).to eq([*(10..19).map { |number| "  lib/a#{number}.rb:1: Alpha.run" }, "  and other files"])
+    expect(why("alpha", **(10..19).to_h { |number| [:"lib/a#{number}.rb", "Alpha.run\n"] })[2..-2]).to eq(lines[2..-3])
+  end
+
+  it "shortens long lines" do
+    line = "Alpha.run(#{'1' * 89})"
+
+    expect(why("alpha", "a.rb": "#{line}\n", "b.rb": "#{line}#\n")).to include("  a.rb:1: #{line}", "  b.rb:1: #{line}...")
   end
 
   it "finds settings and other files as well" do

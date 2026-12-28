@@ -261,6 +261,8 @@ RSpec.describe GemXray::CLI do
     # Bundler would not find the Gemfile from here.
     expect(clean.call).to end_with("Backup: Gemfile.bak\nNext: run `bundle install --gemfile Gemfile` to update Gemfile.lock\n")
     expect(clean.call("--dry-run")).not_to match(/Backup|Next/)
+    expect(clean.call("--dry-run", "--comment")).to match(/^\+# .*alpha/)
+    expect(clean.call).to include("Candidates: alpha\nRemoved: alpha\n")
     allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!).and_raise(GemXray::Error, "bundle install failed")
     expect(clean.call("--bundle")).to end_with("Backup: Gemfile.bak\nError: bundle install failed\n")
   end
@@ -418,8 +420,32 @@ RSpec.describe GemXray::CLI do
       expect(out.string).to match(%r{\[2/2\] rack \(redundant\) \S*Gemfile:3$})
       expect(out.string).to include("  - already installed as a dependency of sinatra\n" \
                                     "  - your project uses it directly, so this may be intentional\nRemove rack")
-      expect(out.string).to include("Kept: rack (sinatra, which brings it in, is being removed)")
+      expect(out.string.scan(/Kept: .*/)).to eq(["Kept: rack (sinatra, which brings it in, is being removed)"])
       expect(File.read(gemfile)).to eq(%(source "https://rubygems.org"\ngem "rack"\n))
+    end
+  end
+
+  it "accepts the path of the settings and --no-cache in every command that uses them" do
+    with_project("Gemfile" => %(gem "alpha"\n), "settings/x.yml" => "cache_ttl: 1000\n") do |dir|
+      commands = [["scan", "--only", "unused"], ["clean", "--only", "unused", "--auto-fix"], %w[why alpha], ["licenses"]]
+      loaded = commands.product([[], ["--no-cache"]]).map do |command, options|
+        allow(GemXray::Config).to receive(:load).and_wrap_original { |original, *arguments| @config = original.call(*arguments) }
+        arguments = [*command, "--gemfile", File.join(dir, "Gemfile"), "--config", File.join(dir, "settings/x.yml"), *options]
+        described_class.start(arguments, out: StringIO.new, err: StringIO.new, stdin: StringIO.new)
+        [@config.config_path, @config.cache_ttl]
+      end
+
+      expect(loaded).to eq([[File.join(dir, "settings/x.yml"), 1000], [File.join(dir, "settings/x.yml"), 0]] * 4)
+    end
+  end
+
+  it "warns when a command could not look at everything" do
+    with_project("Gemfile" => %(gem "alpha"\nraise "x"\n)) do |dir|
+      [["scan", "--only", "unused"], ["clean", "--only", "unused", "--auto-fix"], %w[why alpha], ["licenses"]].each do |command|
+        err = StringIO.new
+        described_class.start([*command, "--gemfile", File.join(dir, "Gemfile")], out: StringIO.new, err: err, stdin: StringIO.new)
+        expect(err.string).to match(/^Warning: .*Gemfile/), command.first
+      end
     end
   end
 
@@ -532,7 +558,8 @@ RSpec.describe GemXray::CLI do
       out.string
     end
 
-    expect(help.call("help", "scan")).to eq(help.call("scan", "--help")).and start_with("Usage: gemxray scan")
+    expect(help.call("help", "scan")).to eq(help.call("scan", "--help"))
+    %w[scan clean pr why licenses init].each { |command| expect(help.call("help", command)).to start_with("Usage: gemxray #{command} ") }
     expect(help.call("help")).to eq(help.call("help", "--help")).and eq(help.call("help", "version")).and include("Commands:")
     expect(described_class.start(%w[help sacn], out: StringIO.new, err: StringIO.new, stdin: StringIO.new)).to eq(1)
   end
