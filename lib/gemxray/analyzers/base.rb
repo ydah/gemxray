@@ -13,6 +13,7 @@ module GemXray
       ].freeze
       MAX_LISTED_LIMITS = 3
       MAX_DEPTH_OF_NEEDS = 3
+      OVERRIDE = "the override in the Gemfile"
 
       # Reasons why the results may be incomplete.
       attr_reader :warnings
@@ -99,7 +100,8 @@ module GemXray
       def requirements_on(gem_name, gems)
         declared = gems.select { |entry| entry.name == gem_name && entry.version }
                        .to_h { |entry| ["the Gemfile", Gem::Requirement.new(entry.version.split(","))] }
-        parents = dependency_resolver&.requirements_on(gem_name) || {}
+        parents = (dependency_resolver&.requirements_on(gem_name) || {})
+                  .transform_keys { |parent| gemfile_parser.replaced?(parent, gem_name) ? OVERRIDE : parent }
         overridden(gem_name, declared.merge(parents.slice(*gems.map(&:name)), parents))
       end
 
@@ -107,7 +109,7 @@ module GemXray
       def overridden(gem_name, requirements)
         override = gemfile_parser.version_override(gem_name)
         return requirements unless override
-        return { "the override in the Gemfile" => override.apply_to(nil) } if override.operation.is_a?(String)
+        return { OVERRIDE => override.apply_to(nil) } if override.operation.is_a?(String)
 
         requirements.transform_values { |requirement| override.apply_to(requirement) }
       end

@@ -854,6 +854,16 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(suggestion.call("2.0.8", ":ignore_upper", "rack", "required_ruby_version")).to end_with("the Gemfile (= 2.0.8)")
     end
 
+    it "names the override that puts an old version in the place of a dependency" do
+      skip "Bundler #{Bundler::VERSION} has no such overrides" unless defined?(Bundler::Override) && Bundler::Override.respond_to?(:rewrite_dependencies)
+
+      specs = "app (1.0.0)\n  other (>= 1)\nrack (2.0.8)\n"
+      suggestion = ->(version) { scan_rack(%(gem "app"\noverride "other", with: "rack", in: "app"#{version}\n), specs).suggestion }
+
+      expect(suggestion.call(', version: "2.0.8"')).to end_with("; what requires an older version has to change too: the override in the Gemfile (= 2.0.8)")
+      expect(suggestion.call("")).to end_with("bundle update --conservative rack")
+    end
+
     it "names the requirements that do not allow the fixed version" do
       specs = "adapter (1.0.0)\n  rack (< 2.1)\ndashboard (1.0.0)\n  adapter\n  rack (~> 2.0.1)\nother (1.0.0)\n  rack (>= 1)\nrack (2.0.8)\n"
 

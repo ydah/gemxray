@@ -202,6 +202,11 @@ module GemXray
       @overrides&.find { |override| override.target == gem_name && override.field == :version }
     end
 
+    # Whether an override makes the parent need this gem instead of another one.
+    def replaced?(parent, gem_name)
+      @overrides.to_a.any? { |override| override.field == :with && override.from == parent && override.operation == gem_name }
+    end
+
     # Since Bundler 4.1: override :all, required_ruby_version: :ignore_upper
     def ruby_override(gem_name)
       Bundler::Override.find_for(@overrides, gem_name, :required_ruby_version) if @overrides&.any?
