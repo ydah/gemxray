@@ -203,7 +203,7 @@ Names are compared loosely, so "The MIT License" matches `MIT`, and "Apache 2" m
 
 **Severity.** `danger` for a license that is not on the list. `warning` for an unknown license, or `danger` when `license.deny_unknown` is `true`.
 
-**What to do.** Check the license in the gem's repository. Then add it to the list, silence the finding, or replace the gem.
+**What to do.** If the report says that a gem could not be read, run `bundle install` first, because gemxray reads installed gems without a network. Otherwise, check the license in the gem's repository. Then add it to the list, silence the finding, or replace the gem.
 
 ## deprecated
 

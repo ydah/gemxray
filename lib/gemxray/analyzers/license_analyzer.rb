@@ -9,13 +9,13 @@ module GemXray
         concurrent_filter_map(gems + dependencies_of(gems)) do |gem_entry|
           next if skipped?(gem_entry) || gemfile_parser.local?(gem_entry)
 
-          licenses = fetcher.fetch(
+          info = fetcher.fetch(
             gem_entry.name,
             version: gemfile_parser.resolved_version(gem_entry.name) || gem_entry.version,
             published: gemfile_parser.from_rubygems_org?(gem_entry),
             github: gemfile_parser.github_revisions[gem_entry.name]
-          ).licenses
-          result = licenses.empty? ? unknown_license(gem_entry) : license_violation(gem_entry, licenses)
+          )
+          result = info.licenses.empty? ? unknown_license(gem_entry, info) : license_violation(gem_entry, info.licenses)
           result && with_path(result, gem_entry, gems)
         end
       end
@@ -31,13 +31,20 @@ module GemXray
         gemfile_parser.dependency_entries(gems)
       end
 
-      def unknown_license(gem_entry)
+      def unknown_license(gem_entry, info)
+        detail = "no license information found"
+        look = "Look"
+        if info.source == :unknown
+          detail = "the license is unknown, because the gem is not installed and could not be read online"
+          look = "Run bundle install and check again, or look"
+        end
+
         build_result(
           gem_entry: gem_entry,
           type: :license_unknown,
           severity: config.license_deny_unknown? ? :danger : :warning,
-          detail: "no license information found",
-          suggestion: "Look for the license in the repository of the gem, and #{acceptance_of(gem_entry)}"
+          detail: detail,
+          suggestion: "#{look} for the license in the repository of the gem, and #{acceptance_of(gem_entry)}"
         )
       end
 

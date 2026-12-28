@@ -164,6 +164,19 @@ RSpec.describe GemXray::Analyzers::LicenseAnalyzer do
       end
     end
 
+    it "does not say that a gem has no license if nobody could read the gem" do
+      with_project("Gemfile" => "") do |dir|
+        reported = lambda do |source|
+          stub_fetcher(licenses: [], source: source)
+          result = build_analyzer(config: build_config(dir)).analyze([build_gem_entry(name: "gem")]).first
+          [result.reasons.first.detail, result.suggestion]
+        end
+
+        expect(reported.call(:local)).to match(["no license information found", start_with("Look for the license")])
+        expect(reported.call(:unknown)).to match([/not installed and could not be read online/, start_with("Run bundle install and check again, or look for the license")])
+      end
+    end
+
     it "reports unknown licenses as danger when deny_unknown is true" do
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         config = build_config(dir, license: { enabled: true, allowed: ["MIT"], deny_unknown: true })
