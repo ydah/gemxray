@@ -4,6 +4,6 @@ source "https://rubygems.org"
 
 gemspec
 
-gem "irb"
+gem "irb", group: :development
 gem "rake", "~> 13.0"
 gem "rspec", "~> 3.0"

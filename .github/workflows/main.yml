@@ -25,6 +25,8 @@ jobs:
         include:
           - ruby: '4.0'
             os: windows-latest
+    env:
+      BUNDLE_WITHOUT: development
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -34,6 +36,8 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+          # No gem in the bundle needs a compiler, and the download of the toolchain takes long.
+          windows-toolchain: none
       - name: Run the default task
         shell: bash
         # Annotations can be read without signing in, unlike the log.
