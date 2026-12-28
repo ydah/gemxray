@@ -121,14 +121,14 @@ module GemXray
         # The parser looks for the files with the version of Ruby up to the top of the repository.
         FileUtils.mkdir_p([root, File.join(directory, ".git")])
         parents = Pathname("/#{directory_in_repository}").ascend.map { |path| path.to_s.delete_prefix("/") }
-        own_files = [config.lockfile_path, config.gemfile_path, *Dir.glob("#{config.project_root}/Dockerfile*")]
+        own_files = [config.lockfile_path, config.gemfile_path, *Dir.glob("#{config.project_root}/#{GemfileParser::IMAGE_FILES}")]
         version_files = own_files.map { |path| "#{directory_in_repository}#{path.delete_prefix("#{config.project_root}/")}" } +
                         parents.product(GemfileParser::VERSION_FILES.keys).map { |parent, name| File.join(parent, name).delete_prefix("/") }
         copy_earlier(changed_files("DMT") | version_files, directory)
         top = File.expand_path("../" * directory_in_repository.count("/"), config.project_root)
         # Without an earlier version, for example because Git ignores the file, nothing tells that it changed.
         # But a new Dockerfile brings in its Ruby.
-        (version_files - changed_files("A").grep(%r{(?:\A|/)Dockerfile[^/]*\z})).each do |name|
+        (version_files - changed_files("A").grep(GemfileParser::IMAGE_FILE_PATTERN)).each do |name|
           current = File.join(top, name)
           copy = File.join(directory, name)
           next if !File.file?(current) || !File.readable?(current) || File.exist?(copy)

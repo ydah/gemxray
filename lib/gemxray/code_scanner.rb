@@ -32,10 +32,10 @@ module GemXray
     MAX_PROCESSES = 8
     # Files where a gem is configured or launched by name instead of being required.
     MENTION_FILES = %w[
-      .*.yml .*.yaml .rspec .rspec_parallel .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Dockerfile* Capfile Guardfile
+      .*.yml .*.yaml .rspec .rspec_parallel .yardopts .pryrc .irbrc .simplecov lefthook.yml *.sh Procfile* Capfile Guardfile
       bin/* script/* config/*.rb config/*.yml config/*.yml.* config/*.yaml config/*/database.yml */config/database.yml */*/config/database.yml .github/workflows/*.yml .github/workflows/*.yaml .circleci/*.yml
       _config*.yml _config*.yaml config.rb
-    ].freeze
+    ].push(GemfileParser::IMAGE_FILES).freeze
     # Files that these gems read on their own, with a setting that only they know if other gems read the file as well.
     # The commands "rackup" and "rails server" pick puma before all other servers.
     GEM_FILES = {

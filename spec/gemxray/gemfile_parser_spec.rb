@@ -318,6 +318,17 @@ RSpec.describe GemXray::GemfileParser do
     expect(found.call("ARG VERSION=20.1.2\nFROM node:$VERSION\nFROM ruby:$UNKNOWN\nFROM ruby\n")).to eq({})
   end
 
+  it "finds Dockerfiles in the usual directories, but not those of other projects" do
+    image = "FROM ruby:3.4.1\n"
+    files = %w[docker/Dockerfile docker/web/Dockerfile.dev .dockerdev/Dockerfile Containerfile services/other/Dockerfile vendor/x/Dockerfile]
+    with_project("Gemfile" => "", **files.to_h { |name| [name, image] }) do |dir|
+      parser = described_class.new(File.join(dir, "Gemfile"))
+
+      expect(parser.pinned_rubies.fetch("3.4.1")).to match_array(files.first(4))
+      expect(parser.ruby_line(File.join(dir, "Containerfile"), "3.4.1")).to eq(1)
+    end
+  end
+
   it "reads the version of Ruby from all forms of mise.toml" do
     ['ruby = "3.4.1"', "'ruby' = '3.4.1'", 'ruby = { version = "3.4.1" }', 'ruby = ["3.4.1", "3.3.1"]'].each do |line|
       with_project("Gemfile" => "", "mise.toml" => "[tools]\n#{line}\n") do |dir|

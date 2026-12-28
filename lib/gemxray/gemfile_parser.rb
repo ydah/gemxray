@@ -10,6 +10,9 @@ module GemXray
       ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/,
       **%w[mise.toml .mise.toml].to_h { |name| [name, /^\s*["']?ruby["']?\s*=\s*(?:\{\s*version\s*=\s*|\[\s*)?["'](\d+\.\d+(?:\.\d+)?)/] }
     }.freeze
+    # Other directories may belong to other projects.
+    IMAGE_FILES = "{,docker/**/,.docker/,.dockerdev/}{Dockerfile,Containerfile}*"
+    IMAGE_FILE_PATTERN = %r{(?:\A|/)(?:Dockerfile|Containerfile)[^/]*\z}.freeze
     IMAGE_ARGUMENT_PATTERN = /^\s*ARG\s+(\w+)=["']?([^"'\s]+)/i.freeze
     IMAGE_PATTERN = /^\s*FROM\s+(?:--\S+\s+)*(\S+)/i.freeze
     IMAGE_VARIABLE_PATTERN = /\$(?:(\w+)|\{(\w+)(?::?-([^}]*))?\})/.freeze
@@ -158,7 +161,7 @@ module GemXray
       parse
       return {} if @gemfile_ruby && @gemfile_ruby.engine != "ruby"
 
-      in_images = Dir.glob("Dockerfile*", base: versions_root).sort.flat_map do |name|
+      in_images = Dir.glob(IMAGE_FILES, base: versions_root).sort.flat_map do |name|
         image_rubies(File.join(versions_root, name)).keys.map { |version| [version, [name]] }
       end
       in_files = pinned_ruby ? [pinned_ruby] : version_file_rubies.map { |version, name| [version, [name]] }
@@ -167,7 +170,7 @@ module GemXray
 
     def ruby_line(path, version)
       name = File.basename(path)
-      return image_rubies(path)[version] if name.start_with?("Dockerfile")
+      return image_rubies(path)[version] if name.match?(IMAGE_FILE_PATTERN)
 
       pattern = VERSION_FILES[name] || GEMFILE_RUBY_PATTERN
       read_if_possible(path).lines.index { |line| line[pattern, 1] == version }&.succ
