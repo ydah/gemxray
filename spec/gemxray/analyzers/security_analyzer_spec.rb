@@ -384,6 +384,22 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "prefers a higher fixed version that needs no change of other gems" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    jobs (1.0.0)\n    store (6.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  jobs\n  store\n"
+    suggestion = lambda do |newer|
+      files = { "Gemfile" => %(source "https://rubygems.org"\ngem "jobs"\ngem "store"\n), "Gemfile.lock" => lock }
+              .merge(advisory_db_files(gem_name: "jobs", patched_versions: ["~> 1.1.0", ">= 2.0.0"]))
+      index = { "jobs" => "1.0.0 |checksum:a\n1.1.0 store:< 5|checksum:b\n2.0.0 store:#{newer}|checksum:c\n", "store" => "4.0.0 |checksum:d\n6.0.0 |checksum:e\n" }
+      with_project(files) do |project_dir|
+        analyzer, parser = build_security_analyzer(project_dir, http: FakeHttp.new(index.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }))
+        analyzer.analyze(parser.parse).first.suggestion
+      end
+    end
+
+    expect(suggestion.call(">= 5")).to eq("Update jobs to 2.0.0, the lowest listed version without known vulnerabilities that needs no other change: bundle update --conservative jobs")
+    expect(suggestion.call("< 6")).to start_with("Update jobs to 1.1.0, the lowest listed version without known vulnerabilities; it also needs store < 5")
+  end
+
   it "names the gems that the fixed version no longer installs" do
     specs = "    images (1.0.0)\n      magick\n      vips (>= 1)\n    magick (1.0.0)\n    vips (1.0.0)\n"
     suggestion = lambda do |fixed, gemfile: "", more: "", others: {}|
@@ -854,7 +870,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       end
 
       expect(suggestion.call(%(gem "rack", "!= 2.0.9"\n), "    rack (2.0.8)\n"))
-        .to eq("Update rack to 2.1.1, the lowest listed version without known vulnerabilities: bundle update --conservative rack")
+        .to eq("Update rack to 2.1.1, the lowest listed version without known vulnerabilities that needs no other change: bundle update --conservative rack")
       expect(suggestion.call(%(gem "a"\ngem "rack", "2.0.8"\n), "    a (1.0)\n      rack (!= 2.0.9)\n    rack (2.0.8)\n"))
         .to start_with("Update rack to 2.0.9, the lowest listed version")
     end

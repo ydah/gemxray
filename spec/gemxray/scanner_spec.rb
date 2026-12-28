@@ -33,6 +33,18 @@ RSpec.describe GemXray::Scanner do
       end
     end
 
+    it "updates Rails before other gems, because Bundler can leave it at the old version together with them" do
+      command = lambda do |*names|
+        results = names.map { |name| GemXray::Result.new(gem_name: name, suggestion: "Update #{name}: bundle update --conservative #{name}", severity: :danger) }
+        GemXray::Report.new(version: "1", ruby_version: "4.0", rails_version: nil, scanned_at: "now", results: results).update_command
+      end
+
+      expect(command.call("sidekiq", "rails", "puma")).to eq("bundle update --conservative rails && bundle update --conservative puma sidekiq")
+      expect(command.call("actionpack", "activerecord")).to eq("bundle update --conservative actionpack activerecord")
+      expect(command.call("puma", "sidekiq")).to eq("bundle update --conservative puma sidekiq")
+      expect(command.call("rails")).to be_nil
+    end
+
     it "suggests commands that find the Gemfile from the current directory" do
       hints = { "rack" => "Update rack: bundle update --conservative rack", "rexml" => "until then, bundle update --conservative rexml reduces it",
                 "nokogiri" => "Run `bundle lock --add-platform ruby`", "bundler" => "Update Bundler: bundle update --bundler", "own" => "Run bundle install and check again" }

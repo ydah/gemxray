@@ -51,6 +51,10 @@ module GemXray
             common_fix = lowest_fix(version, all_known, requirements.values)
           end
           shared = !common_fix.nil? && common_fix != fix
+          # Sidekiq 7 can be easier to reach than 6.5.10, which needs older versions of other gems.
+          if fix && common_fix.nil? && needs_for(gem_entry, fix, gems).any?
+            fix = reachable_fixes(gem_entry, requirements, version, known, gems).reject { |item| known.any? { |advisory| advisory.vulnerable?(item) } }.min || fix
+          end
           fix = final_release(gem_entry, common_fix || fix, common_fix ? all_known : known)
           build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known, gems, shared: shared))
             .then { |result| with_path(result, gem_entry, gems) }
@@ -264,6 +268,7 @@ module GemXray
         limits = fix ? lasting(requirements, released_together([gem_entry.name]), [fix], gems) : {}
         needs = fix ? needs_for(gem_entry, fix, gems) : []
         suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities#{' in the gems that are released with it' if shared}"
+        suggestion += " that needs no other change" if fix && limits.empty? && needs.empty? && lower_fix?(version, fix, known)
         suggestion = replacement_for(gem_entry, gems) unless fix
         # Bundler only takes what is there.
         return "#{suggestion}; it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes" if gemfile_parser.from_git?(gem_entry)
@@ -272,6 +277,12 @@ module GemXray
         return ["#{suggestion}: #{update_command(gem_entry, gems)}", dropped].compact.join("; ") if fix && limits.empty? && needs.empty?
 
         [suggestion, *needs, limits_text(limits), dropped, partial_fix(gem_entry, requirements, version, known, gems), (acceptance_of(version, known) unless fix)].compact.join("; ")
+      end
+
+      def lower_fix?(version, fix, known)
+        known.flat_map(&:named_fixes).any? do |other|
+          other > Gem::Version.new(version) && other < fix && !other.prerelease? && known.none? { |advisory| advisory.vulnerable?(other) }
+        end
       end
 
       # The gems of Rails need each other in the same version, which their limits tell already. One of them is enough for other gems.
@@ -301,15 +312,19 @@ module GemXray
 
       # What an update achieves that changes nothing else.
       def partial_fix(gem_entry, requirements, version, known, gems)
-        current = Gem::Version.new(version)
-        released = released_together([gem_entry.name])
-        allowed = known.flat_map(&:named_fixes).uniq.select do |fix|
-          fix > current && !fix.prerelease? && lasting(requirements, released, [fix], gems).empty? && needs_for(gem_entry, fix, gems).empty?
-        end
-        before, after = [[current], allowed].map { |versions| versions.map { |item| known.count { |advisory| advisory.vulnerable?(item) } }.min }
+        allowed = reachable_fixes(gem_entry, requirements, version, known, gems)
+        before, after = [[Gem::Version.new(version)], allowed].map { |versions| versions.map { |item| known.count { |advisory| advisory.vulnerable?(item) } }.min }
         return unless after && after < before
 
         "until then, #{update_command(gem_entry, gems)} reduces the known vulnerabilities from #{before} to #{after}"
+      end
+
+      # Those that need no other change.
+      def reachable_fixes(gem_entry, requirements, version, known, gems)
+        released = released_together([gem_entry.name])
+        known.flat_map(&:named_fixes).uniq.select do |fix|
+          fix > Gem::Version.new(version) && !fix.prerelease? && lasting(requirements, released, [fix], gems).empty? && needs_for(gem_entry, fix, gems).empty?
+        end
       end
 
       def update_command(gem_entry, gems)

@@ -33,6 +33,8 @@
 
 ### Fixed
 
+- The combined command at the end of a report updates Rails first, as in `bundle update --conservative rails && bundle update --conservative puma sidekiq`. In a single command, Bundler could leave Rails at its old version without a word.
+- `security` suggests a higher fixed version if the lowest one needs other changes and the higher one does not. For example, it suggests `sidekiq` 7.1.3 instead of 6.5.10, which needs an older `redis`.
 - `scan` no longer stops with a stack trace if the Gemfile has an invalid version, as in `gem "rack", "oops"`, and that gem has a known vulnerability. It reports the vulnerability, and still warns that the Gemfile could not be evaluated.
 - gemxray no longer stops with a stack trace at some mistakes in `.gemxray.yml`, such as a number as the name of a setting or a list for `gemfile_path`, and says what is wrong. Branches that look like numbers need quotes, as in `base_branch: "1.10"`, because YAML reads them as `1.1` otherwise.
 - A scan with `--gemfile app/Gemfile` no longer stops with an error if `security.advisory_db_path` is a relative path.

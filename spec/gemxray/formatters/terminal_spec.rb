@@ -62,7 +62,7 @@ RSpec.describe GemXray::Formatters::Terminal do
     end
 
     expect(last_line.call("rexml", "rails", "rack")).to end_with(": bundle update --conservative rack rexml")
-    expect(last_line.call("rexml", "rack", "activerecord")).to end_with(": bundle update --conservative rack rails rexml")
+    expect(last_line.call("rexml", "rack", "activerecord")).to end_with(": bundle update --conservative rails && bundle update --conservative rack rexml")
     expect(last_line.call("rexml", "rails")).to start_with("Total: 2")
   end
 

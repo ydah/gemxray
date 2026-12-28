@@ -28,11 +28,14 @@ module GemXray
       }
     end
 
-    # A single command for all gems with fixes that the Gemfile and the other gems allow.
+    # A single line for all gems with fixes that the Gemfile and the other gems allow.
+    # Together with others, Bundler can leave Rails at its old version without a word, so Rails goes first.
     def update_command
       commands = results.flat_map { |result| result.advice.to_s.scan(UPDATE_PATTERN) }
-      names = commands.flat_map { |_command, gems| gems.split }.uniq
-      "#{commands.first.first} #{names.sort.join(' ')}" if names.length > 1
+      names = commands.flat_map { |_command, gems| gems.split }.uniq.sort
+      return if names.length < 2
+
+      names.partition { |name| UpgradeLimits::RAILS_GEMS.include?(name) }.reject(&:empty?).map { |group| "#{commands.first.first} #{group.join(' ')}" }.join(" && ")
     end
 
     # The gems whose versions the Gemfile has to change or limit for the other fixes. A few of them often hold back many.
