@@ -744,7 +744,7 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
 
     expect(warnings.call(current)).to be_empty
     expect(warnings.call(%(#{current}gem "rack"\ngem "mail"\n), whitelist: ["mail"]))
-      .to eq(["Gemfile.lock lacks gems of the Gemfile, so they were not checked for vulnerabilities: rack; run `bundle install` and scan again"])
+      .to match([/\AGemfile\.lock lacks gems of the Gemfile, so they were not checked for vulnerabilities: rack; run `bundle install --gemfile .*Gemfile"?` and scan again\z/])
     expect(warnings.call(%(#{current}raise "x"\n))).to be_empty
   end
 

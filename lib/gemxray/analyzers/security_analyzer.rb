@@ -169,7 +169,7 @@ module GemXray
         return if names.empty?
 
         warnings << "#{File.basename(config.lockfile_path)} lacks gems of the Gemfile, so they were not checked for vulnerabilities: " \
-                    "#{names.join(', ')}; run `bundle install` and scan again"
+                    "#{names.join(', ')}; run `bundle install#{GemXray.gemfile_option(config.gemfile_path)}` and scan again"
       end
 
       def security_entries(gems, locked_versions)

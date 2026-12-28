@@ -35,7 +35,7 @@ RSpec.describe GemXray::Scanner do
 
     it "suggests commands that find the Gemfile from the current directory" do
       hints = { "rack" => "Update rack: bundle update --conservative rack", "rexml" => "until then, bundle update --conservative rexml reduces it",
-                "nokogiri" => "Run `bundle lock --add-platform ruby`" }
+                "nokogiri" => "Run `bundle lock --add-platform ruby`", "bundler" => "Update Bundler: bundle update --bundler", "own" => "Run bundle install and check again" }
       results = -> { hints.map { |name, hint| GemXray::Result.new(gem_name: name, suggestion: hint, severity: :danger) } }
       analyzer = instance_double(GemXray::Analyzers::LicenseAnalyzer, warnings: [])
       allow(analyzer).to receive(:analyze) { results.call }
@@ -55,7 +55,9 @@ RSpec.describe GemXray::Scanner do
       expect(report.results.map(&:suggestion)).to contain_exactly(
         'Update rack: bundle update --gemfile "my api/Gemfile" --conservative rack',
         'until then, bundle update --gemfile "my api/Gemfile" --conservative rexml reduces it',
-        'Run `bundle lock --gemfile "my api/Gemfile" --add-platform ruby`'
+        'Run `bundle lock --gemfile "my api/Gemfile" --add-platform ruby`',
+        'Update Bundler: bundle update --gemfile "my api/Gemfile" --bundler',
+        'Run bundle install --gemfile "my api/Gemfile" and check again'
       )
       expect(report.update_command).to eq('bundle update --gemfile "my api/Gemfile" --conservative rack rexml')
       expect(run.call("api/Gemfile", ".").update_command).to eq("bundle update --gemfile api/Gemfile --conservative rack rexml")
