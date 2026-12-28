@@ -54,7 +54,6 @@ module GemXray
           GemfileParser.new(config.gemfile_path, ruby_version: config.ruby_version, rails_version: config.rails_version,
                                                  lockfile_path: item.lockfile_path)
         end
-        now.expose_bundle
         found_before = Hash.new do |names, analyzer|
           # What is unused now, but not with the earlier version of the changed files, has just lost its last use.
           code, parser = analyzer == :unused ? [earlier_config, now] : [config, before]

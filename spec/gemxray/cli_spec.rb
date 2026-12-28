@@ -124,12 +124,15 @@ RSpec.describe GemXray::CLI do
 
   it "fails an incomplete scan with --strict" do
     with_project("Gemfile" => %(source "https://rubygems.org"\n)) do |project_dir|
+      out = StringIO.new
       codes = [[], ["--strict"]].map do |options|
         described_class.start(["scan", "--ci", *options, "--only", "security", "--gemfile", File.join(project_dir, "Gemfile")],
-                              out: StringIO.new, err: StringIO.new, stdin: StringIO.new)
+                              out: out, err: StringIO.new, stdin: StringIO.new)
       end
 
       expect(codes).to eq([0, 1])
+      # An unknown option exits with 1 as well, but without a report.
+      expect(out.string.scan("No issues found").length).to eq(2)
     end
   end
 

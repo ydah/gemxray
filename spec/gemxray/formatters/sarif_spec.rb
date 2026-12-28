@@ -52,7 +52,10 @@ RSpec.describe GemXray::Formatters::Sarif do
   end
 
   it "passes on warnings about the scan" do
-    expect(render(warnings: ["incomplete"]).dig("invocations", 0, "toolExecutionNotifications", 0, "message", "text")).to eq("incomplete")
+    invocation = render(warnings: ["incomplete"]).dig("invocations", 0)
+
+    expect(invocation["executionSuccessful"]).to be(true)
+    expect(invocation.dig("toolExecutionNotifications", 0, "message", "text")).to eq("incomplete")
   end
 
   it "describes the rules in the words that GitHub shows" do

@@ -114,9 +114,9 @@ RSpec.describe GemXray::Editors::GithubPr do
   end
 
   it "leaves out a lockfile that did not change or that Git ignores" do
-    with_repository do |pull_request, _dir|
+    with_repository do |pull_request, dir|
       stub_gh(pull_request, "https://example.test/pr/1\n")
-      allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!)
+      allow_any_instance_of(GemXray::Editors::GemfileEditor).to receive(:bundle_install!) { File.write(File.join(dir, "new.txt"), "") }
 
       expect(pull_request.create([result("one", 2)])[:commits]).to eq(["chore: remove one from Gemfile"])
     end

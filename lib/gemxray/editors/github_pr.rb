@@ -189,9 +189,7 @@ module GemXray
       end
 
       def tracked_changes?(*paths)
-        args = ["git", "status", "--short"]
-        args.concat(paths) unless paths.empty?
-        !run!(*args).strip.empty?
+        !run!("git", "status", "--short", *paths).strip.empty?
       rescue Error
         true
       end
