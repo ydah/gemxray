@@ -284,7 +284,7 @@ module GemXray
         @outside_tests = outside_tests
         @require_locations = require_locations
         @require_index = expand_prefixes(requires, "/").to_set
-        @constant_index = expand_prefixes(constants, "::").to_set { |name| constant_key(name) }
+        @constant_index = constant_index
         @mention_index = mentions.to_set { |name| mention_key(name) }
         @sorted_method_names = method_names.sort
       end
@@ -349,6 +349,14 @@ module GemXray
         names.flat_map do |name|
           segments = name.split(separator)
           segments.each_index.map { |index| segments[0..index].join(separator) }
+        end
+      end
+
+      # The keys of "Mail::Message" are "mail" and "mailmessage". There are thousands of constants, so this is a single step.
+      def constant_index
+        constants.each_with_object(Set.new) do |name, index|
+          key = +""
+          name.split("::") { |segment| index << (key << constant_key(segment)).dup }
         end
       end
 
@@ -569,7 +577,8 @@ module GemXray
         matchers: ruby_file?(path) ? content.scan(MATCHER_PATTERN).flatten.uniq - STANDARD_MATCHERS : [],
         requires: extract_requires(content),
         listed_requires: path == config.gemfile_path ? [] : listed_requires_in(content),
-        constants: content.scan(CONSTANT_PATTERN).uniq + validators_in(content),
+        # Most files share their constants, and Marshal writes the same object only once.
+        constants: content.scan(CONSTANT_PATTERN).uniq.map(&:-@) + validators_in(content),
         dependency_names: content.scan(GEMSPEC_DEPENDENCY_PATTERN).flatten,
         mentions: mentions_in(content, path)
       }

@@ -46,9 +46,8 @@ module GemXray
       # Jekyll and Nanoc load the gems in these groups on their own.
       PLUGIN_GROUPS = %i[jekyll_plugins nanoc].freeze
 
-      def initialize(**collaborators)
+      def initialize(**)
         super
-        @collaborators = collaborators
         @needs_lock = Mutex.new
         @needs = {}
         @asset_references = AssetReferences.new(config)
@@ -93,7 +92,7 @@ module GemXray
         return [] unless outside_tests
 
         deployed = gems.reject(&:development_group?)
-        found = self.class.new(**@collaborators, code_snapshot: outside_tests).unused_in_gemfile(deployed).to_h { |result| [result.gem_name, result] }
+        found = with_code(outside_tests).unused_in_gemfile(deployed).to_h { |result| [result.gem_name, result] }
         found = found.except(*unused.map(&:gem_name))
         deployed.select { |gem_entry| found.key?(gem_entry.name) && !installed_by_others?(gem_entry, deployed) }.map do |gem_entry|
           doubt = found[gem_entry.name].reasons.first.detail[/; verify manually .*/]
@@ -101,6 +100,17 @@ module GemXray
             gem_entry: gem_entry, type: :test_only, severity: :info, detail: "only the tests use it, but production installs it as well#{doubt}",
             suggestion: "Consider moving this entry to the group test"
           )
+        end
+      end
+
+      # Keeps the asset references, because reading them again takes a while. The rest depends on the gems.
+      def with_code(snapshot)
+        dup.tap do |copy|
+          copy.instance_exec do
+            @code_snapshot = snapshot
+            @needs = {}
+            @uninspected_gems = nil
+          end
         end
       end
 
