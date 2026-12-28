@@ -53,6 +53,17 @@ RSpec.describe GemXray::Formatters::Sarif do
     expect(render(warnings: ["incomplete"]).dig("invocations", 0, "toolExecutionNotifications", 0, "message", "text")).to eq("incomplete")
   end
 
+  it "describes the rules in the words that GitHub shows" do
+    unused, vulnerability = render.dig("tool", "driver", "rules").to_h { |rule| [rule["id"], rule] }.values_at("unused", "security-vulnerability")
+    help = "https://ydah.github.io/gemxray/reference/analyzers/#unused"
+
+    expect(unused).to eq(
+      "id" => "unused", "shortDescription" => { "text" => "Unused gem" }, "fullDescription" => { "text" => "Unused gem" }, "helpUri" => help,
+      "help" => { "text" => "See #{help}", "markdown" => "See the [unused analyzer](#{help})." }, "properties" => { "tags" => ["maintainability"] }
+    )
+    expect(vulnerability.dig("properties", "tags")).to eq(["security"])
+  end
+
   it "describes every type of finding and links to its chapter" do
     types = File.read(File.expand_path("../../../docs/reference/output.md", __dir__))[/### Reason types\n(.*?)\n## /m, 1].scan(/`(\w+)`(?=.*\|.*\|)/).flatten
     chapters = File.read(File.expand_path("../../../docs/reference/analyzers.md", __dir__)).scan(/^## (\w+)$/).flatten

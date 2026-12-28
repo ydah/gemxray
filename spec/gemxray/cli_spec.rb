@@ -22,13 +22,14 @@ RSpec.describe GemXray::CLI do
     allow(GemXray::Analyzers::UnmaintainedAnalyzer).to receive(:new).and_return(unmaintained_analyzer)
   end
 
-  def build_report(results)
+  def build_report(results, warnings: [])
     GemXray::Report.new(
       version: GemXray::VERSION,
       ruby_version: "3.2.2",
       rails_version: "7.1.3",
       scanned_at: "2026-01-01T00:00:00+00:00",
-      results: results
+      results: results,
+      warnings: warnings
     )
   end
 
@@ -517,6 +518,13 @@ RSpec.describe GemXray::CLI do
     expect(err.string).to include("unknown command: sacn")
   end
 
+  it "prints its version" do
+    out = StringIO.new
+
+    expect(described_class.start(["version"], out: out, err: StringIO.new, stdin: StringIO.new)).to eq(0)
+    expect(out.string).to eq("#{GemXray::VERSION}\n")
+  end
+
   it "prints the options of the command after help" do
     help = lambda do |*argv|
       out = StringIO.new
@@ -622,6 +630,7 @@ RSpec.describe GemXray::CLI do
       expect(out.string).to include("Gem")
       expect(out.string).to include("License(s)")
       expect(out.string).to include("MIT")
+      expect(out.string).to end_with("\nTotal: 5 gems\n")
     end
   end
 
@@ -636,9 +645,19 @@ RSpec.describe GemXray::CLI do
       out = StringIO.new
       described_class.start(["licenses", "--gemfile", File.join(project_dir, "Gemfile")], out: out, err: StringIO.new, stdin: StringIO.new)
 
-      expect(out.string.lines(chomp: true)).to include(
-        "Gem                     Version      License(s)", "a-gem-with-a-long-name  1.0.0.beta1  MIT", "ox                      2.14.0       MIT"
-      )
+      expect(out.string).to eq(<<~TEXT)
+        Gem                     Version      License(s)
+        ----------------------  -----------  --------------------
+        a-gem-with-a-long-name  1.0.0.beta1  MIT
+        ox                      2.14.0       MIT
+
+        Total: 2 gems
+      TEXT
+
+      File.write(File.join(project_dir, "Gemfile"), %(gem "ox"\n))
+      out = StringIO.new
+      described_class.start(["licenses", "--gemfile", File.join(project_dir, "Gemfile")], out: out, err: StringIO.new, stdin: StringIO.new)
+      expect(out.string).to eq("Gem   Version  License(s)\n----  -------  --------------------\nox    2.14.0   MIT\n\nTotal: 1 gem\n")
     end
   end
 
@@ -767,6 +786,23 @@ RSpec.describe GemXray::CLI do
       expect(out.string).to include("net-imap: https://example.test/pr/1")
       expect(out.string).to include("awesome_print: https://example.test/pr/2")
       expect(err.string).to eq("")
+    end
+  end
+
+  it "names the branch of a single pull request and passes on all warnings" do
+    with_project(sample_project_files) do |project_dir|
+      reason = GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)
+      report = build_report([GemXray::Result.new(gem_name: "net-imap", gemfile_line: 5, reasons: [reason])], warnings: ["incomplete scan"])
+      editor = instance_double(GemXray::Editors::GithubPr, warnings: ["no labels"], create: { branch: "cleanup", pr_url: "https://example.test/pr/1", pull_requests: [{}] })
+      allow(GemXray::Scanner).to receive(:new).and_return(instance_double(GemXray::Scanner, run: report))
+      allow(GemXray::Editors::GithubPr).to receive(:new).and_return(editor)
+      out = StringIO.new
+      err = StringIO.new
+
+      expect(described_class.start(["pr", "--comment", "--gemfile", File.join(project_dir, "Gemfile")], out: out, err: err, stdin: StringIO.new)).to eq(0)
+      expect(editor).to have_received(:create).with(report.results, per_gem: false, bundle_install: true, comment: true)
+      expect(out.string).to eq("Branch: cleanup\nPR: https://example.test/pr/1\n")
+      expect(err.string).to include("incomplete scan").and include("no labels")
     end
   end
 end
