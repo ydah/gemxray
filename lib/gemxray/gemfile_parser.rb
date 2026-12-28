@@ -225,7 +225,7 @@ module GemXray
     def locked_checksums
       return {} unless lockfile_parser
 
-      sums = Bundler.read_file(lockfile_path).scan(/^  (\S+) \((\S+)\) (?:\S+,)?sha256=(\h{64})\b/).to_h { |name, version, sum| [[name, version], sum] }
+      sums = Bundler.read_file(lockfile_path).scan(/^  (\S+) \((\S+)\) sha256=(\h{64})\b/).to_h { |name, version, sum| [[name, version], sum] }
       locked_platforms.select { |_name, platforms| platforms == ["ruby"] }.to_h { |name, _| [name, sums[[name, locked_versions[name].to_s]]] }.compact
     end
 

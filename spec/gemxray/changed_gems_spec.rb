@@ -282,6 +282,33 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "shows yanked versions, other licenses, and ended support that another version brings in" do
+    allow(Date).to receive(:today).and_return(Date.new(2026))
+    licenses = instance_double(GemXray::LicenseFetcher)
+    allow(GemXray::LicenseFetcher).to receive(:new).and_return(licenses)
+    allow(licenses).to receive(:fetch) do |name, version:, **|
+      GemXray::LicenseFetcher::GemLicenseInfo.new(name: name, licenses: { "1.0" => ["MIT"], "2.0" => ["SSPL-1.0"] }.fetch(version.to_s, []))
+    end
+    releases = instance_double(GemXray::DeprecatedGemFetcher)
+    allow(GemXray::DeprecatedGemFetcher).to receive(:new).and_return(releases)
+    allow(releases).to receive(:fetch) do |name, version:, **|
+      GemXray::DeprecatedGemFetcher::GemDeprecationInfo.new(name: name, version: version.to_s, yanked: version.to_s == "2.0")
+    end
+    locked = ->(version) { lockfile("same").sub("1.0", version) }
+    with_project("Gemfile" => %(gem "same"\n), "Gemfile.lock" => locked.call("1.0"), ".ruby-version" => "3.4.1\n", "advisory-db/gems/a/.keep" => "") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, ".gemxray.yml" => "license:\n  allowed: [MIT]\nsecurity:\n  advisory_db_path: advisory-db\n")
+      commit(dir, "Gemfile.lock" => locked.call("2.0"), ".ruby-version" => "3.1.7\n")
+      found = -> { %w[license deprecated security].map { |only| scan_since(dir, "HEAD^1", only) } }
+
+      expect(found.call).to eq([["same"], ["same"], ["ruby"]])
+      commit(dir, "a.rb" => "1\n")
+      expect(found.call).to eq([[], [], []])
+      commit(dir, "Gemfile.lock" => locked.call("3.0"))
+      expect(found.call).to eq([["same"], [], []])
+    end
+  end
+
   it "follows a link to the version of Ruby" do
     with_project(".ruby-version" => "3.4.1\n", "web/Gemfile" => %(gem "same"\n), "web/Gemfile.lock" => lockfile("same"), "web/a.rb" => %(require "csv"\n)) do |dir|
       File.symlink("../.ruby-version", "#{dir}/web/.ruby-version")

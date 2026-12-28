@@ -787,13 +787,14 @@ RSpec.describe GemXray::CLI do
       gem "in_house", source: "https://gems.example.com"
       gem "tester", group: :test
       gem "java_only", platforms: :jruby
+      eval_gemfile "more.gemfile"
     RUBY
     gemspec = %(Gem::Specification.new { |s| s.name = "own"; s.version = "0.1"; s.summary = "x"; s.authors = ["x"]; s.add_dependency "runtime" }\n)
     infos = {
       "direct" => [["MIT OR GPL-2.0-only WITH Classpath-exception-2.0"], "https://example.test/direct"], "shared" => [["MIT", "Our own terms"], "https://example.test/a b"],
-      "helper" => [["MIT OR Whatever"], nil]
+      "helper" => [["MIT OR Whatever"], nil], "runtime" => [["Apache-2.0+ OR (MIT AND Ruby)"], nil], "tester" => [["MIT OR Ruby", "MIT"], nil]
     }
-    with_project("Gemfile" => gemfile, "own.gemspec" => gemspec, "Gemfile.lock" => lock) do |project_dir|
+    with_project("Gemfile" => gemfile, "own.gemspec" => gemspec, "Gemfile.lock" => lock, "more.gemfile" => %(gem "direct"\n)) do |project_dir|
       fetcher = instance_double(GemXray::LicenseFetcher)
       allow(GemXray::LicenseFetcher).to receive(:new).and_return(fetcher)
       allow(fetcher).to receive(:fetch) do |name, **|
@@ -808,6 +809,8 @@ RSpec.describe GemXray::CLI do
       components = bom[:components].to_h { |component| [component[:name], component] }
 
       expect(bom).to include(bomFormat: "CycloneDX", specVersion: "1.6")
+      expect(bom[:components].length).to eq(components.length)
+      expect(out.string).not_to include("null")
       expect(bom[:metadata][:component]).to include(name: File.basename(project_dir))
       expect(components.transform_values { |component| component.values_at(:version, :scope, :purl) }).to eq(
         "direct" => ["1.0", "required", "pkg:gem/direct@1.0"], "forked" => ["2.0", "required", "pkg:github/example/forked@0123456789012345678901234567890123456789"],
@@ -816,6 +819,7 @@ RSpec.describe GemXray::CLI do
       )
       expect(components.transform_values { |component| component[:licenses] }.compact).to eq(
         "direct" => [{ expression: "MIT OR GPL-2.0-only WITH Classpath-exception-2.0" }], "helper" => [{ license: { name: "MIT OR Whatever" } }],
+        "runtime" => [{ expression: "Apache-2.0+ OR (MIT AND Ruby)" }], "tester" => [{ license: { name: "MIT OR Ruby" } }, { license: { id: "MIT" } }],
         "shared" => [{ license: { id: "MIT" } }, { license: { name: "Our own terms" } }]
       )
       expect(components.filter_map { |name, component| name if component[:externalReferences] }).to eq(["direct"])
