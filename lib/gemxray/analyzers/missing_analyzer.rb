@@ -110,7 +110,7 @@ module GemXray
         mentioned = gem_metadata_resolver.requires_of(name, version_requirement: version).to_a & features
         return native if mentioned.empty?
 
-        files = gem_metadata_resolver.load_paths_of(name, version_requirement: version).flat_map { |root| always_loaded_files(root, main_files(root, name)) }
+        files = gem_metadata_resolver.load_paths_of(name, version_requirement: version).flat_map { |root| always_loaded_files(root, main_files(root, name, mentioned)) }
         native | (files.flat_map { |path| plain_requires(path).map(&:last) } & mentioned)
       end
 
@@ -185,9 +185,9 @@ module GemXray
       end
 
       # The only file does not need the name of the gem, as in rubyzip, which has zip.rb.
-      def main_files(root, name)
-        # Rails loads most of its files on its own, some of them only for tests.
-        return Dir.glob("#{root}/**/*.rb") if UpgradeLimits::RAILS_GEMS.include?(name)
+      def main_files(root, name, features)
+        # Rails loads most of its files on its own, some of them only for tests. Parsing more than a few of them takes long.
+        return Dir.glob("#{root}/**/*.rb").select { |path| read(path).match?(/["'](?:#{Regexp.union(features)})["']/) } if UpgradeLimits::RAILS_GEMS.include?(name)
 
         named = named_files(root, name).select { |path| File.file?(path) }
         others = named.empty? ? Dir.glob("#{root}/*.rb") : []
