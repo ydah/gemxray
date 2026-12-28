@@ -55,6 +55,18 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "puts the comment in the place of the entry" do
+    with_project("Gemfile" => %(group :test do\n  gem "alpha"\nend\ngem "beta")) do |project_dir|
+      path = File.join(project_dir, "Gemfile")
+      reasons = [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)]
+      results = { "alpha" => 2, "beta" => 4 }.map { |name, line| GemXray::Result.new(gem_name: name, gemfile_line: line, reasons: reasons) }
+      outcome = described_class.new(path).apply(results, dry_run: false, comment: true, backup: false)
+
+      expect(File.read(path)).to eq("group :test do\n  # Removed by gemxray: alpha - unused\nend\n# Removed by gemxray: beta - unused")
+      expect(outcome.preview).to include(%(-  gem "alpha"\n+  # Removed by gemxray: alpha - unused\n))
+    end
+  end
+
   it "removes multiline declarations using the full source range" do
     with_project(multiline_project_files) do |project_dir|
       gemfile_path = File.join(project_dir, "Gemfile")
@@ -244,7 +256,7 @@ RSpec.describe GemXray::Editors::GemfileEditor do
       result = GemXray::Result.new(gem_name: "alpha", gemfile_line: 2, reasons: [], severity: :danger)
 
       expect { described_class.new(path).apply([result], dry_run: false, comment: false) }
-        .to raise_error(GemXray::Error, /Gemfile was not changed/)
+        .to raise_error(GemXray::Error, /Gemfile was not changed, because it would no longer be valid Ruby/)
       expect(File.read(path)).to eq(source)
       expect(File.exist?("#{path}.bak")).to be(false)
     end
@@ -340,6 +352,19 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "removes the comment and the block of an entry at the start of the file" do
+    [%(# Tools\ngem "alpha"\n\n), %(group :test do\n  gem "alpha"\nend\n)].each do |start|
+      with_project("Gemfile" => %(#{start}gem "beta"\n# The end\n)) do |project_dir|
+        path = File.join(project_dir, "Gemfile")
+        result = GemXray::Result.new(gem_name: "alpha", gemfile_line: 2, reasons: [])
+
+        described_class.new(path).apply([result], dry_run: false, comment: false, backup: false)
+
+        expect(File.read(path).lstrip).to eq(%(gem "beta"\n# The end\n))
+      end
+    end
+  end
+
   it "runs bundle install for the edited file and outside of the current bundle" do
     allow(Open3).to receive(:capture3) do |environment, *command, **options|
       expect(environment).to eq("BUNDLE_GEMFILE" => File.expand_path("/project/Gemfile.next"))
@@ -350,5 +375,14 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
 
     expect(described_class.new("/project/Gemfile.next").bundle_install!).to eq("done")
+  end
+
+  it "shows why bundle install failed" do
+    status = instance_double(Process::Status, success?: false)
+    { ["Resolving\n", "no network\n"] => "no network", ["no such gem\n", "\n"] => "no such gem" }.each do |(stdout, stderr), reason|
+      allow(Open3).to receive(:capture3).and_return([stdout, stderr, status])
+
+      expect { described_class.new("/project/Gemfile").bundle_install! }.to raise_error(GemXray::Error, "bundle install failed: #{reason}")
+    end
   end
 end
