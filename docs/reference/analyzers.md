@@ -8,7 +8,7 @@ All nine analyzers run by default. Choose some with `--only` or `--except`, or [
 
 | Analyzer | Reports | Severity | Removed by `clean` |
 | --- | --- | --- | --- |
-| [`unused`](#unused) | Nothing in the project refers to the gem | danger, warning | Yes |
+| [`unused`](#unused) | Nothing in the project refers to the gem | danger, warning, info | Yes |
 | [`redundant`](#redundant) | Another gem in the Gemfile installs it | warning, info | Yes |
 | [`version`](#version) | Ruby or Rails already includes it | warning | Yes |
 | [`missing`](#missing) | Your code needs a gem that the lockfile lacks, or that production does not load | warning | No |
