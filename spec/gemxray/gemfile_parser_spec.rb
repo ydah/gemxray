@@ -303,6 +303,32 @@ RSpec.describe GemXray::GemfileParser do
     expect(rubies.call("FROM ruby:3.4.9", "Gemfile" => %(ruby "3.1.4", engine: "jruby", engine_version: "9.4.5.0"))).to eq({})
   end
 
+  it "follows the arguments of Dockerfiles to the lines with the version of Ruby" do
+    found = lambda do |dockerfile|
+      with_project("Gemfile" => "", "Dockerfile" => dockerfile) do |dir|
+        parser = described_class.new(File.join(dir, "Gemfile"))
+        parser.named_rubies.keys.to_h { |version| [version, parser.ruby_line(File.join(dir, "Dockerfile"), version)] }
+      end
+    end
+
+    expect(found.call("ARG NODE=3.4.1\nARG RUBY=3.4.1-slim\nFROM node:$NODE\nFROM ruby:${RUBY}\n")).to eq("3.4.1" => 2)
+    expect(found.call("ARG VERSION='3.4.1'\nARG BASE=docker.io/library/ruby:$VERSION\nFROM ${BASE} AS build\n")).to eq("3.4.1" => 1)
+    expect(found.call("ARG RUBY_VERSION\nFROM ruby:${RUBY_VERSION:-3.4.1}-slim\n")).to eq("3.4.1" => 2)
+    expect(found.call("ARG PATCH=1\nFROM ruby:3.4.$PATCH\n")).to eq("3.4.1" => 2)
+    expect(found.call("ARG VERSION=20.1.2\nFROM node:$VERSION\nFROM ruby:$UNKNOWN\nFROM ruby\n")).to eq({})
+  end
+
+  it "reads the version of Ruby from all forms of mise.toml" do
+    ['ruby = "3.4.1"', "'ruby' = '3.4.1'", 'ruby = { version = "3.4.1" }', 'ruby = ["3.4.1", "3.3.1"]'].each do |line|
+      with_project("Gemfile" => "", "mise.toml" => "[tools]\n#{line}\n") do |dir|
+        parser = described_class.new(File.join(dir, "Gemfile"))
+
+        expect(parser.pinned_rubies).to eq("3.4.1" => ["mise.toml"]), line
+        expect(parser.ruby_line(File.join(dir, "mise.toml"), "3.4.1")).to eq(2)
+      end
+    end
+  end
+
   it "names the declared and locked gems that RubyGems.org does not serve" do
     lock = <<~LOCK
       GEM

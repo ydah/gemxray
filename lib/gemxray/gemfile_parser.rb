@@ -8,10 +8,11 @@ module GemXray
     VERSION_FILES = {
       ".ruby-version" => /^\s*(?:ruby-)?(\d+\.\d+(?:\.\d+)?)/,
       ".tool-versions" => /^ruby\s+(\d+\.\d+(?:\.\d+)?)/,
-      **%w[mise.toml .mise.toml].to_h { |name| [name, /^\s*ruby\s*=\s*["'](\d+\.\d+(?:\.\d+)?)/] }
+      **%w[mise.toml .mise.toml].to_h { |name| [name, /^\s*["']?ruby["']?\s*=\s*(?:\{\s*version\s*=\s*|\[\s*)?["'](\d+\.\d+(?:\.\d+)?)/] }
     }.freeze
-    # "ARG RUBY_VERSION=3.4.9" is what Rails generates.
-    IMAGE_PATTERN = %r{^\s*(?:ARG\s+RUBY_VERSION=["']?|FROM\s+(?:--\S+\s+)*(?:\S+/)?ruby:)(\d+\.\d+(?:\.\d+)?)}i.freeze
+    IMAGE_ARGUMENT_PATTERN = /^\s*ARG\s+(\w+)=["']?([^"'\s]+)/i.freeze
+    IMAGE_PATTERN = /^\s*FROM\s+(?:--\S+\s+)*(\S+)/i.freeze
+    IMAGE_VARIABLE_PATTERN = /\$(?:(\w+)|\{(\w+)(?::?-([^}]*))?\})/.freeze
     # Also the line of a variable that the Gemfile passes to "ruby", but not one that is about a gem.
     GEMFILE_RUBY_PATTERN = /^(?!\s*(?:gem\b|#)).*?(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])/.freeze
     RUBY_LINE_PATTERN = /^\s*ruby[\s(]+["'](?:=\s*)?(\d+\.\d+\.\d+)["']/.freeze
@@ -158,7 +159,7 @@ module GemXray
       return {} if @gemfile_ruby && @gemfile_ruby.engine != "ruby"
 
       in_images = Dir.glob("Dockerfile*", base: versions_root).sort.flat_map do |name|
-        read_if_possible(File.join(versions_root, name)).scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
+        image_rubies(File.join(versions_root, name)).keys.map { |version| [version, [name]] }
       end
       in_files = pinned_ruby ? [pinned_ruby] : version_file_rubies.map { |version, name| [version, [name]] }
       [*in_files, *in_images].each_with_object({}) { |(version, names), all| all[version] = all.fetch(version, []) + names }
@@ -166,7 +167,9 @@ module GemXray
 
     def ruby_line(path, version)
       name = File.basename(path)
-      pattern = VERSION_FILES[name] || (name.start_with?("Dockerfile") ? IMAGE_PATTERN : GEMFILE_RUBY_PATTERN)
+      return image_rubies(path)[version] if name.start_with?("Dockerfile")
+
+      pattern = VERSION_FILES[name] || GEMFILE_RUBY_PATTERN
       read_if_possible(path).lines.index { |line| line[pattern, 1] == version }&.succ
     end
 
@@ -426,6 +429,29 @@ module GemXray
       # The Gemfile may read one of the others.
       files.unshift(Pathname(gemfile_path).relative_path_from(project_root).to_s) if files.empty? || (in_gemfile && ruby_line(gemfile_path, exact))
       [exact, files]
+    end
+
+    # Maps the versions of Ruby in a Dockerfile to the lines that set them, which may be those of arguments.
+    def image_rubies(path)
+      arguments = {}
+      lines = read_if_possible(path).lines
+      lines.each.with_index(1).with_object({}) do |(line, number), found|
+        name, value = line.match(IMAGE_ARGUMENT_PATTERN)&.captures
+        value ||= line[IMAGE_PATTERN, 1]
+        next unless value
+
+        used = [number]
+        value = value.gsub(IMAGE_VARIABLE_PATTERN) do
+          argument, default = Regexp.last_match.values_at(1, 2).compact.first, Regexp.last_match(3)
+          text, origins = arguments[argument]
+          used = origins + used if origins
+          text || default.to_s
+        end
+        arguments[name] = [value, used] if name
+        # Rails generates "ARG RUBY_VERSION=3.4.9". Images with other names may use it, too.
+        version = value[name == "RUBY_VERSION" ? /\A(\d+\.\d+(?:\.\d+)?)/ : %r{(?:\A|/)ruby:(\d+\.\d+(?:\.\d+)?)}, 1]
+        found[version] ||= used.find { |origin| lines[origin - 1].include?(version) } || number if version
+      end
     end
 
     def exact_ruby?(version)
