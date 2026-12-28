@@ -11,20 +11,32 @@ RSpec.describe GemXray::Editors::GithubPr do
     output.strip
   end
 
+  # Processes start slowly on Windows, so examples copy a repository instead of creating their own.
+  def repository(default_branch)
+    root = File.join(SPEC_HOME, "repository-#{default_branch}")
+    return root if File.directory?(root)
+
+    dir = File.join(root, "app")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "Gemfile"), %(source "https://rubygems.org"\ngem "one"\ngem "two"\n))
+    File.write(File.join(dir, "Gemfile.lock"), "old\n")
+    git(root, "init", "--bare", "-b", default_branch, "remote.git")
+    git(dir, "init", "-b", default_branch)
+    git(dir, "config", "user.name", "Test")
+    git(dir, "config", "user.email", "test@example.test")
+    git(dir, "add", ".")
+    git(dir, "commit", "-m", "init")
+    git(dir, "remote", "add", "origin", "../remote.git")
+    git(dir, "push", "-u", "origin", default_branch)
+    git(dir, "remote", "set-head", "origin", default_branch)
+    git(dir, "switch", "-c", "feature")
+    root
+  end
+
   def with_repository(default_branch: "main", **options)
-    with_project("app/Gemfile" => %(source "https://rubygems.org"\ngem "one"\ngem "two"\n), "app/Gemfile.lock" => "old\n") do |root|
-      remote = File.join(root, "remote.git")
+    with_project({}) do |root|
+      FileUtils.cp_r("#{repository(default_branch)}/.", root)
       dir = File.join(root, "app")
-      git(root, "init", "--bare", "-b", default_branch, remote)
-      git(dir, "init", "-b", default_branch)
-      git(dir, "config", "user.name", "Test")
-      git(dir, "config", "user.email", "test@example.test")
-      git(dir, "add", ".")
-      git(dir, "commit", "-m", "init")
-      git(dir, "remote", "add", "origin", remote)
-      git(dir, "push", "-u", "origin", default_branch)
-      git(dir, "remote", "set-head", "origin", default_branch)
-      git(dir, "switch", "-c", "feature")
 
       yield described_class.new(build_config(dir, **options)), dir
     end
