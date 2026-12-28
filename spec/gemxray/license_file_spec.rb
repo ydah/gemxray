@@ -35,6 +35,15 @@ RSpec.describe GemXray::LicenseFile do
       .each { |license| expect(names.call("LICENSE" => license)).to eq(["MIT"]), license[0, 60] }
   end
 
+  it "accepts a few other words, but not a whole condition more or less" do
+    names = ->(text) { in_directory("LICENSE" => text) { |dir| described_class.new.licenses_in(dir) } }
+
+    expect(names.call("#{mit}\n#{'word ' * 8}")).to eq(["MIT"])
+    expect(names.call("#{mit}\n#{'word ' * 9}")).to eq([])
+    expect(names.call(mit.delete_suffix(mit[/(?:\S+\s+){8}\z/]))).to eq(["MIT"])
+    expect(names.call(mit.delete_suffix(mit[/(?:\S+\s+){9}\z/]))).to eq([])
+  end
+
   it "leaves out texts that limit their use" do
     ["Noncommercial use only.", "For personal use only.", "Not for use by companies.", "Free for educational use only.", "Companies must buy a license."].each do |limit|
       ["#{limit}\n\n#{mit}", "#{mit}\n#{limit}\n", mit.sub(/^Copyright.*/, "Copyright (c) 2020 Foo. #{limit}"), "Apache License, Version 2.0\n#{limit}\n"].each do |text|

@@ -212,6 +212,13 @@ RSpec.describe GemXray::HttpClient do
     end
   end
 
+  it "takes a problem with the certificate for an answer" do
+    allow(described_class).to receive(:answers?).and_call_original
+    allow(Net::HTTP).to receive(:start).and_raise(OpenSSL::SSL::SSLError)
+
+    expect(client.reachable?(URI("https://example.test/"))).to be(true)
+  end
+
   it "takes 403 from the index of RubyGems.org for a missing file" do
     stub_const("GemXray::HttpClient::INDEX_HOST", "127.0.0.1")
     with_server("/missing" => [403, ""]) do |base|

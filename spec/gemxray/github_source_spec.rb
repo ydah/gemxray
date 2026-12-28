@@ -51,6 +51,15 @@ RSpec.describe GemXray::GithubSource do
     end
   end
 
+  it "reads an archive that arrives in many parts" do
+    content = Random.new(1).bytes(300_000)
+    serve("200 OK", archive("one.gemspec" => "", "lib/one.rb" => content)) do |source, _paths, _dir|
+      package = source.package("one", "example/one", revision)
+
+      expect(File.binread(File.join(package.full_gem_path, "lib/one.rb"))).to eq(content)
+    end
+  end
+
   it "finds each gem of a repository in a single download and does not run its gemspec" do
     files = {
       "one.gemspec" => "raise 'evaluated'", "lib/one.rb" => "module One\nend\n", "exe/one-cli" => "", "bin/console" => "", "README.md" => "",
