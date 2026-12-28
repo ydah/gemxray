@@ -101,12 +101,15 @@ module GemXray
         return [] if name.nil? || config.rails_version.nil? || skipped?(gem_entry)
 
         required = limits.ruby_for_rails(gemfile_parser.ruby_version)
-        ruby = ["requires Ruby #{required}, which rules out Ruby #{gemfile_parser.ruby_version}", "Update Ruby before Rails"] if required
+        ruby = ["Rails #{config.rails_version} requires Ruby #{required}, which rules out Ruby #{gemfile_parser.ruby_version}", "Update Ruby before Rails"] if required
         target = limits.newest_rails
         found = target && target > Gem::Version.new(locked[name]) ? names.map { |gem_name| obstacles_to(gem_name, target, gems, UpgradeLimits::RAILS_GEMS, depth: 1) }.reduce(:merge) : {}
-        others = obstacles_text(found).values.map { |text| ["needs #{text}", "Change that limit in the Gemfile as part of the upgrade"] }
+        others = obstacles_text(found).values.map do |text|
+          # Earlier versions of the series may do without that, and Bundler would take one of those.
+          ["Rails #{target} needs #{text}", "#{text.end_with?('in the Gemfile, too') ? 'Add that limit to' : 'Change that limit in'} the Gemfile as part of the upgrade"]
+        end
         [ruby, *others].compact.map do |detail, suggestion|
-          build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: "Rails #{config.rails_version} #{detail}", suggestion: suggestion)
+          build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: detail, suggestion: suggestion)
         end
       end
 

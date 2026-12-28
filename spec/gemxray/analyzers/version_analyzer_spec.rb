@@ -369,10 +369,15 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       end
 
       expect(found.call("~> 1.13.0")).to eq(
-        [["rails", "Rails 8.0 needs sanitizer ~> 1.6, which needs parser >= 1.15, but the Gemfile requires ~> 1.13.0", "Change that limit in the Gemfile as part of the upgrade"]]
+        [["rails", "Rails 8.0.0 needs sanitizer ~> 1.6, which needs parser >= 1.15, but the Gemfile requires ~> 1.13.0", "Change that limit in the Gemfile as part of the upgrade"]]
       )
       # An older version of the sanitizer is enough for this one.
       expect(found.call("~> 1.13, < 1.15")).to be_empty
+      http.routes["https://index.rubygems.org/info/actionpack"] = "8.0.0 parser:< 1.13|checksum:b\n"
+      http.routes["https://index.rubygems.org/info/parser"] = "1.12.0 |checksum:i\n1.13.0 |checksum:f\n"
+      expect(found.call(">= 1")).to eq(
+        [["rails", "Rails 8.0.0 needs parser < 1.13, but 1.13.0 is locked, so limit parser in the Gemfile, too", "Add that limit to the Gemfile as part of the upgrade"]]
+      )
     end
 
     it "takes the Rails that the project keeps into account" do
