@@ -89,8 +89,15 @@ module GemXray
                  end
         build_result(
           gem_entry: gem_entry, type: :end_of_life, severity: status.over ? :warning : :info, detail: detail,
-          suggestion: "Upgrade #{product.capitalize} to a series with longer support: #{status.supported.join(', ')}"
+          suggestion: "Upgrade #{product.capitalize} to a series with longer support#{upgrade_help(product, status.supported)}"
         )
+      end
+
+      # An old gemxray may not know any series that is still supported.
+      def upgrade_help(product, supported)
+        return if supported.empty?
+
+        ": #{supported.join(', ')}; to see which gems have to change first, run gemxray scan --only version --#{product} #{supported.first}"
       end
 
       def end_of_life

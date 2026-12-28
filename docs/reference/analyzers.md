@@ -165,7 +165,7 @@ Vulnerabilities in a release series that nobody maintains any more stay open. Th
 ```text
 [WARNING] rails (end-of-life) Gemfile:3
   └─ Rails 7.0 has not received security fixes since 2025-04-01
-  → Upgrade Rails to a series with longer support: 8.1
+  → Upgrade Rails to a series with longer support: 8.1; to see which gems have to change first, run gemxray scan --only version --rails 8.1
 ```
 
 It tells you 90 days ahead as `info`. For Ruby, `3.1` without the last part of the version is enough here. The dates come with gemxray, so a new gemxray knows more of them. If you get fixes from someone else, add the series to `security.ignore`, such as `rails-7.0-eol` or `ruby-3.1-eol`.

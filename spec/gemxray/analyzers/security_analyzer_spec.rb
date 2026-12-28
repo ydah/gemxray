@@ -76,8 +76,13 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
 
       expect(results.map(&:gem_name)).to eq(["rails"])
       expect(results.first.reasons.map(&:detail)).to eq(["Rails 7.0 has not received security fixes since 2025-04-01", "installed through panel -> rails"])
-      expect(results.first.suggestion).to eq("Upgrade Rails to a series with longer support: 8.1")
+      expect(results.first.suggestion).to eq(
+        "Upgrade Rails to a series with longer support: 8.1; to see which gems have to change first, run gemxray scan --only version --rails 8.1"
+      )
       expect(reported.call("whitelist: [rails]\n")).to be_empty
+
+      allow(Date).to receive(:today).and_return(Date.new(2099))
+      expect(reported.call("").first.suggestion).to eq("Upgrade Rails to a series with longer support")
     end
 
     it "does not guess the version, and can be told to be quiet about a series" do
