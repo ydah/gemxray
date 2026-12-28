@@ -21,6 +21,7 @@ module GemXray
         unused_dependency: ["unused", "Unused dependency in a gemspec"],
         upgrade_blocked: ["version", "Gem that does not allow another version of Ruby or Rails"],
         missing: ["missing", "Gem that the code needs, but that the lockfile lacks or production does not load"],
+        end_of_life: ["security", "Ruby or Rails without security fixes"],
         security_vulnerability: ["security", "Gem with known vulnerabilities"],
         license_unknown: ["license", "Gem without license information"],
         license_violation: ["license", "Gem with a license that is not allowed"],
@@ -60,7 +61,7 @@ module GemXray
         {
           id: rule_id(type), shortDescription: { text: title }, fullDescription: { text: title }, helpUri: help,
           help: { text: "See #{help}", markdown: "See the [#{analyzer} analyzer](#{help})." },
-          properties: { tags: [type == :security_vulnerability ? "security" : "maintainability"] }
+          properties: { tags: [%i[security_vulnerability end_of_life].include?(type) ? "security" : "maintainability"] }
         }
       end
 

@@ -25,7 +25,7 @@ GemXray combines nine analyzers to find issues in your Gemfile and lockfile:
 | `missing` | Code requires a gem that your Ruby version only bundles, such as `csv` since Ruby 3.4, but `Gemfile.lock` does not contain it. Or the application uses a gem that the Gemfile only has for development or tests. | On |
 | `license` | Gem license is not in the configured allowed list or is unknown. | On |
 | `archive` | Gem's source repository on GitHub has been archived. | On |
-| `security` | A locked gem version, or the version of Ruby itself, matches a known ruby-advisory-db vulnerability. | On |
+| `security` | A locked gem version, or the version of Ruby itself, matches a known ruby-advisory-db vulnerability, or Ruby or Rails no longer receives security fixes. | On |
 | `deprecated` | The locked version was yanked from RubyGems, the installed gem's post-install message says deprecated, or the README announces the end of the project. | On |
 | `unmaintained` | GitHub source repository has had no commits or releases for the configured threshold. | On |
 

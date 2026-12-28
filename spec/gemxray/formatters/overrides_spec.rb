@@ -38,7 +38,7 @@ RSpec.describe GemXray::Formatters::Overrides do
 
   it "names analyzers that exist for every reason a scan can report" do
     source = Dir[File.expand_path("../../../lib/gemxray/analyzers/*.rb", __dir__)].map { |path| File.read(path) }.join
-    types = source.scan(/type: :(\w+)/).flatten.map(&:to_sym).uniq - [:security_vulnerability]
+    types = source.scan(/type: :(\w+)/).flatten.map(&:to_sym).uniq - described_class::NEVER_IGNORED.keys
     names = types.map { |type| described_class::ANALYZERS.fetch(type, type.to_s).to_sym }
 
     expect(names - GemXray::Scanner::ANALYZERS.keys).to eq([])

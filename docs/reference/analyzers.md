@@ -160,9 +160,19 @@ It also checks Ruby itself, and reports it under the name `ruby`:
 
 This needs the exact version, from a line such as `ruby "3.4.12"` in the Gemfile, or from `.ruby-version`, `.tool-versions`, or `mise.toml`. A `Dockerfile` with `ARG RUBY_VERSION=3.4.12` or `FROM ruby:3.4.12` counts as well, so you also notice an image that still has an old version. The version in the lockfile does not count, because Bundler can leave an older one there after you update Ruby. JRuby and TruffleRuby are not checked. If your Ruby comes from a Linux distribution that adds the fixes to an older version, use `overrides.ruby.ignore: [security]`, or write `# gemxray:ignore security` on the `ruby` line of the Gemfile.
 
+Vulnerabilities in a release series that nobody maintains any more stay open. The database does not tell this, so gemxray also reports a Ruby or Rails without security fixes:
+
+```text
+[WARNING] rails (end-of-life) Gemfile:3
+  └─ Rails 7.0 has not received security fixes since 2025-04-01
+  → Upgrade Rails to a series with longer support: 8.1
+```
+
+It tells you 90 days ahead as `info`. For Ruby, `3.1` without the last part of the version is enough here. The dates come with gemxray, so a new gemxray knows more of them. If you get fixes from someone else, add the series to `security.ignore`, such as `rails-7.0-eol` or `ruby-3.1-eol`.
+
 It also prints a warning if the Gemfile or the lockfile has a source with an `http://` or `git://` address. Such connections are not encrypted, so gems can be replaced on the way.
 
-**Severity.** `danger`. If the database has a CVSS score, the finding shows it with its rating: `critical` (9.0 or more), `high` (7.0), `medium` (4.0), or `low`. The vulnerabilities of a gem are listed by score, and those without a score come last. No score does not mean harmless, because new entries often have none yet. With [`security.danger_cvss`](../configuration/#security), less serious vulnerabilities become a `warning`.
+**Severity.** `danger` for vulnerabilities. If the database has a CVSS score, the finding shows it with its rating: `critical` (9.0 or more), `high` (7.0), `medium` (4.0), or `low`. The vulnerabilities of a gem are listed by score, and those without a score come last. No score does not mean harmless, because new entries often have none yet. With [`security.danger_cvss`](../configuration/#security), less serious vulnerabilities become a `warning`.
 
 **What to do.** Run the suggested command. If there are several, the end of the report combines them into one. If fixes need a change to the Gemfile, it also names the gems whose versions you have to change there. Often, a few of them hold back many others. When the Gemfile or another gem does not allow the fixed version, the report names those requirements instead, because they have to change too. Gems that are released together, such as those of Rails, count as one, so the command names `rails`. It also tells you if an update within the current limits already fixes some of the vulnerabilities. For a gem that is not in your Gemfile, the report shows which entry installs it. If a vulnerability does not affect you, list its identifier in [`security.ignore`](../configuration/#security).
 

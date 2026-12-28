@@ -3,7 +3,15 @@
 module GemXray
   module Analyzers
     class SecurityAnalyzer < Base
+      RAILS_GEMS = %w[rails railties actionpack activerecord activesupport].freeze
+
       def analyze(gems)
+        vulnerabilities(gems) + unsupported_series(gems)
+      end
+
+      private
+
+      def vulnerabilities(gems)
         fetcher = SecurityAdvisoryFetcher.new(
           advisory_db_path: config.security_advisory_db_path,
           cache_ttl: config.cache_ttl,
@@ -54,7 +62,40 @@ module GemXray
         []
       end
 
-      private
+      # The advisory database does not tell that nobody fixes a series any more.
+      def unsupported_series(gems)
+        rubies = gemfile_parser.named_rubies.flat_map do |version, files|
+          files.map { |file| ["ruby", ruby_entry(version, File.expand_path(file, config.project_root))] }
+        end
+        rails = security_entries(gems, gemfile_parser.locked_versions).select { |entry| RAILS_GEMS.include?(entry.name) }
+                                                                      .min_by { |entry| RAILS_GEMS.index(entry.name) }
+        [*rubies, *([["rails", rails]] if rails)].filter_map do |product, gem_entry|
+          version = product == "ruby" ? gem_entry.version : exact_version(gem_entry.version)
+          status = end_of_life.status_of(product, version) unless skipped?(gem_entry)
+          next if status.nil? || config.security_ignored_advisories.include?("#{product}-#{status.series}-eol".upcase)
+
+          with_path(end_of_life_result(product, gem_entry, status), gem_entry, gems)
+        end
+      end
+
+      def end_of_life_result(product, gem_entry, status)
+        title = "#{product.capitalize} #{status.series}"
+        detail = if status.date.nil?
+                   "#{title} no longer receives security fixes"
+                 elsif status.over
+                   "#{title} has not received security fixes since #{status.date}"
+                 else
+                   "#{title} receives security fixes only until #{status.date}"
+                 end
+        build_result(
+          gem_entry: gem_entry, type: :end_of_life, severity: status.over ? :warning : :info, detail: detail,
+          suggestion: "Upgrade #{product.capitalize} to a series with longer support: #{status.supported.join(', ')}"
+        )
+      end
+
+      def end_of_life
+        @end_of_life ||= EndOfLife.new
+      end
 
       # Ruby comes with gems such as "resolv". Bundler loads those of the lockfile instead, so their own version counts.
       def vulnerable_rubies(fetcher, ignored, checked, hidden)

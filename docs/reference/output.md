@@ -79,7 +79,7 @@ $ gemxray scan --only security --format json | jq -r '.results[].reasons[] | sel
 | `redundant` | `redundant` |
 | `version_redundant`, `upgrade_blocked` | `version` |
 | `missing` | `missing` |
-| `security_vulnerability` | `security` |
+| `security_vulnerability`, `end_of_life` | `security` |
 | `license_unknown`, `license_violation` | `license` |
 | `deprecated_yanked`, `deprecated_post_install_message`, `deprecated_readme`, `deprecated_replaced` | `deprecated` |
 | `archived` | `archive` |

@@ -244,6 +244,8 @@ RSpec.configure do |config|
   config.before do
     stub_const("GemXray::HttpClient::MIN_INTERVALS", {})
     stub_const("GemXray::HttpClient::RETRY_DELAY", 0)
+    # Otherwise, examples would start to fail when the versions in them reach their end of life.
+    allow(Date).to receive(:today).and_return(Date.new(2010))
     offline = SocketError.new("network access is disabled in specs")
     allow(Net::HTTP).to receive(:start).and_raise(offline)
     allow(Net::HTTP).to receive(:get_response).and_raise(offline)

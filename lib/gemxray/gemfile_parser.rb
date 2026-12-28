@@ -11,7 +11,7 @@ module GemXray
       **%w[mise.toml .mise.toml].to_h { |name| [name, /^\s*ruby\s*=\s*["'](\d+\.\d+(?:\.\d+)?)/] }
     }.freeze
     # "ARG RUBY_VERSION=3.4.9" is what Rails generates.
-    IMAGE_PATTERN = %r{^\s*(?:ARG\s+RUBY_VERSION=["']?|FROM\s+(?:--\S+\s+)*(?:\S+/)?ruby:)(\d+\.\d+\.\d+)}i.freeze
+    IMAGE_PATTERN = %r{^\s*(?:ARG\s+RUBY_VERSION=["']?|FROM\s+(?:--\S+\s+)*(?:\S+/)?ruby:)(\d+\.\d+(?:\.\d+)?)}i.freeze
     # Also the line of a variable that the Gemfile passes to "ruby", but not one that is about a gem.
     GEMFILE_RUBY_PATTERN = /^(?!\s*(?:gem\b|#)).*?(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])/.freeze
     DependencyEdge = Struct.new(:name, :requirement, keyword_init: true)
@@ -148,13 +148,19 @@ module GemXray
     # The exact versions that the project runs with, and the files that name them: { "3.4.9" => [".ruby-version", "Dockerfile"] }
     # The lockfile may name an earlier one, because Bundler does not update it as long as the Gemfile allows both.
     def pinned_rubies
+      named_rubies.select { |version, _names| exact_ruby?(version) }
+    end
+
+    # The same with versions such as "3.4", which leave the last part open.
+    def named_rubies
       parse
       return {} if @gemfile_ruby && @gemfile_ruby.engine != "ruby"
 
       in_images = Dir.glob("Dockerfile*", base: project_root).sort.flat_map do |name|
         read_if_possible(File.join(project_root, name)).scan(IMAGE_PATTERN).flatten.uniq.map { |version| [version, [name]] }
       end
-      [pinned_ruby, *in_images].compact.each_with_object({}) { |(version, names), all| all[version] = all.fetch(version, []) + names }
+      in_files = pinned_ruby ? [pinned_ruby] : version_file_rubies.map { |version, name| [version, [name]] }
+      [*in_files, *in_images].each_with_object({}) { |(version, names), all| all[version] = all.fetch(version, []) + names }
     end
 
     def ruby_line(path, version)
@@ -379,13 +385,17 @@ module GemXray
 
     def pinned_ruby
       in_gemfile = exact_ruby_in_gemfile
-      exact = in_gemfile || version_file_rubies.map(&:first).find { |version| version.count(".") == 2 }
+      exact = in_gemfile || version_file_rubies.map(&:first).find { |version| exact_ruby?(version) }
       return unless exact
 
       files = version_file_rubies.select { |version, _name| version == exact }.map(&:last)
       # The Gemfile may read one of the others.
       files.unshift(Pathname(gemfile_path).relative_path_from(project_root).to_s) if files.empty? || (in_gemfile && ruby_line(gemfile_path, exact))
       [exact, files]
+    end
+
+    def exact_ruby?(version)
+      version.count(".") == 2
     end
 
     def version_file_rubies

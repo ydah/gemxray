@@ -54,6 +54,7 @@
 - With the new setting `security.danger_cvss: 7.0`, vulnerabilities with a lower CVSS score are only a `warning`. `scan --ci --fail-on danger` then fails for serious ones only.
 - `security` shows the CVSS score of each vulnerability, such as `CVSS 9.8 critical`, and lists the most severe ones first. JSON and YAML reports have the score as `cvss`.
 - `--format gitlab` prints a Code Quality report, which GitLab shows in merge requests.
+- `security` reports a Ruby or Rails whose release series no longer receives security fixes, and tells you 90 days ahead, as the new type `end_of_life`. To keep such a series, add it to `security.ignore`, such as `rails-7.0-eol`.
 - In an application, `unused` reports gems that only the tests use and tools such as `rubocop` if production installs them as well, as the new type `development_only`.
 - If your project is a gem, `unused` reports dependencies in its gemspec that the code does not use, or that only the tests use, as the new type `unused_dependency`. Everyone who installs your gem gets them.
 - `--format junit` prints the findings as test results, which CircleCI, Jenkins, and others show.

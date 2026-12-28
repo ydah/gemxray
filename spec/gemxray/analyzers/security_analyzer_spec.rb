@@ -32,6 +32,62 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     [described_class.new(config: config, gemfile_parser: parser, http: http), parser]
   end
 
+  describe "release series without security fixes" do
+    def scan(files, today: "2026-12-28", ignore: [])
+      allow(Date).to receive(:today).and_return(Date.parse(today))
+      with_project(files.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
+        security = { enabled: true, advisory_db_path: File.join(project_dir, "advisory-db"), cache_ttl: 0, ignore: ignore }
+        analyzer, parser = build_security_analyzer(project_dir, security: security)
+        analyzer.analyze(parser.parse).map { |result| [result.gem_name, result.severity, result.reasons.first.detail, result.locations.map(&:to_s).map { |place| File.basename(place) }] }
+      end
+    end
+
+    it "reports Ruby and Rails after their last day, and 90 days ahead" do
+      files = { "Gemfile" => %(gem "rails", "8.0.5"\n), ".ruby-version" => "3.2.9\n", "Dockerfile" => "FROM ruby:3.1-slim\n" }
+
+      expect(scan(files)).to eq(
+        [["ruby", :warning, "Ruby 3.2 has not received security fixes since 2026-04-01", [".ruby-version:1"]],
+         ["ruby", :warning, "Ruby 3.1 has not received security fixes since 2025-03-26", ["Dockerfile:1"]],
+         ["rails", :info, "Rails 8.0 receives security fixes only until 2027-01-31", ["Gemfile:1"]]]
+      )
+      expect(scan(files, today: "2027-01-31").last).to include(:info)
+      expect(scan(files, today: "2027-02-01").last).to include(:warning, "Rails 8.0 has not received security fixes since 2027-01-31")
+      expect(scan(files, today: "2024-12-26").map(&:first)).to eq(["ruby"])
+      expect(scan(files, today: "2024-12-25")).to be_empty
+    end
+
+    it "knows series that are older or newer than its data" do
+      expect(scan({ "Gemfile" => %(gem "activerecord", "2.3.18"\n) })).to eq(
+        [["activerecord", :warning, "Rails 2.3 no longer receives security fixes", ["Gemfile:1"]]]
+      )
+      expect(scan({ "Gemfile" => %(gem "rails", "99.0.0"\n), ".ruby-version" => "99.1.0\n" })).to be_empty
+    end
+
+    it "names Rails once, even if only another gem needs it, and which series to take" do
+      lock = "GEM\n  specs:\n    activerecord (7.0.8)\n    panel (1.0.0)\n      activerecord\n      rails\n    rails (7.0.8)\n      activerecord\n      railties\n    railties (7.0.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  panel\n"
+      allow(Date).to receive(:today).and_return(Date.new(2026, 12, 28))
+      reported = lambda do |settings|
+        with_project({ "Gemfile" => %(gem "panel"\n), "Gemfile.lock" => lock, ".gemxray.yml" => settings }.merge(advisory_db_files(gem_name: "rack"))) do |dir|
+          security = { enabled: true, advisory_db_path: File.join(dir, "advisory-db"), cache_ttl: 0 }
+          GemXray::Scanner.new(build_config(dir, only: ["security"], security: security)).run.results
+        end
+      end
+      results = reported.call("")
+
+      expect(results.map(&:gem_name)).to eq(["rails"])
+      expect(results.first.reasons.map(&:detail)).to eq(["Rails 7.0 has not received security fixes since 2025-04-01", "installed through panel -> rails"])
+      expect(results.first.suggestion).to eq("Upgrade Rails to a series with longer support: 8.1")
+      expect(reported.call("whitelist: [rails]\n")).to be_empty
+    end
+
+    it "does not guess the version, and can be told to be quiet about a series" do
+      expect(scan({ "Gemfile" => %(gem "rails", ">= 5.0"\nruby ">= 2.7"\n) })).to be_empty
+
+      files = { "Gemfile" => %(gem "rails", "7.1.6"\n), ".ruby-version" => "3.1.6\n" }
+      expect(scan(files, ignore: ["rails-7.1-eol"]).map(&:first)).to eq(["ruby"])
+    end
+  end
+
   it "leaves out advisories for JRuby unless the lockfile is for JRuby, too" do
     reported = lambda do |*platforms, platform: "jruby", name: "rack", ruby: ""|
       lockfile = "GEM\n  specs:\n    #{name} (2.0.8)\n\nPLATFORMS\n#{platforms.map { |item| "  #{item}\n" }.join}\nDEPENDENCIES\n  #{name}\n#{ruby}"
