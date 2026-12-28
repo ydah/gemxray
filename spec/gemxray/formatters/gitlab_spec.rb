@@ -29,6 +29,7 @@ RSpec.describe GemXray::Formatters::Gitlab do
           "fingerprint" => /\A\h{64}\z/, "location" => { "path" => "Gemfile", "lines" => { "begin" => 3 } } }
       ]
     )
+    expect(render(result("foo", [:unused, :danger, "not used"])).first.dig("location", "lines")).to eq("begin" => 1)
     expect(render).to eq([])
   end
 

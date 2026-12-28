@@ -46,7 +46,9 @@ RSpec.describe GemXray::Formatters::Sarif do
     expect(fingerprints(vulnerable.call("a", "1.0", "CVE-1-1"), vulnerable.call("a", "1.1", "CVE-1-1")).uniq.length).to eq(1)
     expect(fingerprints(vulnerable.call("a", "1.0", "CVE-1-1"), vulnerable.call("a", "1.0", "CVE-1-1", "GHSA-x-y")).uniq.length).to eq(2)
     expect(render(vulnerable.call("a", "1.0", "CVE-1-1")).dig("results", 0, "message", "text")).to start_with("a 1.0 is affected")
-    expect(render(vulnerable.call("a", "1.0", "CVE-1-1")).dig("results", 0, "locations", 0, "physicalLocation", "region", "startLine")).to eq(1)
+    expect(render(vulnerable.call("a", "1.0", "CVE-1-1")).dig("results", 0, "locations", 0, "physicalLocation", "region")).to eq("startLine" => 1, "endLine" => 1)
+    # With another value, GitHub shows findings again that someone dismissed.
+    expect(fingerprints(vulnerable.call("a", "1.0", "CVE-1-1"))).to eq(["46fa8a1de29cbb2a:1"])
   end
 
   it "passes on warnings about the scan" do
