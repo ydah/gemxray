@@ -286,13 +286,15 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     end
 
     it "is not certain while a part of the code could not be read" do
-      finding = lambda do |unreadable: nil, closed: nil, link: nil, **options|
-        with_project("Gemfile" => "", "lib/a.rb" => "1", "lib/secret.rb" => "1") do |dir|
+      finding = lambda do |unreadable: nil, closed: nil, unlisted: nil, link: nil, **options|
+        with_project("Gemfile" => "", "lib/a.rb" => "1", "lib/secret.rb" => "1", "lib/deep/b.rb" => "1") do |dir|
           File.symlink(File.join(dir, "nowhere.rb"), File.join(dir, "lib", link)) if link
           allow(File).to receive(:read).and_call_original
           allow(File).to receive(:read).with(File.join(dir, unreadable), any_args).and_raise(Errno::EACCES) if unreadable
           allow(File).to receive(:executable?).and_call_original
           allow(File).to receive(:executable?).with(File.join(dir, closed)).and_return(false) if closed
+          allow(Dir).to receive(:children).and_call_original
+          allow(Dir).to receive(:children).with(File.join(dir, unlisted)).and_raise(Errno::EACCES) if unlisted
           stub_installed_gems("fancy" => { "fancy.rb" => "module Fancy\nend\n" })
           config = build_config(dir, **options)
           build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan).analyze([build_gem_entry(name: "fancy")]).first
@@ -303,6 +305,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       expect(finding.call(link: "gone.rb").severity).to eq(:danger) unless Gem.win_platform?
       expect(finding.call(unreadable: "lib/secret.rb").severity).to eq(:warning)
       expect(finding.call(unreadable: "lib/secret.rb").reasons.first.detail).to include("because lib/secret.rb could not be read")
+      expect(finding.call(unlisted: "lib/deep").reasons.first.detail).to include("because lib/deep could not be read")
       expect(finding.call(closed: "lib").reasons.first.detail).to include("because lib could not be read")
       expect(finding.call(scan_dirs: ["../shard"]).reasons.first.detail).to match(%r{because \S*shard could not be read})
     end
