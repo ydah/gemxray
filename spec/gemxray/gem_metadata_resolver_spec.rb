@@ -203,17 +203,18 @@ RSpec.describe GemXray::GemMetadataResolver do
     names = (1..25).map { |number| "fancy_#{number}" }
     stub_installed_gems(names.to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize.delete('_')}\nend\n" }] })
     allow(Etc).to receive(:nprocessors).and_return(4)
-    resolver = described_class.new
+    cache_dir = Dir.mktmpdir("gem-metadata", SPEC_HOME)
+    resolver = described_class.new(cache_dir: cache_dir)
     allow(resolver).to receive(:build_profile).and_wrap_original { |original, source| source.name == "fancy_3" ? raise("broken") : original.call(source) }
     allow(resolver).to receive(:fork).and_wrap_original { |original, &block| original.call(&block) }
 
     resolver.inspect_installed(names.to_h { |name| [name, "1.0.0"] })
     expect(resolver).to have_received(:fork).twice
     # A process stops at a gem that it cannot inspect. The others are in the cache.
-    profiles = Dir.children(File.join(Dir.home, ".gemxray/cache/gem_metadata/profiles"))
+    profiles = Dir.children(File.join(cache_dir, "profiles"))
     expect(profiles).to include(*names.each_with_index.reject { |_name, index| index.even? }.map { |name, _index| "#{name}.json" })
 
-    other = described_class.new
+    other = described_class.new(cache_dir: cache_dir)
     allow(other).to receive(:inspect_files).and_wrap_original { |original, *arguments| original.call(*arguments) }
     expect(names.flat_map { |name| other.constant_candidates_for(name) }).to include("Fancy1", "Fancy3", "Fancy25")
     expect(other).to have_received(:inspect_files).exactly(12).times
