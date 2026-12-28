@@ -728,6 +728,104 @@ RSpec.describe GemXray::CLI do
     end
   end
 
+  it "writes a software bill of materials with all gems of the lockfile" do
+    lock = <<~LOCK
+      GIT
+        remote: https://github.com/Example/Forked.git
+        revision: 0123456789012345678901234567890123456789
+        specs:
+          forked (2.0)
+
+      PATH
+        remote: .
+        specs:
+          own (0.1)
+            runtime
+
+      GEM
+        remote: https://gems.example.com/
+        specs:
+          in_house (1.0)
+
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          direct (1.0)
+            shared (>= 1)
+          runtime (1.0)
+          shared (1.5)
+          tester (3.0)
+            helper
+            shared
+          helper (1.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        direct
+        forked!
+        in_house!
+        own!
+        java_only
+        tester
+    LOCK
+    gemfile = <<~RUBY
+      source "https://rubygems.org"
+      gemspec
+      gem "direct"
+      gem "forked", github: "Example/Forked"
+      gem "in_house", source: "https://gems.example.com"
+      gem "tester", group: :test
+      gem "java_only", platforms: :jruby
+    RUBY
+    gemspec = %(Gem::Specification.new { |s| s.name = "own"; s.version = "0.1"; s.summary = "x"; s.authors = ["x"]; s.add_dependency "runtime" }\n)
+    infos = {
+      "direct" => [["MIT OR GPL-2.0-only WITH Classpath-exception-2.0"], "https://example.test/direct"], "shared" => [["MIT", "Our own terms"], "https://example.test/a b"],
+      "helper" => [["MIT OR Whatever"], nil]
+    }
+    with_project("Gemfile" => gemfile, "own.gemspec" => gemspec, "Gemfile.lock" => lock) do |project_dir|
+      fetcher = instance_double(GemXray::LicenseFetcher)
+      allow(GemXray::LicenseFetcher).to receive(:new).and_return(fetcher)
+      allow(fetcher).to receive(:fetch) do |name, **|
+        licenses, homepage = infos.fetch(name, [[], nil])
+        GemXray::LicenseFetcher::GemLicenseInfo.new(name: name, version: "9", licenses: licenses, source: :local, homepage: homepage)
+      end
+      out = StringIO.new
+
+      expect(described_class.start(["licenses", "--format", "cyclonedx", "--gemfile", File.join(project_dir, "Gemfile")], out: out, err: StringIO.new)).to eq(0)
+      File.write(ENV["BOM"], out.string) if ENV["BOM"]
+      bom = JSON.parse(out.string, symbolize_names: true)
+      components = bom[:components].to_h { |component| [component[:name], component] }
+
+      expect(bom).to include(bomFormat: "CycloneDX", specVersion: "1.6")
+      expect(bom[:metadata][:component]).to include(name: File.basename(project_dir))
+      expect(components.transform_values { |component| component.values_at(:version, :scope, :purl) }).to eq(
+        "direct" => ["1.0", "required", "pkg:gem/direct@1.0"], "forked" => ["2.0", "required", "pkg:github/example/forked@0123456789012345678901234567890123456789"],
+        "helper" => ["1.0", "excluded", "pkg:gem/helper@1.0"], "in_house" => ["1.0", "required", nil], "runtime" => ["1.0", "required", "pkg:gem/runtime@1.0"],
+        "shared" => ["1.5", "required", "pkg:gem/shared@1.5"], "tester" => ["3.0", "excluded", "pkg:gem/tester@3.0"]
+      )
+      expect(components.transform_values { |component| component[:licenses] }.compact).to eq(
+        "direct" => [{ expression: "MIT OR GPL-2.0-only WITH Classpath-exception-2.0" }], "helper" => [{ license: { name: "MIT OR Whatever" } }],
+        "shared" => [{ license: { id: "MIT" } }, { license: { name: "Our own terms" } }]
+      )
+      expect(components.filter_map { |name, component| name if component[:externalReferences] }).to eq(["direct"])
+      expect(bom[:dependencies].to_h { |item| [item[:ref], item[:dependsOn]] }).to include(
+        "project" => contain_exactly("direct@1.0", "forked@2.0", "in_house@1.0", "runtime@1.0", "tester@3.0"),
+        "direct@1.0" => ["shared@1.5"], "tester@3.0" => contain_exactly("helper@1.0", "shared@1.5"), "shared@1.5" => []
+      )
+    end
+  end
+
+  it "needs a lockfile for a software bill of materials" do
+    with_project("Gemfile" => %(gem "rails"\n)) do |project_dir|
+      err = StringIO.new
+
+      expect(described_class.start(["licenses", "--format", "cyclonedx", "--gemfile", File.join(project_dir, "Gemfile")], out: StringIO.new, err: err)).to eq(1)
+      expect(err.string).to include("--format cyclonedx needs a lockfile, run bundle lock first")
+    end
+  end
+
   it "lists licenses as json" do
     with_project(sample_project_files) do |project_dir|
       fetcher = instance_double(GemXray::LicenseFetcher)

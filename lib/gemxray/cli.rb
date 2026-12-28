@@ -230,13 +230,14 @@ module GemXray
       options = parse_list_licenses_options(argv)
       with_dependencies = options.delete(:all)
       config = Config.load(options)
+      complete = config.format == "cyclonedx"
       gemfile_parser = GemfileParser.new(config.gemfile_path)
       http = HttpClient.new(cache_ttl: config.cache_ttl)
       fetcher = LicenseFetcher.new(http: http)
       gemfile_parser.expose_bundle
       gems = gemfile_parser.parse
-      if with_dependencies
-        raise Error, "--all needs a lockfile, run bundle lock first" if gemfile_parser.locked_versions.empty?
+      if with_dependencies || complete
+        raise Error, "#{complete ? "--format cyclonedx" : "--all"} needs a lockfile, run bundle lock first" if gemfile_parser.locked_versions.empty?
 
         gems += gemfile_parser.dependency_entries(gems)
       end
@@ -250,6 +251,11 @@ module GemXray
         )
       end.sort_by(&:name)
       [*gemfile_parser.warnings, *http.failure_messages].each { |warning| err.puts("Warning: #{GemXray.plain(warning)}") }
+
+      if complete
+        out.puts(Formatters::Cyclonedx.new(gemfile_parser).render(entries, project_name: File.basename(config.project_root)))
+        return 0
+      end
 
       print_data(config.format, entries.map { |e| license_entry_to_h(e) }) { render_license_table(entries) }
       0
@@ -328,7 +334,7 @@ module GemXray
       parse(argv) do |parser|
         parser.banner = "Usage: gemxray licenses [options]"
         parser.on("-a", "--all", "include the gems that others depend on") { options[:all] = true }
-        data_format_option(parser, options, %w[terminal json yaml csv])
+        data_format_option(parser, options, %w[terminal json yaml csv cyclonedx])
         project_options(parser, options)
       end
 

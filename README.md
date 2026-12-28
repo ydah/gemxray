@@ -240,7 +240,7 @@ bundle exec gemxray why redis
 
 ### `licenses`
 
-`licenses` shows the license of every gem declared in the Gemfile. With `--all`, it also shows the gems that others depend on.
+`licenses` shows the license of every gem declared in the Gemfile. With `--all`, it also shows the gems that others depend on. `--format cyclonedx` writes a software bill of materials (SBOM) with all gems of the lockfile.
 
 Behavior:
 
@@ -254,6 +254,7 @@ bundle exec gemxray licenses
 bundle exec gemxray licenses --all
 bundle exec gemxray licenses --format json
 bundle exec gemxray licenses --all --format csv > licenses.csv
+bundle exec gemxray licenses --format cyclonedx > bom.json
 bundle exec gemxray licenses --gemfile path/to/Gemfile
 ```
 

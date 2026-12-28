@@ -144,10 +144,20 @@ A gem without license information shows `(unknown)`. Add `--all` to include the 
 | Option | Description |
 | --- | --- |
 | `-a`, `--all` | Include the gems that others depend on. This needs a lockfile. |
-| `-f`, `--format FORMAT` | `terminal` (default), `json`, `yaml`, or `csv` for a spreadsheet. The last three add the homepage and where the license was found. |
+| `-f`, `--format FORMAT` | `terminal` (default), `json`, `yaml`, `csv` for a spreadsheet, or `cyclonedx` for a [software bill of materials](#software-bill-of-materials). `json`, `yaml`, and `csv` add the homepage and where the license was found. |
 | `-g`, `--gemfile PATH` | Gemfile to read. |
 | `--config PATH` | Settings file to use. |
 | `--no-cache` | Ignore cached responses. |
+
+### Software bill of materials
+
+Customers and security teams may ask for a list of everything that your application contains. `--format cyclonedx` writes it as [CycloneDX](https://cyclonedx.org/) 1.6 in JSON, which tools such as Dependency-Track read:
+
+```console
+$ gemxray licenses --format cyclonedx > bom.json
+```
+
+It always has all gems of the lockfile, with their versions, licenses, homepages, and dependencies on each other, so it needs a lockfile. Gems that only `development` and `test` need have the scope `excluded`, and the others `required`. Gems from GitHub point to the repository and the commit. Gems from private servers have no package URL, so that no tool takes them for gems with the same name on RubyGems.org. Ruby itself and libraries of the system are not in the list.
 
 ## init
 
