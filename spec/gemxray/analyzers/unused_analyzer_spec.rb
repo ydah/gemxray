@@ -35,6 +35,42 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   describe "#analyze" do
+    describe "gems that only the tests use" do
+      def scan(gemfile, **files)
+        names = %w[fetch paint wire]
+        lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    fetch (1.0.0)\n      wire\n    paint (1.0.0)\n    wire (1.0.0)\n\n" \
+               "PLATFORMS\n  ruby\n\nDEPENDENCIES\n#{names.select { |name| gemfile.include?(name) }.map { |name| "  #{name}\n" }.join}"
+        stub_installed_gems(names.to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
+        files = { "Gemfile" => gemfile, "Gemfile.lock" => lock, "config.ru" => "run App\n" }.merge(files.transform_keys(&:to_s)).compact
+        with_project(files) { |dir| GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results }
+      end
+
+      it "suggests the group test, and leaves the entry to people" do
+        results = scan(%(gem "fetch"\ngem "paint"\n), "lib/app.rb": "Fetch.get\n", "spec/app_spec.rb": "Fetch.get(Paint)\n")
+
+        expect(results.map(&:gem_name)).to eq(["paint"])
+        expect(results.first).to have_attributes(severity: :info, type_label: "test-only", gemfile_line: 2, cleanup_candidate?: false,
+                                                 suggestion: "Consider moving this entry to the group test")
+        expect(results.first.reasons.map(&:detail)).to eq(["only the tests use it, but production installs it as well"])
+      end
+
+      it "passes over gems that production does not install or needs anyway" do
+        test = { "lib/app.rb": "Fetch.get\n", "spec/app_spec.rb": "Paint.new(Wire)\n" }
+
+        expect(scan(%(gem "fetch"\ngem "wire"\ngem "paint", group: :test\n), **test)).to be_empty
+        expect(scan(%(gem "fetch"\ngem "paint" # gemxray:ignore unused\n), **test)).to be_empty
+      end
+
+      it "takes a directory of the application such as app/features for what it is" do
+        expect(scan(%(gem "paint"\n), "app/features/colors.rb": "Paint.new\n")).to be_empty
+      end
+
+      it "says nothing about projects that are not deployed" do
+        expect(scan(%(gem "paint"\n), "config.ru": nil, "spec/app_spec.rb": "Paint.new\n")).to be_empty
+        expect(scan(%(gem "paint"\n), "engine.gemspec": "", "spec/app_spec.rb": "Paint.new\n")).to be_empty
+      end
+    end
+
     describe "dependencies of a gemspec" do
       def scan(dependencies, code, **files)
         specs = "    fetch (1.0.0)\n      wire\n    paint (1.0.0)\n    wire (1.0.0)\n"

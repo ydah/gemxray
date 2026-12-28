@@ -5,7 +5,6 @@ module GemXray
   # so that both always agree.
   class UsageFinder < Analyzers::UnusedAnalyzer
     MAX_USAGES = 10
-    TEST_PATTERN = %r{(?:\A|/)(?:spec|test|features)/}.freeze
 
     # +reason+ tells why the gem counts as used without a place in the code, and +finding+ is what the scan reports.
     Explanation = Struct.new(:gem_name, :locations, :usages, :reason, :finding, :installed_through, :needed_by, :ignored, :warnings, keyword_init: true)
@@ -136,7 +135,7 @@ module GemXray
     def find_usages(gem_entry)
       files = @scanner.files
       files |= @asset_references.files if assets_of(gem_entry).any?
-      tests, others = files.partition { |path| path.delete_prefix("#{config.project_root}/").match?(TEST_PATTERN) }
+      tests, others = files.partition { |path| path.delete_prefix("#{config.project_root}/").match?(CodeScanner::TEST_PATTERN) }
       [others, tests].reduce([]) { |found, paths| found + files_with_usage(paths, MAX_USAGES + 1 - found.length) }.map { |path| usage_in(path, gem_entry.name) }
     end
 

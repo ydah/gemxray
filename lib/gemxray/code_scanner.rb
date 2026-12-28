@@ -246,6 +246,9 @@ module GemXray
     OPTION_PATTERN = %r{\b([a-z][\w/]*)["']?(?::(?!:)|\s*=>)}.freeze
     GEMSPEC_DEPENDENCY_PATTERN = /\badd_(?:runtime_|development_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
 
+    # Paths relative to the project. A directory such as app/features belongs to the application.
+    TEST_PATTERN = %r{\A(?!(?:.*/)?(?:app|lib)/)(?:.*/)?(?:spec|test|features)/}.freeze
+
     # These scripts may run without the bundle, and do not tell what the application is made of.
     def self.for_ci?(path, project_root)
       CI_DIRECTORIES.intersect?(path.delete_prefix("#{project_root}/").split("/"))
@@ -267,7 +270,7 @@ module GemXray
                   :methods_by_file
 
       def initialize(requires:, constants:, dependency_names:, files:, mentions: Set.new, method_names: Set.new,
-                     matchers: Set.new, require_locations: [], unreadable: [], constants_by_file: {}, methods_by_file: {})
+                     matchers: Set.new, require_locations: [], unreadable: [], constants_by_file: {}, methods_by_file: {}, outside_tests: nil)
         @requires = requires
         @constants = constants
         @dependency_names = dependency_names
@@ -278,11 +281,17 @@ module GemXray
         @unreadable = unreadable
         @constants_by_file = constants_by_file
         @methods_by_file = methods_by_file
+        @outside_tests = outside_tests
         @require_locations = require_locations
         @require_index = expand_prefixes(requires, "/").to_set
         @constant_index = expand_prefixes(constants, "::").to_set { |name| constant_key(name) }
         @mention_index = mentions.to_set { |name| mention_key(name) }
         @sorted_method_names = method_names.sort
+      end
+
+      # The same without the files of the tests.
+      def outside_tests
+        @outside_tests&.call
       end
 
       def require_used?(candidates)
@@ -366,13 +375,29 @@ module GemXray
     def scan
       files = scan_files
       payloads = scan_in_processes(files)
+      constants = constants_in_erb
+      mentions = [*mention_files.flat_map { |path| scan_mentions(path) }, *root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) },
+                  *asset_gems, *gems_with_files, *plugins_in_files]
+      outside_tests = lambda do
+        snapshot_of(payloads.reject { |payload| test?(payload.fetch(:path)) }, files.reject { |path| test?(path) }, constants, mentions)
+      end
+      snapshot_of(payloads, files, constants, mentions, outside_tests: outside_tests)
+    end
 
+    private
+
+    attr_reader :config
+
+    def test?(path)
+      path.start_with?("#{config.project_root}/") && path.delete_prefix("#{config.project_root}/").match?(TEST_PATTERN)
+    end
+
+    def snapshot_of(payloads, files, constants, mentions, **others)
       Snapshot.new(
         requires: collect(payloads, :requires) | collect(payloads, :listed_requires),
-        constants: collect(payloads, :constants).merge(constants_in_erb),
+        constants: collect(payloads, :constants).merge(constants),
         dependency_names: collect(payloads, :dependency_names),
-        mentions: collect(payloads, :mentions).merge(asset_gems).merge(mention_files.flat_map { |path| scan_mentions(path) })
-                                                .merge(root_glob(COMMAND_FILES).flat_map { |path| scan_commands(path) }).merge(gems_with_files + plugins_in_files),
+        mentions: collect(payloads, :mentions).merge(mentions),
         method_names: collect(payloads, :method_names),
         matchers: collect(payloads, :matchers),
         files: files,
@@ -380,13 +405,10 @@ module GemXray
         constants_by_file: payloads.to_h { |payload| [payload.fetch(:path), payload.fetch(:constants)] },
         methods_by_file: payloads.to_h { |payload| [payload.fetch(:path), payload.fetch(:method_names)] },
         # A link to a file that does not exist hides nothing.
-        unreadable: @unreadable + (files - payloads.map { |payload| payload.fetch(:path) }).select { |path| File.file?(path) }
+        unreadable: @unreadable + (files - payloads.map { |payload| payload.fetch(:path) }).select { |path| File.file?(path) },
+        **others
       )
     end
-
-    private
-
-    attr_reader :config
 
     def collect(payloads, key)
       payloads.each_with_object(Set.new) { |payload, values| values.merge(payload.fetch(key)) }

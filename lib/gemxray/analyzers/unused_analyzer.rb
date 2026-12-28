@@ -46,20 +46,20 @@ module GemXray
       # Jekyll and Nanoc load the gems in these groups on their own.
       PLUGIN_GROUPS = %i[jekyll_plugins nanoc].freeze
 
-      def initialize(**)
+      def initialize(**collaborators)
         super
+        @collaborators = collaborators
         @needs_lock = Mutex.new
         @needs = {}
         @asset_references = AssetReferences.new(config)
       end
 
       def analyze(gems)
-        unused_in_gemfile(gems) + unused_in_gemspecs(gems)
+        unused = unused_in_gemfile(gems)
+        unused + only_in_tests(gems, unused) + unused_in_gemspecs(gems)
       end
 
-      private
-
-      attr_reader :asset_references
+      protected
 
       def unused_in_gemfile(gems)
         unused = concurrent_filter_map(gems) do |gem_entry|
@@ -79,6 +79,38 @@ module GemXray
             detail: detail_for(gem_entry, blind_spot)
           )
         end
+      end
+
+      private
+
+      attr_reader :asset_references
+
+      # What would be unused without the tests, although production installs it.
+      def only_in_tests(gems, unused)
+        return [] unless deployed?
+
+        outside_tests = code_snapshot.outside_tests
+        return [] unless outside_tests
+
+        deployed = gems.reject(&:development_group?)
+        found = self.class.new(**@collaborators, code_snapshot: outside_tests).unused_in_gemfile(deployed).to_h { |result| [result.gem_name, result] }
+        found = found.except(*unused.map(&:gem_name))
+        deployed.select { |gem_entry| found.key?(gem_entry.name) && !installed_by_others?(gem_entry, deployed) }.map do |gem_entry|
+          doubt = found[gem_entry.name].reasons.first.detail[/; verify manually .*/]
+          build_result(
+            gem_entry: gem_entry, type: :test_only, severity: :info, detail: "only the tests use it, but production installs it as well#{doubt}",
+            suggestion: "Consider moving this entry to the group test"
+          )
+        end
+      end
+
+      # A Rails engine has a directory "app" as well, but its Gemfile is only for its developers.
+      def deployed?
+        %w[app config.ru].any? { |name| File.exist?(File.join(config.project_root, name)) } && Dir.glob("*.gemspec", base: config.project_root).empty?
+      end
+
+      def installed_by_others?(gem_entry, gems)
+        dependency_resolver&.installed_by(gems.map(&:name) - [gem_entry.name])&.include?(gem_entry.name)
       end
 
       # Everyone who installs the gem of this project gets these as well.

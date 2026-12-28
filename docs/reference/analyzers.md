@@ -39,6 +39,16 @@ Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. R
 
 Well-known development tools, such as rspec, rubocop, and their plugins, are never reported.
 
+In an application, which has a directory `app` or a file `config.ru` but no gemspec, gemxray also looks for gems that only the files in `spec`, `test`, and `features` use, although production installs them:
+
+```text
+[INFO] webmock (test-only) Gemfile:4
+  └─ only the tests use it, but production installs it as well
+  → Consider moving this entry to the group test
+```
+
+These findings are always `info`, and `clean` and `pr` do not move the entry.
+
 If your project is a gem, gemxray also checks the dependencies that its gemspec declares, because everyone who installs your gem gets them:
 
 ```text

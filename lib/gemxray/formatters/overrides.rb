@@ -9,6 +9,7 @@ module GemXray
     class Overrides
       ANALYZERS = {
         version_redundant: "version",
+        test_only: "unused",
         unused_dependency: "unused",
         upgrade_blocked: "version",
         license_unknown: "license",
