@@ -63,6 +63,7 @@ module GemXray
       }
     }.freeze
     OVERRIDE_KEYS = %i[severity ignore].freeze
+    TEXTS = %i[gemfile_path base_branch advisory_db_path github_token_env].freeze
     SEVERITY_ORDER = { danger: 0, warning: 1, info: 2 }.freeze
     # Changes nothing until someone removes a "#". Active examples would hide findings, even vulnerabilities.
     TEMPLATE = <<~YAML.freeze
@@ -155,7 +156,7 @@ module GemXray
     # The defaults tell which settings are sections, numbers, or switches.
     def self.check_types(options, defaults = DEFAULTS, prefix = "")
       defaults.each do |key, default|
-        expected = expectation_for(default, options[key])
+        expected = TEXTS.include?(key) ? expectation_for_text(options[key]) : expectation_for(default, options[key])
         raise Error, "#{prefix}#{key} must be #{expected}" if expected
 
         check_types(options[key], default, "#{prefix}#{key}.") if default.is_a?(Hash)
@@ -172,6 +173,11 @@ module GemXray
       when true, false
         "true or false" unless %w[true false].include?(value.to_s)
       end
+    end
+
+    # A branch named 1.10 would silently become 1.1.
+    def self.expectation_for_text(value)
+      "text, in quotes if it looks like a number" if [Hash, Array, Numeric, true, false].any? { |kind| kind === value }
     end
 
     def self.unknown_key_warnings(options, path)
@@ -191,7 +197,8 @@ module GemXray
       case value
       when Hash
         value.each_with_object({}) do |(key, nested), result|
-          result[key.to_sym] = symbolize_keys(nested)
+          # YAML reads "on" as true and "1" as a number.
+          result[key.to_s.to_sym] = symbolize_keys(nested)
         end
       when Array
         value.map { |item| symbolize_keys(item) }
@@ -349,11 +356,11 @@ module GemXray
     end
 
     def github_labels
-      Array(github.fetch(:labels, []))
+      Array(github.fetch(:labels, [])).map(&:to_s)
     end
 
     def github_reviewers
-      Array(github.fetch(:reviewers, []))
+      Array(github.fetch(:reviewers, [])).map(&:to_s)
     end
 
     def github_per_gem?
@@ -369,7 +376,7 @@ module GemXray
     end
 
     def license_allowed
-      Array(license.fetch(:allowed, []))
+      Array(license.fetch(:allowed, [])).map(&:to_s)
     end
 
     def license_dependencies?

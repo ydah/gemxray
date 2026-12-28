@@ -131,6 +131,21 @@ RSpec.describe GemXray::Config do
       expect { load_yaml("security: false\n") }.to raise_error(GemXray::Error, /\Asecurity must be a mapping with settings such as "enabled"/)
       expect { load_yaml("security:\n  enabled: 1\n") }.to raise_error(GemXray::Error, /\Asecurity.enabled must be true or false/)
       expect { load_yaml("unmaintained:\n  threshold_days: two\n") }.to raise_error(GemXray::Error, /\Aunmaintained.threshold_days must be a whole number/)
+      ["github:\n  base_branch: 1.10", "archive:\n  github_token_env: 1", "security:\n  advisory_db_path: true"].each do |yaml|
+        expect { load_yaml(yaml) }.to raise_error(GemXray::Error, /\A[\w.]+ must be text, in quotes if it looks like a number\z/), yaml
+      end
+      with_project("a.yml" => "gemfile_path: [Gemfile]\n") do |dir|
+        expect { described_class.load(config_path: File.join(dir, "a.yml")) }.to raise_error(GemXray::Error, /\Agemfile_path must be text/)
+      end
+    end
+
+    it "copes with names and labels that YAML does not read as text" do
+      config = load_yaml("on: 1\n1: 2\ngithub:\n  labels: [1.0]\n  reviewers: 7\nlicense:\n  allowed: [MIT, 2.0]\n")
+
+      expect(config.warnings).to contain_exactly(/: true\z/, /: 1\z/)
+      expect(config.github_labels).to include("1.0")
+      expect(config.github_reviewers).to eq(["7"])
+      expect(config.license_allowed).to eq(["MIT", "2.0"])
     end
 
     it "keeps the defaults of settings that are left empty" do

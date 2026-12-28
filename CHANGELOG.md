@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `scan` no longer stops with a stack trace if the Gemfile has an invalid version, as in `gem "rack", "oops"`, and that gem has a known vulnerability. It reports the vulnerability, and still warns that the Gemfile could not be evaluated.
+- gemxray no longer stops with a stack trace at some mistakes in `.gemxray.yml`, such as a number as the name of a setting or a list for `gemfile_path`, and says what is wrong. Branches that look like numbers need quotes, as in `base_branch: "1.10"`, because YAML reads them as `1.1` otherwise.
 
 ## 0.7.0 (2026-12-27)
 
