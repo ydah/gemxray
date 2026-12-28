@@ -342,6 +342,7 @@ RSpec.describe GemXray::GemfileParser do
     expect(unpublished.call(%(gem "rack"\n))).to eq([])
     # Bundler cannot tell here, so any of them may be private.
     expect(unpublished.call(%(gem "rack"\nsource("https://gems.example.com") do\n  gem "internal"\nend\nraise "x"\n))).to include("internal")
+    expect(unpublished.call(%(source "https://\#{HOST}"\ngem "internal"\n))).to eq(["internal"])
     expect(unpublished.call(%(source "https://rubygems.org"\ngem "rack"\nraise "x"\n))).to eq([])
   end
 

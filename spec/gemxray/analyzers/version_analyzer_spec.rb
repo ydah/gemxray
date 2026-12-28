@@ -184,6 +184,22 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       expect(suggestion.call(*locked)).to start_with("No build of parser allows Ruby 4.1, so compile 1.2.0, the newest version, with")
     end
 
+    it "tells which builds Ruby needs on Windows since 3.1" do
+      lockfile = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parser (1.0.0-x64-mingw32)\n\nPLATFORMS\n  x64-mingw32\n\nDEPENDENCIES\n  parser\n"
+      allow(GemXray::HttpClient).to receive(:new).and_return(http = FakeHttp.new)
+      allow(http).to receive_messages(close: nil, failure_messages: [])
+      suggestion = lambda do |version|
+        http.routes["https://index.rubygems.org/info/parser"] = "1.0.0-x64-mingw32 |checksum:a,ruby:< 3.1.dev\n#{version}-x64-mingw-ucrt |checksum:b,ruby:>= 3.1\n"
+        with_project("Gemfile" => %(gem "parser"\n), "Gemfile.lock" => lockfile, ".ruby-version" => "3.0.0") do |dir|
+          Dir.chdir(dir) { GemXray::Scanner.new(build_config(dir, only: ["version"], ruby_version: "3.3")).run.results.first.suggestion }
+        end
+      end
+      command = "Run `bundle lock --add-platform x64-mingw-ucrt`, because Ruby 3.1 and later need other builds on Windows"
+
+      expect(suggestion.call("1.0.0")).to eq(command)
+      expect(suggestion.call("1.1.0")).to eq("#{command}, and update parser to 1.1.0")
+    end
+
     it "tells what to do if a newer Ruby is needed, or if the gem is a part of the project" do
       lockfile = <<~LOCK
         PATH

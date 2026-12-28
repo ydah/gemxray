@@ -482,6 +482,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
         "class Item\n  fetcher_url :a\nend\n",
         "class Item\n  def get(has_fetcher)\n    has_fetcher\n  end\nend\n",
         "class Item\n  has_fetcher :a if Rails.env.development?\nend\n",
+        "# encoding: utf8\nclass Item\n  has_fetcher :a\nend\n",
         "class Item\n  def self.has_fetcher(name) = name\n  has_fetcher :a\nend\n"
       ].each { |code| expect(scan_app(code)).to be_empty, code }
       expect(scan_app("class Item\n  has_fetcher\nend\n", path: "spec/models/item_spec.rb")).to be_empty

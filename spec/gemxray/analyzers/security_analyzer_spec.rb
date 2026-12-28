@@ -377,6 +377,10 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(suggestion.call("---\n3.0.0.rc1 |checksum:a\n3.0.0 |checksum:b\n")).to start_with("Update rack to 3.0.0,")
       expect(suggestion.call("---\n3.0.0.rc1 |checksum:a\n")).to start_with("Update rack to 3.0.0.rc1,")
     end
+    with_project(files.merge(advisory_db_files(gem_name: "rack", patched_versions: ["~> 2.1.0.rc1", ">= 3.0.0"]))) do |project_dir|
+      analyzer, parser = build_security_analyzer(project_dir)
+      expect(analyzer.analyze(parser.parse).first.suggestion).to start_with("Update rack to 3.0.0,")
+    end
   end
 
   it "tells what keeps Bundler from reaching the fixed version" do
@@ -396,6 +400,22 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     expect(suggestion.call(%(gem "store", "~> 6.0"), ">= 7&!= 7.0.1")).to eq("; it also needs store >= 7, but the Gemfile requires ~> 6.0")
     # Bundler takes no step back on its own.
     expect(suggestion.call(%(gem "store"), "< 5")).to eq("; it also needs store < 5, but 6.0.0 is locked, so limit store in the Gemfile, too")
+  end
+
+  it "names each gem that stands in the way, but only one of those that belong to Rails" do
+    lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    actionpack (7.0.8)\n    activerecord (7.0.8)\n    jobs (1.0.0)\n    store (6.0.0)\n\n" \
+           "PLATFORMS\n  ruby\n\nDEPENDENCIES\n  actionpack\n  activerecord\n  jobs\n  store\n"
+    gemfile = %(source "https://rubygems.org"\ngem "actionpack", "~> 7.0"\ngem "activerecord", "~> 7.0"\ngem "jobs"\ngem "store", "~> 6.0"\n)
+    files = { "Gemfile" => gemfile, "Gemfile.lock" => lock }.merge(advisory_db_files(gem_name: "jobs", patched_versions: [">= 1.1.0"]))
+    index = { "jobs" => "1.0.0 |checksum:a\n1.1.0 actionpack:>= 8,activerecord:>= 8,store:>= 7|checksum:b\n", "store" => "6.0.0 |checksum:c\n7.0.0 |checksum:d\n",
+              "actionpack" => "7.0.8 |checksum:e\n8.0.0 |checksum:f\n", "activerecord" => "7.0.8 |checksum:g\n8.0.0 |checksum:h\n" }
+    with_project(files) do |project_dir|
+      analyzer, parser = build_security_analyzer(project_dir, http: FakeHttp.new(index.transform_keys { |name| "https://index.rubygems.org/info/#{name}" }))
+
+      expect(analyzer.analyze(parser.parse).first.suggestion[/vulnerabilities(.*)/, 1]).to eq(
+        "; it also needs actionpack >= 8, but the Gemfile requires ~> 7.0; it also needs store >= 7, but the Gemfile requires ~> 6.0"
+      )
+    end
   end
 
   it "passes over what a newer version of a gem needs if the locked one will do" do
@@ -724,9 +744,9 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     it "considers the overrides of Bundler" do
       skip "Bundler #{Bundler::VERSION} has no overrides" unless Bundler::Dsl.method_defined?(:override)
 
-      suggestion = lambda do |requirement, override|
+      suggestion = lambda do |requirement, override, gem_name = "rack", field = "version"|
         files = advisory_db_files(gem_name: "rack", patched_versions: [">= 2.0.9"])
-        gemfile = %(gem "rack", "#{requirement}"\noverride "rack", version: #{override}\n)
+        gemfile = %(gem "rack", "#{requirement}"\noverride "#{gem_name}", #{field}: #{override}\n)
         with_project(files.merge("Gemfile" => gemfile, "Gemfile.lock" => "GEM\n  specs:\n    rack (2.0.8)\n")) do |dir|
           analyzer, parser = build_security_analyzer(dir)
           analyzer.analyze(parser.parse).first.suggestion
@@ -736,6 +756,8 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
       expect(suggestion.call("2.0.8", '">= 2"')).to end_with("bundle update --conservative rack")
       expect(suggestion.call("< 2.0.9", ":ignore_upper")).to end_with("bundle update --conservative rack")
       expect(suggestion.call(">= 0", '"2.0.8"')).to end_with("the override in the Gemfile (= 2.0.8)")
+      expect(suggestion.call("2.0.8", '">= 2"', "other")).to end_with("the Gemfile (= 2.0.8)")
+      expect(suggestion.call("2.0.8", ":ignore_upper", "rack", "required_ruby_version")).to end_with("the Gemfile (= 2.0.8)")
     end
 
     it "names the requirements that do not allow the fixed version" do
