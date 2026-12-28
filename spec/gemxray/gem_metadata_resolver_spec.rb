@@ -349,6 +349,9 @@ RSpec.describe GemXray::GemMetadataResolver do
     stub_installed_gems({ "server" => { "server.rb" => "class Server\nend\n" } }, ["serve"])
 
     expect(described_class.new.usage_blind_spot("server")).to eq("someone may run its command serve by hand")
+    stub_installed_gems({ "native_patch" => { "native_patch.rb" => "class String\n  def patch; end\nend\n" } }, ["patch"])
+    expect(described_class.new.usage_blind_spot("native_patch"))
+      .to eq("the gem extends other code, which a scan cannot trace, and someone may run its command patch by hand")
   end
 
   def build_remote_gem(dir, name, version, require_path: "lib")

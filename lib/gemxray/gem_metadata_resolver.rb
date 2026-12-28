@@ -145,9 +145,11 @@ module GemXray
       return "the gem could not be inspected and may not be installed" unless profile
       return "the gem contains no Ruby code" if profile.require_paths.empty?
 
-      return "the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?
-
-      "someone may run its command #{profile.executables.first} by hand" if profile.executables.any?
+      reasons = [
+        ("the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?),
+        ("someone may run its command #{profile.executables.first} by hand" if profile.executables.any?)
+      ].compact
+      reasons.join(", and ") if reasons.any?
     end
 
     private

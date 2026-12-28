@@ -187,6 +187,8 @@ module GemXray
     ADAPTER_PATTERN = /\badapter["']?(?::|\s*=>)\s*(?:["'](\w+)["']|:(\w+))/.freeze
     # DATABASE_URL=postgres://localhost/app
     DATABASE_URL_PATTERN = %r{\b(mysql2?|postg(?:res(?:ql)?|is)|sqlite3?|tinytds|trilogy)://}.freeze
+    # Sequel.sqlite("app.db")
+    SEQUEL_PATTERN = /\bSequel\.(mysql2?|postgres|sqlite|tinytds|trilogy)\b/.freeze
     DATABASE_DRIVERS = {
       "mysql" => "mysql2", "postgis" => "pg", "postgres" => "pg", "postgresql" => "pg", "sqlite" => "sqlite3", "tinytds" => "tiny_tds"
     }.freeze
@@ -649,7 +651,8 @@ module GemXray
     def adapters_in(content)
       names = [
         *(content.scan(ADAPTER_PATTERN).flatten.compact + content.scan(FARADAY_ADAPTER_PATTERN).flatten if content.include?("adapter")),
-        *(content.scan(DATABASE_URL_PATTERN).flatten if content.include?("://"))
+        *(content.scan(DATABASE_URL_PATTERN).flatten if content.include?("://")),
+        *(content.scan(SEQUEL_PATTERN).flatten if content.include?("Sequel."))
       ]
       names + DATABASE_DRIVERS.values_at(*names).compact
     end

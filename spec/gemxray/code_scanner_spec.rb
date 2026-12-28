@@ -553,6 +553,7 @@ RSpec.describe GemXray::CodeScanner do
 
       expect(mentioned.call(%(establish_connection(adapter: "sqlite3")\n))).to eq(names)
       expect(mentioned.call(%(Sequel.connect("sqlite://db/app.db")\n))).to eq(names)
+      expect(mentioned.call(%(Sequel.sqlite("db/app.db")\n))).to eq(names)
       expect(mentioned.call(%(path = "db/app.sqlite3"\n))).to eq([])
     end
 
@@ -567,6 +568,7 @@ RSpec.describe GemXray::CodeScanner do
 
       expect(mentioned.call("app.rb", %(Sequel.connect(ENV.fetch("DATABASE_URL", "postgres://localhost/app"))\n))).to eq(["pg"])
       expect(mentioned.call("app.rb", "Sequel.connect(adapter: :postgres)\n")).to eq(["pg"])
+      expect(mentioned.call("app.rb", "Sequel.postgres('app')\nSequel.tinytds('app')\n")).to eq(%w[pg tiny_tds])
       expect(mentioned.call(".env.example", "DATABASE_URL=mysql2://localhost/app\n")).to eq(["mysql2"])
       expect(mentioned.call(".env", "# DATABASE_URL=postgres://localhost/app\nDATABASE_URL=sqlite://app.db\n")).to eq(["sqlite3"])
       expect(mentioned.call("compose.yml", "      DATABASE_URL: postgis://db/app\n")).to eq(["pg"])
