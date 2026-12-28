@@ -23,7 +23,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
 
   def build_analyzer(config:, snapshot:, locked_versions: { "rake" => "13.0.0" }, parse: [], **collaborators)
     parser = instance_double(GemXray::GemfileParser, resolved_version: nil, locked_versions: locked_versions, ruby_version: "3.4.0", local?: false,
-                                                            evaluated?: true, parse: parse, own_gemspecs: {})
+                                                            evaluated?: true, parse: parse, runtime_dependencies: [])
     allow(parser).to receive(:sets_source?) { |entry| entry.options.key?(:github) }
     described_class.new(
       config: config,
@@ -55,6 +55,13 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
                                           suggestion: "Consider removing the dependency from tidy.gemspec, so that those who install your gem do not get it")
         expect(result.reasons.first.detail).to eq("tidy.gemspec declares it, but no require or constant reference was found in the scanned code")
         expect(scan(%w[fetch paint], "def tidy = Fetch.get(Paint)\n")).to be_empty
+      end
+
+      it "respects comments in the gemspec" do
+        gemspec = %(Gem::Specification.new do |spec|\n  spec.name = "tidy"\n  spec.version = "1.0.0"\n  spec.add_dependency "fetch"\n) +
+                  %(  spec.add_dependency "paint" # gemxray:ignore unused -- for the console\nend\n)
+
+        expect(scan(%w[fetch paint], "def tidy = 1\n", "tidy.gemspec": gemspec).map(&:gem_name)).to eq(["fetch"])
       end
 
       it "passes over limits for other dependencies, and gems that only bundle others" do
@@ -492,7 +499,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       stub_installed_gems(%w[mini_racer ejs].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
       with_project("Gemfile" => "") do |dir|
         result = lambda do |locked, name = "mini_racer"|
-          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false, local?: false, own_gemspecs: {}, evaluated?: true)
+          parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false, local?: false, runtime_dependencies: [], evaluated?: true)
           allow(parser).to receive(:resolved_version) { |name| Gem::Version.new("1.0.0") if locked.include?(name) }
           described_class.new(config: build_config(dir), gemfile_parser: parser, code_snapshot: build_snapshot,
                               gem_metadata_resolver: GemXray::GemMetadataResolver.new)

@@ -25,14 +25,14 @@ gemxray warns about a setting that it does not know, so watch for typing errors 
 
 | Goal | Setting |
 | --- | --- |
-| Keep one gem that looks unused | `# gemxray:ignore unused` in the Gemfile, or `overrides.<gem>.ignore: [unused]` |
+| Keep one gem that looks unused | `# gemxray:ignore unused` in the Gemfile or gemspec, or `overrides.<gem>.ignore: [unused]` |
 | Accept one vulnerability | `security.ignore: [CVE-2020-8161]` |
 | Lower the severity of less serious vulnerabilities | `security.danger_cvss: 7.0` |
 | Lower the severity for one gem | `overrides.<gem>.severity: info` |
 | Skip one gem in every analyzer | `whitelist: [<gem>]` |
 | Turn off an analyzer | `except: [<analyzer>]` |
 
-A comment in the Gemfile keeps the reason next to the gem and disappears together with it. Write it on the line of the gem, with the names of one or more [analyzers](../analyzers/). You can add a reason after `--`. If several gems share the line, the comment applies to all of them. A comment without effect, such as one above the gem, causes a warning:
+A comment in the Gemfile or in the gemspec of your project keeps the reason next to the gem and disappears together with it. Write it on the line of the gem, with the names of one or more [analyzers](../analyzers/). You can add a reason after `--`. If several gems share the line, the comment applies to all of them. A comment without effect, such as one above the gem, causes a warning:
 
 ```ruby
 gem "puma" # gemxray:ignore unused -- systemd starts it

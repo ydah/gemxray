@@ -189,7 +189,7 @@ module GemXray
 
           name, path = own.first
           # The lockfile does not have the dependencies that were just added.
-          declared = read(path).scan(RUNTIME_DEPENDENCY_PATTERN).flatten
+          declared = read(path).scan(GemfileParser::RUNTIME_DEPENDENCY_PATTERN).flatten
           installed = dependency_resolver.installed_by([name] + declared) | declared
           Gemspec.new(path.delete_prefix("#{config.project_root}/"), name, directory, gemfile_parser.files_of(name), gemfile_parser.commands_of(name), installed)
         end

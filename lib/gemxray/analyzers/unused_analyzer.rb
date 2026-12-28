@@ -83,10 +83,9 @@ module GemXray
 
       # Everyone who installs the gem of this project gets these as well.
       def unused_in_gemspecs(gems)
-        gemfile_parser.own_gemspecs.values.uniq.flat_map do |path|
+        gemfile_parser.runtime_dependencies.group_by(&:gemfile_path).flat_map do |path, declared|
           next [] if only_bundles_others?(File.dirname(path))
 
-          declared = runtime_dependencies(path)
           unused = concurrent_filter_map(declared) do |gem_entry|
             next if gems.any? { |other| other.name == gem_entry.name } || skipped?(gem_entry) || known_dev_tool?(gem_entry.name)
 
@@ -102,13 +101,6 @@ module GemXray
         Dir.glob("{app,exe,lib}/**/*", base: directory).none? do |file|
           path = File.join(directory, file)
           File.file?(path) && File.basename(file) != "version.rb" && File.read(path, encoding: "utf-8").scrub.match?(/^\s*def\b/)
-        end
-      end
-
-      def runtime_dependencies(path)
-        File.readlines(path, encoding: "utf-8").each.with_index(1).filter_map do |line, number|
-          name = line.scrub[RUNTIME_DEPENDENCY_PATTERN, 1]
-          GemEntry.new(name: name, line_number: number, gemfile_path: path) if name
         end
       end
 

@@ -113,7 +113,7 @@ module GemXray
     private
 
     def declared_in_gemspecs(gem_name)
-      gemfile_parser.own_gemspecs.values.uniq.flat_map { |path| runtime_dependencies(path) }.select { |entry| entry.name == gem_name }
+      gemfile_parser.runtime_dependencies.select { |entry| entry.name == gem_name }
     end
 
     def locations_of(gem_entry)

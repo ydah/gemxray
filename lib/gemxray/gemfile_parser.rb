@@ -22,6 +22,7 @@ module GemXray
     CUSTOM_SOURCE_OPTIONS = %i[git github gist bitbucket path source].freeze
     # Not in a line that is commented out as a whole.
     IGNORE_PATTERN = /\A\s*(?!\#(?!\s*gemxray:)).*?\#\s*gemxray:[ \t]*ignore\b[ \t]*((?:\w+(?:[ \t]*,[ \t]*\w+)*)?)/.freeze
+    RUNTIME_DEPENDENCY_PATTERN = /^[^#\n]*\badd_(?:runtime_)?dependency\s*\(?\s*["']([\w.-]+)["']/.freeze
     # Unencrypted addresses of gem servers and Git repositories, in a Gemfile or a lockfile.
     INSECURE_SOURCE_PATTERN = %r{^(?!\s*\#).*?(?:\b(?:source|git)\b[\s(:=>]+|^\s+remote:\s)["']?((?:http|git)://[^"'\s]+)}.freeze
 
@@ -100,9 +101,10 @@ module GemXray
 
     # Analyzers named in comments such as "# gemxray:ignore unused, redundant -- systemd starts it", for each gem.
     def ignored_analyzers
-      files = [gemfile_path, *parse.filter_map(&:gemfile_path)].uniq
+      entries = parse + runtime_dependencies
+      files = [gemfile_path, *entries.filter_map(&:gemfile_path)].uniq
       files.flat_map { |path| ignore_comments_in(path) }.each_with_object({}) do |(path, number, names, sets_ruby), ignored|
-        gem_names = parse.select { |entry| (entry.gemfile_path || gemfile_path) == path && entry.line_range&.cover?(number) }.map(&:name).uniq
+        gem_names = entries.select { |entry| (entry.gemfile_path || gemfile_path) == path && entry.line_range&.cover?(number) }.map(&:name).uniq
         gem_names << "ruby" if sets_ruby
         warn_about_comment(path, number) if gem_names.empty?
         gem_names.each { |gem_name| ignored[gem_name] = ignored.fetch(gem_name, []) | names }
@@ -256,6 +258,16 @@ module GemXray
 
     def own_gems
       own_gemspecs.keys
+    end
+
+    # What the gemspecs of the project declare. Everyone who installs its gems gets these, too.
+    def runtime_dependencies
+      own_gemspecs.values.uniq.flat_map do |path|
+        File.readlines(path, encoding: "utf-8").each.with_index(1).filter_map do |line, number|
+          name = line.scrub[RUNTIME_DEPENDENCY_PATTERN, 1]
+          GemEntry.new(name: name, line_number: number, gemfile_path: path) if name
+        end
+      end
     end
 
     # Maps the gems that this project develops to the paths of their gemspecs. The Gemfile loads them with "gemspec", or they are in the
