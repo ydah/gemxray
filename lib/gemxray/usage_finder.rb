@@ -64,15 +64,13 @@ module GemXray
         @lines = lines
       end
 
-      def files
-        @files ||= directories.flat_map { |directory| files_in(directory) }.uniq
-      end
+      public :files
 
       private
 
       def references
         @names ||= Hash.new { |names, path| names[path] = names_in(path) }
-        (@only ? @only & files : files).flat_map { |path| @lines ? names_in(path) : @names[path] }.to_set
+        (@only ? @only & files : files).flat_map { |path| @lines ? names_in(path) : @names[path] }.to_set.then { |names| [names] }
       end
 
       def read(path)

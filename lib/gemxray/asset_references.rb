@@ -24,23 +24,36 @@ module GemXray
     def initialize(config)
       @config = config
       @lock = Mutex.new
+      @references = {}
     end
 
     # A directory of files can be loaded as a whole: "@import 'select2/*'", or "select2" for select2/index.js.
     def any?(names)
-      names.any? do |name|
+      wanted = names.flat_map do |name|
         segments = name.split("/")
-        segments.each_index.any? { |index| references.include?(segments[0..index].join("/")) }
+        segments.each_index.map { |index| segments[0..index].join("/") }
       end
+      references.any? { |known| wanted.any? { |name| known.include?(name) } }
     end
 
     private
 
     attr_reader :config
 
-    # Reading the files takes a while, and only projects with such gems need it.
+    # Reading the files takes a while, so the many Ruby files are only read for names that the others do not have.
     def references
-      @lock.synchronize { @references ||= directories.flat_map { |directory| files_in(directory) }.uniq.flat_map { |path| names_in(path) }.to_set }
+      [false, true].lazy.map do |ruby|
+        @lock.synchronize { @references[ruby] ||= names_in_all(files.select { |path| path.end_with?(".rb") == ruby }) }
+      end
+    end
+
+    # Most strings are in many files, so each is only normalized once.
+    def names_in_all(paths)
+      paths.each_with_object(Set.new) { |path, strings| strings.merge(strings_in(path)) }.to_set { |string| normalize(string) }
+    end
+
+    def files
+      @files ||= directories.flat_map { |directory| files_in(directory) }.uniq
     end
 
     def directories
@@ -64,10 +77,18 @@ module GemXray
     end
 
     def names_in(path)
+      strings_in(path).map { |string| normalize(string) }
+    end
+
+    def normalize(string)
+      self.class.name_of(string.sub(%r{\A~?/?}, "").sub(%r{(?:/\**)+\z}, ""))
+    end
+
+    def strings_in(path)
       content = read(path)
       names = [DIRECTIVE_PATTERN, IMPORT_PATTERN, STRING_PATTERN].flat_map { |pattern| content.scan(pattern).flatten }
       listed = content.scan(LIST_PATTERN).flatten.flat_map(&:split) + content.scan(TAG_PATTERN).flatten.flat_map { |arguments| arguments.scan(/:(\w+)/).flatten }
-      (names + listed).uniq.map { |name| self.class.name_of(name.sub(%r{\A~?/?}, "").sub(%r{(?:/\**)+\z}, "")) }
+      (names + listed).uniq
     rescue SystemCallError
       []
     end
