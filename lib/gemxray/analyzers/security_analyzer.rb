@@ -24,6 +24,7 @@ module GemXray
         if (problem = gemfile_parser.lockfile_problem(gems))
           warnings << "#{problem}, so only gems with an exact version in the Gemfile were checked for vulnerabilities"
         end
+        warn_about_unlocked(gemfile_parser.missing_in_lockfile(gems))
 
         known_for = Hash.new do |all, name|
           all[name] = fetcher.fetch(name).reject { |advisory| advisory.identifiers.intersect?(ignored) || only_for_jruby?(advisory) }
@@ -142,6 +143,14 @@ module GemXray
 
         warnings << "the settings skip gems with known vulnerabilities: #{names.join(', ')}; " \
                     "use overrides.<gem>.ignore: [unused] to skip only that check, or [security] to accept the vulnerabilities"
+      end
+
+      def warn_about_unlocked(gems)
+        names = gems.reject { |gem_entry| skipped?(gem_entry) || config.ignored_analyzers(gem_entry.name).include?(:security) }.map(&:name).uniq
+        return if names.empty?
+
+        warnings << "#{File.basename(config.lockfile_path)} lacks gems of the Gemfile, so they were not checked for vulnerabilities: " \
+                    "#{names.join(', ')}; run `bundle install` and scan again"
       end
 
       def security_entries(gems, locked_versions)

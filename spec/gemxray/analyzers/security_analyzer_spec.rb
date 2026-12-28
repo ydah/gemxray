@@ -708,6 +708,24 @@ RSpec.describe GemXray::Analyzers::SecurityAnalyzer do
     end
   end
 
+  it "warns about gems that the lockfile does not know yet" do
+    lock = "GEM\n  specs:\n    rake (13.0.0)\n\nDEPENDENCIES\n  rake\n  wdm\n"
+    warnings = lambda do |gemfile, **options|
+      with_project("Gemfile" => gemfile, "Gemfile.lock" => lock, "advisory-db/gems/x/y.yml" => "") do |dir|
+        analyzer, parser = build_security_analyzer(dir, **options)
+        analyzer.analyze(parser.parse)
+        analyzer.warnings
+      end
+    end
+    # Bundler lists gems for other platforms only among the dependencies.
+    current = %(gem "rake"\ngem "wdm", platforms: :windows\ngem "ox" if ENV["NEVER_SET"]\n)
+
+    expect(warnings.call(current)).to be_empty
+    expect(warnings.call(%(#{current}gem "rack"\ngem "mail"\n), whitelist: ["mail"]))
+      .to eq(["Gemfile.lock lacks gems of the Gemfile, so they were not checked for vulnerabilities: rack; run `bundle install` and scan again"])
+    expect(warnings.call(%(#{current}raise "x"\n))).to be_empty
+  end
+
   it "warns that only exact versions can be checked without a lockfile" do
     with_project({ "Gemfile" => %(gem "rack", "2.0.8"\ngem "rake"\n) }.merge(advisory_db_files(gem_name: "rack"))) do |project_dir|
       analyzer, parser = build_security_analyzer(project_dir)

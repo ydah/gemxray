@@ -215,6 +215,14 @@ module GemXray
       "the lockfile has no gems" if gems.any? && locked_versions.empty?
     end
 
+    # The gems that someone added to the Gemfile without running Bundler. Gems for other platforms have no version in the lockfile, but are listed.
+    # Conditions only count if the Gemfile could be evaluated.
+    def missing_in_lockfile(gems)
+      return [] if !evaluated? || lockfile_problem(gems)
+
+      gems.reject { |gem_entry| locked_versions.key?(gem_entry.name) || lockfile_parser.dependencies.key?(gem_entry.name) }
+    end
+
     # The locked gems that are only installed because others depend on them.
     def dependency_entries(gems)
       locked_versions.except(*gems.map(&:name)).map { |name, version| GemEntry.new(name: name, version: version.to_s) }
