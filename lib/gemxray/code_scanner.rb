@@ -56,6 +56,7 @@ module GemXray
       "rackup" => ["config.ru", //],
       "rake" => ["{R,r}akefile", //],
       "reek" => [".reek.yml", //],
+      "rspec-github" => ["{.rspec,.rspec_parallel,.github/workflows/*.{yml,yaml}}", /RSpec::Github/],
       "sidekiq-cron" => ["config/schedule.yml", //],
       "sidekiq-scheduler" => ["config/sidekiq.yml", /^\s*:?schedule:/],
       "test-kitchen" => ["{,.}kitchen.yml", //],
@@ -91,6 +92,7 @@ module GemXray
       "anycable-rails" => %w[any_cable],
       "audited" => %w[associated_audits audited has_associated_audits],
       "aws-sdk-s3" => %w[S3],
+      "axe-core-rspec" => %w[be_axe_clean],
       "axlsx_rails" => %w[axlsx],
       "azure-blob" => %w[AzureBlob],
       "azure-storage-blob" => %w[AzureStorage],
@@ -98,6 +100,7 @@ module GemXray
       "bcrypt" => %w[has_secure_password BCrypt],
       "breadcrumbs_on_rails" => %w[add_breadcrumb render_breadcrumbs],
       "capybara" => ["driven_by", "RSpec.feature", "type: :feature", "type: :system"],
+      "capybara-playwright-driver" => %w[:playwright],
       "carrierwave" => %w[mount_uploader mount_uploaders],
       "caxlsx_rails" => %w[axlsx],
       "charlock_holmes" => %w[detect_encoding],
@@ -195,6 +198,7 @@ module GemXray
       "uglifier" => %w[uglifier],
       "unidecoder" => %w[to_ascii],
       "validates_timeliness" => %w[timeliness],
+      "webmock" => %w[stub_request],
       "wicked_pdf" => %w[pdf: :pdf wicked_pdf],
       "will_paginate" => %w[paginate will_paginate],
       "wkhtmltoimage-binary" => %w[IMGKit],
@@ -219,10 +223,10 @@ module GemXray
       ".scss" => %w[sass-rails sassc-rails],
       ".shaper" => %w[csv_shaper]
     }.freeze
-    # "activate :blog" is for middleman-blog, and "provider :github" is for omniauth-github.
+    # "activate :blog" is for middleman-blog, "provider :github" is for omniauth-github, and "hook_into :webmock" is for webmock.
     EXTENSION_PREFIXES = {
-      "activate" => "middleman-", "omniauth" => "omniauth-", "plugin" => "puma-plugin-", "provider" => "omniauth-",
-      "session_store" => ""
+      "activate" => "middleman-", "driven_by" => "", "hook_into" => "", "mock_with" => "", "omniauth" => "omniauth-",
+      "plugin" => "puma-plugin-", "provider" => "omniauth-", "session_store" => ""
     }.freeze
     EXTENSION_PATTERN = /\b(#{EXTENSION_PREFIXES.keys.join('|')})[\s(]+:(\w+)/.freeze
     # "connection.request :retry" is for faraday-retry.
@@ -230,7 +234,7 @@ module GemXray
     # Older versions of Faraday load the library itself: "connection.adapter :excon".
     FARADAY_ADAPTER_PATTERN = /\.adapter[ (]+:(\w+)/.freeze
     # config.active_job.queue_adapter = :sneakers
-    SETTING_PATTERN = /\.\w*(?:adapter|backend|compressor|delivery_method|driver|engine|parser|store) *= *:(\w+)/.freeze
+    SETTING_PATTERN = /\.\w*(?:adapter|backend|compressor|delivery_method|driver|engine|framework|parser|store) *= *:(\w+)/.freeze
     # establish_connection(adapter: "sqlite3"), Savon.client(adapter: :excon)
     ADAPTER_PATTERN = /\badapter["']?(?::|\s*=>)\s*(?:["'](\w+)["']|:(\w+))/.freeze
     # DATABASE_URL=postgres://localhost/app

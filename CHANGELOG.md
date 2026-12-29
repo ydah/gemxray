@@ -38,6 +38,7 @@
 - `unused` no longer reports `sass-rails` in Rails applications without Sass files, because it also compresses the CSS in production. The same goes for other gems that load a dependency such as `sassc-rails` with `require "sassc/rails"`.
 - `unused` recognizes `mini_racer` in `ExecJS.runtime = ExecJS::Runtimes::MiniRacer`, `omniauth` in `request.env["omniauth.auth"]`, `colorize` in `"text".red`, and `eventmachine` in `EM.run`.
 - `unused` recognizes `devise-argon2`, `devise-encryptable`, `devise_ldap_authenticatable`, `devise_zxcvbn`, and four other extensions by their modules, as in `devise :database_authenticatable, :argon2`.
+- `unused` recognizes gems for tests in `config.hook_into :webmock`, `config.mock_with :rr`, `driven_by :cuprite`, and `--format RSpec::Github::Formatter`, and by the methods `stub_request` and `be_axe_clean`.
 - `unused` recognizes the drivers behind `Sequel.sqlite("app.db")`, `Sequel.postgres`, and similar methods.
 - `unused` tells if a dependency of another gem installs the unused gem, too, so that you know that nothing gets lost with the entry.
 - `unused` no longer reports `rake-compiler` in gems with an extension in Rust, whose `Rakefile` uses `RbSys::ExtensionTask`.

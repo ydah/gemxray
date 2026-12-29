@@ -445,6 +445,8 @@ RSpec.describe GemXray::CodeScanner do
         "config/puma.rb" => "plugin :statsd\n# plugin :heroku\n",
         "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\nputs 'sent'.green\nEM.run { poll }\n",
         "spec/features/login_spec.rb" => "describe 'Login', type: :feature do\nend\n",
+        "spec/support/vcr.rb" => "VCR.configure do |config|\n  config.hook_into :webmock\nend\n# config.mock_with :flexmock\nconfig.mock_framework = :rr\n",
+        "test/application_system_test_case.rb" => "driven_by :cuprite, screen_size: [1200, 800]\n",
         "config/newrelic.yml" => "common:\n  app_name: shop\n",
         "app/assets/javascripts/list.jst.eco" => "<%= @name %>\n",
         "app/assets/javascripts/uploader.es6" => "class Uploader {}\n",
@@ -453,7 +455,7 @@ RSpec.describe GemXray::CodeScanner do
         "config/initializers/pdf.rb" => "WickedPdf.configure { |config| config.enable_local_file_access = true }\n",
         "bin/delayed_job" => "Delayed::Command.new(ARGV).daemonize\n",
         ".circleci/config.yml" => "run: rspecq --build 1 spec\n",
-        ".rspec_parallel" => "--format RspecJunitFormatter --out tmp/rspec.xml\n"
+        ".rspec_parallel" => "--format RspecJunitFormatter --out tmp/rspec.xml\n--format RSpec::Github::Formatter\n"
       ) do |dir|
         snapshot = described_class.new(build_config(dir)).scan
         used = %w[
@@ -465,11 +467,11 @@ RSpec.describe GemXray::CodeScanner do
           amoeba state_machines-activerecord positioning devise-two-factor gon ransack activerecord-import formtastic
           record_tag_helper route_translator rspec-its rspec-collection_matchers rspec-parameterized rspec-activemodel-mocks
           minima jekyll-feed middleman-blog middleman-favicon-maker mini_racer omniauth colorize eventmachine
-          devise-argon2 devise_zxcvbn
+          devise-argon2 devise_zxcvbn webmock cuprite rspec-github rr
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[devise-encryptable coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku omniauth-github trilogy rouge].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[devise-encryptable flexmock coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku omniauth-github trilogy rouge].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 
