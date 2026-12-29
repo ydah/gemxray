@@ -43,6 +43,7 @@
 - `unused` no longer reports gems that extend the command `gem`, such as `gem-release`, as `danger`, so `clean --auto-fix` keeps them.
 - `unused` no longer reports the clients that `httpi` (part of `savon` 2) picks by itself, such as `excon`, or the databases of `geocoder`, such as `maxminddb`, as `danger`.
 - `unused` no longer reports `kramdown-parser-gfm`, or gems that show the notifications of `guard`, such as `terminal-notifier-guard`, as `danger`.
+- `missing` reports a gem that your application requires, but that is only there because another gem installs it, such as `faraday` through `octokit`. The finding is an `info`, so `scan --ci` does not fail because of it by default. Projects with a gemspec are left out.
 - `redundant` reports an entry that loads a certain file, such as `gem "activesupport", require: "active_support/all"`, as `info` and says so, because code can depend on that file without a trace.
 - `unused` recognizes `mdl`, `rufo`, `syntax_tree`, and `github_changelog_generator` by their configuration files, `rexical` by files such as `lib/lexer.rex`, and `redcarpet` by `--markup markdown` in `.yardopts`.
 - `unused` recognizes gems for tests in `config.hook_into :webmock`, `config.mock_with :rr`, `driven_by :cuprite`, and `--format RSpec::Github::Formatter`, and by the methods `stub_request` and `be_axe_clean`.

@@ -486,6 +486,38 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     end
   end
 
+  describe "gems that only another gem installs" do
+    def scan(code, gemfile: %(gem "octokit"\n), files: {})
+      stub_installed_gems("faraday" => { "faraday.rb" => "module Faraday\nend\n", "faraday/adapter.rb" => "" }, "octokit" => { "octokit.rb" => "module Octokit\nend\n" },
+                          "octokit-core" => { "octokit/core.rb" => "" }, "redis-client" => { "redis_client.rb" => "" })
+      lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    faraday (1.0.0)\n    json (2.0.0)\n    octokit (1.0.0)\n      faraday\n      json\n      octokit-core\n      " \
+             "rack\n    octokit-core (1.0.0)\n      redis-client\n    rack (1.0.0)\n    redis-client (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  octokit\n"
+      with_project({ "Gemfile" => gemfile, "Gemfile.lock" => lock, "lib/client.rb" => code }.merge(files)) do |dir|
+        GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results
+      end
+    end
+
+    it "suggests to list them if the code requires them" do
+      results = scan(%(require "faraday"\nrequire "redis_client"\n))
+
+      expect(results.map { |result| [result.gem_name, result.severity] }).to eq([["faraday", :info], ["redis-client", :info]])
+      expect(results.map { |result| result.reasons.first.detail }).to eq(
+        ['lib/client.rb requires "faraday", which the Gemfile does not list (installed through octokit -> faraday)',
+         'lib/client.rb requires "redis_client", which the Gemfile does not list (installed through octokit -> octokit-core -> redis-client)']
+      )
+      expect(results.first.suggestion).to eq('Consider adding gem "faraday" to Gemfile, so that your code still works if octokit no longer needs it')
+      expect(scan(%(require "faraday/adapter"\n)).map(&:gem_name)).to eq(["faraday"])
+    end
+
+    it "accepts gems that are listed, optional, or part of what the Gemfile lists, and files of the project" do
+      expect(scan(%(require "octokit/core"\nrequire "json"\nrequire "rack"\nrequire "faraday/unknown"\nFaraday.new\n))).to be_empty
+      expect(scan(%(require "faraday"\n), gemfile: %(gem "octokit"\ngem "faraday"\n))).to be_empty
+      expect(scan(%(begin\n  require "faraday"\nrescue LoadError\nend\n))).to be_empty
+      expect(scan(%(require "faraday"\n), files: { "app/faraday.rb" => "" })).to be_empty
+      expect(scan(%(#!/usr/bin/env ruby\nrequire "faraday"\n))).to be_empty
+    end
+  end
+
   describe "gems that production does not load" do
     let(:gemfile) { %(gem "rack"\ngem "cloud-disk"\ngem "cloud-queue", group: :test\ngroup(:development, :test) { gem "fetcher" }\n) }
 

@@ -11,7 +11,7 @@ All nine analyzers run by default. Choose some with `--only` or `--except`, or [
 | [`unused`](#unused) | Nothing in the project refers to the gem | danger, warning, info | Yes |
 | [`redundant`](#redundant) | Another gem in the Gemfile installs it | warning, info | Yes |
 | [`version`](#version) | Ruby or Rails already includes it | warning | Yes |
-| [`missing`](#missing) | Your code needs a gem that the lockfile lacks, or that production does not load | warning | No |
+| [`missing`](#missing) | Your code needs a gem that the lockfile lacks, that production does not load, or that only another gem installs | warning, info | No |
 | [`security`](#security) | The locked version, or your version of Ruby or Bundler, has a known vulnerability, or Ruby or Rails no longer gets security fixes | danger, warning, info | No |
 | [`license`](#license) | The license is unknown or not allowed | danger, warning | No |
 | [`deprecated`](#deprecated) | The version was yanked or the gem is deprecated | danger, warning | No |
@@ -150,7 +150,17 @@ gemxray looks for the constants of a gem and for calls such as `has_ancestry`, i
 
 For this, gemxray reads the Ruby files in `app` and `config/initializers`, as well as `config/application.rb`, `config/environments/production.rb`, and `config/puma.rb`. If there is no `app`, it reads `lib` instead. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, tests, and directories such as `previews`, `seeds`, and `tasks`. It also skips projects with a gemspec.
 
-**Severity.** `warning`.
+The last kind of finding is about code that works, but only by chance: it requires a gem that the Gemfile does not list, and another gem happens to install it. An update of that other gem can take it away.
+
+```text
+[INFO] faraday (missing)
+  └─ lib/client.rb requires "faraday", which the Gemfile does not list (installed through octokit -> faraday)
+  → Consider adding gem "faraday" to Gemfile (bundle add faraday), so that your code still works if octokit no longer needs it
+```
+
+gemxray does not report parts of Rails, i18n, and rack, gems that ship with Ruby and need no entry, or gems whose names start like that of a gem in the Gemfile, such as `rspec-core` next to `rspec`. It also skips projects with a gemspec.
+
+**Severity.** `warning`, or `info` if another gem installs the gem.
 
 **What to do.** Add the gem to your Gemfile, or move it out of the group. This analyzer needs a lockfile, and prints a warning without one.
 

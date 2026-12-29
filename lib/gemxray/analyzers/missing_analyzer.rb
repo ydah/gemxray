@@ -23,6 +23,10 @@ module GemXray
       LIBRARY_CONSTANTS = { "ostruct" => "OpenStruct" }.freeze
       # Code for these tools only runs in projects that have them, so gems do not declare them.
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
+      # Those who use Rails, Sinatra, or another framework can rely on these.
+      FOUNDATIONS = %w[i18n rack].freeze
+      # Gems whose names start with one of these have nothing else in common.
+      COMMON_WORDS = %w[net ruby].freeze
       # The code of a gem that its users get.
       SHIPPED_PATHS = %w[app/ lib/].freeze
       # These files cope with a library that is not there, or are for other projects.
@@ -55,7 +59,7 @@ module GemXray
         # Only "bundle install" is missing for those that someone has just added to the Gemfile.
         added = gemfile_parser.missing_in_lockfile(gems).map(&:name)
         from_bundle = missing_from_bundle(locked.keys + added)
-        from_bundle + missing_for_gems(locked, locked.keys + added + from_bundle.map(&:gem_name)) + in_gemspecs + missing_in_production(gems)
+        from_bundle + missing_for_gems(locked, locked.keys + added + from_bundle.map(&:gem_name)) + in_gemspecs + missing_in_production(gems) + missing_in_gemfile(gems, locked)
       end
 
       private
@@ -187,6 +191,40 @@ module GemXray
         directory = location[%r{\A(.+?)/(?:#{SHIPPED_PATHS.join('|')})}, 1]
         files = directory ? Dir.glob("#{directory}/*.gemspec", base: config.project_root) : []
         files.first if files.one? && gemfile_parser.local?(GemEntry.new(name: File.basename(files.first, ".gemspec")))
+      end
+
+      # The code works as long as another gem happens to install these.
+      def missing_in_gemfile(gems, locked)
+        return [] if Dir.glob("*.gemspec", base: config.project_root).any?
+
+        listed = gems.map(&:name)
+        families = listed.map { |name| family_of(name) } - COMMON_WORDS
+        frameworks = listed.intersect?(UpgradeLimits::RAILS_GEMS) ? UpgradeLimits::RAILS_GEMS : []
+        others = missing_among(locked.keys, listed + default_gems + TOOLS + FOUNDATIONS + frameworks).reject { |name| families.include?(family_of(name)) }
+        others.filter_map do |name|
+          libraries = [name, name.tr("-", "/"), name.tr("-", "_")].uniq
+          next unless code_snapshot.require_used?(libraries)
+
+          feature, path = code_snapshot.required_feature(libraries, only: ->(file) { !script?(file) }) do |candidate|
+            features(name, locked.fetch(name)).include?(candidate)
+          end
+          chain = path_to(GemEntry.new(name: name), gems) if path
+          next unless chain
+
+          Result.new(
+            gem_name: name,
+            suggestion: "Consider adding gem \"#{name}\" to Gemfile#{add_command(name)}, so that your code still works if #{chain[-2]} no longer needs it",
+            reasons: [Result::Reason.new(
+              type: :missing, severity: :info,
+              detail: "#{path.delete_prefix("#{config.project_root}/")} requires \"#{feature}\", which the Gemfile does not list (installed through #{chain.join(' -> ')})"
+            )]
+          )
+        end
+      end
+
+      # "aws-sdk-s3" and "aws-sdk-core" belong together.
+      def family_of(name)
+        name[/\A[^-_]+/]
       end
 
       # Development and tests load these gems, so the code only fails after it was deployed.
