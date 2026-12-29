@@ -152,6 +152,7 @@ module GemXray
       "jdbc-sqlite3" => %w[sqlite3],
       "jquery-rails" => %w[assert_select_jquery],
       "json_translate" => %w[translates],
+      "ip2location_ruby" => %w[ip2location_lite],
       "kaminari" => [".page ", ".page(", *%w[link_to_next_page next_page page_entries_info paginate paginates_per total_pages without_count]],
       "launchy" => %w[save_and_open_email save_and_open_page save_and_open_screenshot],
       "local_time" => %w[local_date local_relative_time local_time local_time_ago],

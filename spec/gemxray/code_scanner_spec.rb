@@ -436,6 +436,7 @@ RSpec.describe GemXray::CodeScanner do
         "app/controllers/products_controller.rb" => "gon.items = Product.ransack(params[:q]).result\nProduct.import(rows)\nrequest.env['omniauth.auth']\n",
         "app/views/products/edit.html.erb" => "<%= semantic_form_for(@product) { } %>\n<%= div_for(@product) { } %>\n",
         "config/routes.rb" => "localized do\nend\n",
+        "config/initializers/geocoder.rb" => "Geocoder.configure(ip_lookup: :ip2location_lite)\n",
         "config/initializers/assets.rb" => "ExecJS.runtime = ExecJS::Runtimes::MiniRacer\n",
         "spec/models/product_spec.rb" => "its(:name) { is_expected.to eq 1 }\nexpect(a).to have(3).items\nwith_them { }\nlet(:a) { mock_model(User) }\n",
         "spec/support/database.rb" => %(connect(adapter: "sqlite3")\nconnect("adapter" => 'mysql')\nconnect(adapter: name, host: "trilogy")\n),
@@ -467,7 +468,7 @@ RSpec.describe GemXray::CodeScanner do
           amoeba state_machines-activerecord positioning devise-two-factor gon ransack activerecord-import formtastic
           record_tag_helper route_translator rspec-its rspec-collection_matchers rspec-parameterized rspec-activemodel-mocks
           minima jekyll-feed middleman-blog middleman-favicon-maker mini_racer omniauth colorize eventmachine
-          devise-argon2 devise_zxcvbn webmock cuprite rspec-github rr
+          devise-argon2 devise_zxcvbn webmock cuprite rspec-github rr ip2location_ruby
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])

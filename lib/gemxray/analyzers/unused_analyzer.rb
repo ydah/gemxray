@@ -22,6 +22,8 @@ module GemXray
         "activerecord" => %w[mysql2 pg sqlite3 trilogy],
         "capybara" => %w[launchy],
         "execjs" => %w[duktape mini_racer therubyracer therubyrhino],
+        "geocoder" => %w[geoip hive_geoip2 ip2location_ruby maxminddb],
+        "httpi" => %w[curb em-http-request em-synchrony excon http httpclient net-http-persistent],
         "i18n-tasks" => %w[deepl-rb ruby-openai],
         "kramdown" => %w[kramdown-parser-gfm],
         "multi_json" => %w[fast_jsonparser oj yajl-ruby],
