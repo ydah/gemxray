@@ -69,8 +69,8 @@ module GemXray
         use, place = unlisted_require(gem_entry.name) || unlisted_constant(gem_entry.name)
         return (provided_by_others?(use, installed) ? nil : [use, place, use[/\Auses (.+)/, 1]]) if place
 
-        name, path, match = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths, installed) || macro_call(gem_entry, paths, installed)
-        ["uses #{name}", place_of(path, usage: name), match] if name
+        name, path, match, line = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths, installed) || macro_call(gem_entry, paths, installed)
+        ["uses #{name}", place_of(path, usage: name, line: line), match] if name
       end
 
       # "devise :recoverable" in the body of a class. Elsewhere, a word such as "money" can be an attribute.
@@ -80,8 +80,8 @@ module GemXray
         return if name.include?("_") || !gem_metadata_resolver.methods_of(name, version_requirement: metadata_version(gem_entry)).include?(name)
         return if constants_of(installed).any? { |constant| constant.casecmp?(name) }
 
-        path = files_by_first_word(paths).fetch(name, []).find { |file| called_unconditionally?(name, file, :class_calls?) }
-        [name, path] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
+        path, line = first_unconditional_call(name, files_by_first_word(paths).fetch(name, []), :line_in_class)
+        [name, path, nil, line] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
       end
 
       # Reading all files again for each gem takes seconds if a change removes Rails.

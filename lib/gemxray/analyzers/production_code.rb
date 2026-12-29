@@ -30,12 +30,12 @@ module GemXray
         concurrent_filter_map(others) do |gem_entry|
           next if installed.include?(gem_entry.name) || skipped?(gem_entry)
 
-          name, path = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths, installed)
+          name, path, _match, line = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths, installed)
           next unless name
 
           groups = gem_entry.groups.join(" and ")
           build_result(
-            gem_entry: gem_entry, type: :missing, severity: :warning, place: place_of(path, usage: name),
+            gem_entry: gem_entry, type: :missing, severity: :warning, place: place_of(path, usage: name, line: line),
             detail: "#{path.delete_prefix("#{config.project_root}/")} uses #{name}, but the Gemfile has the gem only for #{groups}, so production does not load it",
             suggestion: "Move gem \"#{gem_entry.name}\" out of the group#{'s' if gem_entry.groups.length > 1} #{groups}, or use it only where it is installed"
           )
@@ -73,9 +73,10 @@ module GemXray
         shared = names_in(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name], :methods_of)
         (methods - shared.to_a - deployed_methods(installed).to_a).each do |name|
           # "retry_count" can be a column of a table as well as a method of rspec-retry.
-          search = name.delete("_").include?(gem_entry.name.downcase.delete("-_")) ? :calls? : :clear_calls?
-          path = (paths + views).find { |file| code_snapshot.methods_by_file.fetch(file).include?(name) && called_unconditionally?(name, file, search) }
-          return [name, path] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
+          search = name.delete("_").include?(gem_entry.name.downcase.delete("-_")) ? :line_of_call : :line_of_clear_call
+          files = (paths + views).select { |file| code_snapshot.methods_by_file.fetch(file).include?(name) }
+          path, line = first_unconditional_call(name, files, search)
+          return [name, path, nil, line] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
         end
         nil
       end
@@ -131,18 +132,33 @@ module GemXray
       end
 
       # Only the syntax tree tells a call without a receiver from a variable.
-      def called_unconditionally?(name, path, search = :calls?)
+      # The file and the line.
+      def first_unconditional_call(name, files, search)
+        files.each do |path|
+          line = unconditional_call(name, path, search)
+          return [path, line] if line
+        end
+        nil
+      end
+
+      def unconditional_call(name, path, search)
         content = read(path)
-        return false if content.match?(CONDITION_PATTERN)
+        return if content.match?(CONDITION_PATTERN)
 
         view_code = VIEW_CODE_PATTERNS[File.extname(path)]
         return send(search, Ripper.sexp(content), name) unless view_code
 
-        arguments = /\(|[ \t]+(?!(?:if|unless|and|or)\b)[\w:"'@\[{&*]/ if search == :clear_calls?
-        content.scan(view_code).any? { |(code)| code.match?(/\A[ \t\n=-]*#{name}\b(?![ \t]*=)#{arguments}/) } && !rendered_conditionally?(path)
+        arguments = /\(|[ \t]+(?!(?:if|unless|and|or)\b)[\w:"'@\[{&*]/ if search == :line_of_clear_call
+        call = /\A[ \t\n=-]*(?=#{name}\b(?![ \t]*=)#{arguments})/
+        content.scan(view_code) do |(code)|
+          offset = Regexp.last_match.begin(1)
+          start = code[call]
+          return (content[0, offset + start.length].count("\n") + 1 unless rendered_conditionally?(path)) if start
+        end
+        nil
       rescue ArgumentError
         # An unknown encoding in the magic comment.
-        false
+        nil
       end
 
       # render "shared/toolbar" if Rails.env.development?
@@ -156,21 +172,33 @@ module GemXray
         end.include?(partial)
       end
 
-      def calls?(node, name, kinds = %i[command fcall vcall])
-        node.is_a?(Array) && (call_of?(node, name, kinds) || node.any? { |child| calls?(child, name, kinds) })
+      def line_of_call(node, name, kinds = %i[command fcall vcall])
+        return unless node.is_a?(Array)
+        return node[1][2][0] if call_of?(node, name, kinds)
+
+        first_in(node) { |child| line_of_call(child, name, kinds) }
       end
 
       # With arguments or a block, or in the body of a class. Anything else can be an attribute.
-      def clear_calls?(node, name)
-        calls?(node, name, %i[command fcall]) || class_calls?(node, name)
+      def line_of_clear_call(node, name)
+        line_of_call(node, name, %i[command fcall]) || line_in_class(node, name)
       end
 
       # In the body of a class or module, but not in its methods.
-      def class_calls?(node, name, inside = false)
-        return false if !node.is_a?(Array) || %i[def defs].include?(node[0])
+      def line_in_class(node, name, inside = false)
+        return if !node.is_a?(Array) || %i[def defs].include?(node[0])
+        return node[1][2][0] if inside && call_of?(node, name)
 
         inside ||= %i[class module].include?(node[0])
-        (inside && call_of?(node, name)) || node.any? { |child| class_calls?(child, name, inside) }
+        first_in(node) { |child| line_in_class(child, name, inside) }
+      end
+
+      def first_in(node)
+        node.each do |child|
+          found = yield child
+          return found if found
+        end
+        nil
       end
 
       def call_of?(node, name, kinds = %i[command fcall vcall])

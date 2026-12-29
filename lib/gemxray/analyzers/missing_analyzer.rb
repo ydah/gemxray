@@ -270,7 +270,9 @@ module GemXray
       end
 
       # The first line that names it. Without one, such as when a call spans several lines, the file has to do.
-      def place_of(path, feature: nil, usage: nil)
+      def place_of(path, feature: nil, usage: nil, line: nil)
+        return Result::Location.new(path, line) if line
+
         pattern = feature ? /\b(?:require|autoload)\b.*["']#{Regexp.escape(feature)}["']/ : /(?<!\w)(?<!\w::)#{Regexp.escape(usage)}(?!\w)/
         index = read(path).each_line.find_index { |line| !line.match?(/\A\s*#/) && line.match?(pattern) }
         Result::Location.new(path, index && (index + 1))
