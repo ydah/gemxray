@@ -1,0 +1,151 @@
+# frozen_string_literal: true
+
+require "ripper"
+
+module GemXray
+  module Analyzers
+    # Finds what the code that runs in production needs, although the Gemfile only has it for development and tests.
+    module ProductionCode
+      # Code that runs in production, and the ways in which it can do without a gem.
+      PRODUCTION_PATHS = %w[app/ config/initializers/ config/application.rb config/environments/production.rb config/puma.rb].freeze
+      DEVELOPMENT_PATH = %r{/(?:r?spec|rubocop|tests?|testing|support|factories|fixtures|fakes?|mocks?|seeds?|\w*previews?|generators|tasks|templates|dev|development)
+                            (?:/|\.rb\z)|_(?:spec|test)\.rb\z|/(?:spec|test|rails)_helper\.rb\z}x.freeze
+      CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
+
+      def initialize(**)
+        super
+        @constants_lock = Mutex.new
+      end
+
+      private
+
+      # Development and tests load these gems, so the code only fails after it was deployed.
+      def missing_in_production(gems)
+        deployed, others = gems.partition { |gem_entry| !gem_entry.only_for_development? }
+        installed = dependency_resolver.installed_by(deployed.map(&:name)) | default_gems
+        paths = production_paths
+        uses = constants_in(paths)
+        concurrent_filter_map(others) do |gem_entry|
+          next if installed.include?(gem_entry.name) || skipped?(gem_entry)
+
+          name, path = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths, installed)
+          next unless name
+
+          groups = gem_entry.groups.join(" and ")
+          build_result(
+            gem_entry: gem_entry, type: :missing, severity: :warning, place: place_of(path, usage: name),
+            detail: "#{path.delete_prefix("#{config.project_root}/")} uses #{name}, but the Gemfile has the gem only for #{groups}, so production does not load it",
+            suggestion: "Move gem \"#{gem_entry.name}\" out of the group#{'s' if gem_entry.groups.length > 1} #{groups}, or use it only where it is installed"
+          )
+        end
+      end
+
+      def production_use(gem_entry, uses, installed)
+        own = main_constants_of(gem_entry).to_set
+        namespaces = own.map { |name| name[/\A\w+/] }.uniq & uses.keys
+        return if namespaces.empty?
+
+        # carrierwave-aws adds to classes of carrierwave.
+        shared = constants_of(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name])
+        namespaces.each do |namespace|
+          # Several gems share a namespace such as Aws, so the longest name decides: Aws::SQS
+          matches = uses.fetch(namespace).filter_map do |use|
+            match = prefixes_of(use.first).find { |prefix| own.include?(prefix) }
+            [match, use] if match && !shared.include?(match)
+          end
+          match, use = matches.sort_by.with_index { |(match, _use), index| [-match.length, index] }.find do |match, (_constant, path)|
+            used_unconditionally?(namespace, path) && !deployed_constants(installed).include?(match)
+          end
+          return [*use, match] if use && !defined_in_project?(namespace)
+        end
+        nil
+      end
+
+      # Calls such as "has_ancestry" and "acts_as_list scope: :list" in a class.
+      def production_call(gem_entry, paths, installed)
+        methods = gem_metadata_resolver.characteristic_methods_for(gem_entry.name, version_requirement: metadata_version(gem_entry))
+        methods = methods.select { |name| code_snapshot.method_names.include?(name) }
+        return if methods.empty?
+
+        # sidekiq-unique-jobs adds to methods of sidekiq.
+        shared = names_in(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name], :methods_of)
+        (methods - shared.to_a - deployed_methods(installed).to_a).each do |name|
+          path = paths.find { |file| code_snapshot.methods_by_file.fetch(file).include?(name) && called_unconditionally?(name, file) }
+          return [name, path] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
+        end
+        nil
+      end
+
+      def production_paths
+        directories = (File.directory?("#{config.project_root}/app") ? PRODUCTION_PATHS : ["lib/"]).map { |path| "#{config.project_root}/#{path}" }
+        code_snapshot.constants_by_file.keys.select do |path|
+          path.start_with?(*directories) && path.end_with?(".rb") && !path.delete_prefix(config.project_root).match?(DEVELOPMENT_PATH)
+        end
+      end
+
+      # Maps each namespace to its constants and the files that use them: "Aws" => [["Aws::SQS", "app/models/queue.rb"]]
+      def constants_in(paths)
+        paths.flat_map { |path| code_snapshot.constants_by_file.fetch(path).map { |constant| [constant, path] } }
+             .group_by { |constant, _path| constant[/\A\w+/] }
+      end
+
+      # "A::B::C" => ["A::B::C", "A::B", "A"]
+      def prefixes_of(name, separator = "::")
+        parts = name.split(separator)
+        parts.length.downto(1).map { |length| parts.first(length).join(separator) }
+      end
+
+      def deployed_constants(installed)
+        @constants_lock.synchronize { (@deployed_constants ||= {})[installed] ||= constants_of(installed) }
+      end
+
+      def deployed_methods(installed)
+        @constants_lock.synchronize { (@deployed_methods ||= {})[installed] ||= names_in(installed, :methods_of) }
+      end
+
+      def constants_of(gem_names)
+        names_in(gem_names, :constant_candidates_for)
+      end
+
+      def names_in(gem_names, kind)
+        # Default gems that the lockfile lacks would be looked up on RubyGems.
+        locked = gemfile_parser.locked_versions.slice(*gem_names)
+        concurrent_filter_map(locked.to_a) do |name, version|
+          gem_metadata_resolver.public_send(kind, name, version_requirement: version.to_s)
+        end.flatten(1).to_set
+      end
+
+      # The name can also be a part of a string.
+      def used_unconditionally?(name, path)
+        !read(path).match?(CONDITION_PATTERN) && CodeScanner.tokens(path).any? { |token| token[1..2] == [:on_const, name] }
+      end
+
+      # Only the syntax tree tells a call without a receiver from a variable.
+      def called_unconditionally?(name, path)
+        content = read(path)
+        !content.match?(CONDITION_PATTERN) && calls?(Ripper.sexp(content), name)
+      rescue ArgumentError
+        # An unknown encoding in the magic comment.
+        false
+      end
+
+      def calls?(node, name)
+        return false unless node.is_a?(Array)
+
+        (%i[command fcall vcall].include?(node[0]) && node[1].is_a?(Array) && node[1][0..1] == [:@ident, name]) ||
+          node.any? { |child| calls?(child, name) }
+      end
+
+      def defined_in_project?(name)
+        definition = /\b(?:class|module)[ \t]+(?:\w+::)*#{name}\b|\b#{name}[ \t]*=(?![=~>])/
+        code_snapshot.constants_by_file.any? do |file, constants|
+          # The initializer of a gem usually has the name of the gem.
+          next true if File.basename(file, ".rb").delete("_").casecmp?(name) && !file.include?("/config/")
+
+          # Opening thousands of files takes much longer than looking at the constants that the scan has found in them.
+          constants.any? { |constant| constant.include?(name) } && read(file).match?(definition)
+        end
+      end
+    end
+  end
+end
