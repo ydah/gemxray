@@ -432,7 +432,7 @@ RSpec.describe GemXray::CodeScanner do
         "config/initializers/session_store.rb" => "config.session_store(\n  :redis_session_store,\n  key: 1\n)\n",
         "test/user_test.rb" => "Socket.stubs(:gethostname)\n'é'.to_ascii\n",
         "app/models/crop.rb" => "has_one_time_password\ntranslates :name\nPlanting.median(:lifespan)\nsafely { sync }\nrespond_with(@crops)\n",
-        "app/models/product.rb" => "paginates_per 5\namoeba { enable }\nstate_machine :state do\nend\npositioned on: :list\ndevise :two_factor_authenticatable\n",
+        "app/models/product.rb" => "paginates_per 5\namoeba { enable }\nstate_machine :state do\nend\npositioned on: :list\ndevise :two_factor_authenticatable, :argon2,\n  :zxcvbnable\n",
         "app/controllers/products_controller.rb" => "gon.items = Product.ransack(params[:q]).result\nProduct.import(rows)\nrequest.env['omniauth.auth']\n",
         "app/views/products/edit.html.erb" => "<%= semantic_form_for(@product) { } %>\n<%= div_for(@product) { } %>\n",
         "config/routes.rb" => "localized do\nend\n",
@@ -465,10 +465,11 @@ RSpec.describe GemXray::CodeScanner do
           amoeba state_machines-activerecord positioning devise-two-factor gon ransack activerecord-import formtastic
           record_tag_helper route_translator rspec-its rspec-collection_matchers rspec-parameterized rspec-activemodel-mocks
           minima jekyll-feed middleman-blog middleman-favicon-maker mini_racer omniauth colorize eventmachine
+          devise-argon2 devise_zxcvbn
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku omniauth-github trilogy rouge].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[devise-encryptable coffee-rails unused_tool mini_magick jekyll-gist middleman-syntax puma-plugin-heroku omniauth-github trilogy rouge].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 
