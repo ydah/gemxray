@@ -166,7 +166,8 @@ RSpec.describe GemXray::ChangedGems do
 
         unused = %w[gone dead].map { |name| GemXray::Result.new(gem_name: name, reasons: [GemXray::Result::Reason.new(type: :unused, detail: "unused", severity: :danger)]) }
         missing = %w[lib/user.rb lib/old.rb].map do |path|
-          GemXray::Result.new(gem_name: path, gemfile_line: 5, reasons: [GemXray::Result::Reason.new(type: :missing, detail: "#{path} uses Tool", severity: :warning)])
+          place = GemXray::Result::Location.new("#{project}/#{path}", 1)
+          GemXray::Result.new(gem_name: path, gemfile_line: 5, reasons: [GemXray::Result::Reason.new(type: :missing, detail: "#{path} uses Tool", severity: :warning, place: place)])
         end
 
         changed = changed_since(project, "HEAD")

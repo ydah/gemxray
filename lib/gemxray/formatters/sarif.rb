@@ -70,7 +70,7 @@ module GemXray
           ruleId: rule_id(type),
           level: LEVELS.fetch(severity_of(result, reasons)),
           message: { text: message(result, reasons.map(&:detail)) },
-          locations: [location(result)],
+          locations: [location(result, reasons)],
           partialFingerprints: { primaryLocationLineHash: fingerprint(result.gem_name, type, reasons) }
         }
       end
@@ -88,8 +88,8 @@ module GemXray
       end
 
       # Results without a location are not shown, so gems outside the Gemfile are reported on its first line.
-      def location(result)
-        path, line, end_line = Github.place_of(result, @gemfile_path)
+      def location(result, reasons)
+        path, line, end_line = Github.place_of(result, @gemfile_path, reasons)
         region = { startLine: line || 1, endLine: end_line || 1 }
         { physicalLocation: { artifactLocation: { uri: URI::DEFAULT_PARSER.escape(path) }, region: region } }
       end

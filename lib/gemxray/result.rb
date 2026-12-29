@@ -9,7 +9,8 @@ module GemXray
     # "Review chronic and consider a maintained alternative"
     GENERAL_ADVICE_PATTERN = /\balternative\b/.freeze
 
-    Reason = Struct.new(:type, :detail, :severity, :cvss, keyword_init: true) do
+    # +place+ is the Location of the code that the finding is about, if there is one.
+    Reason = Struct.new(:type, :detail, :severity, :cvss, :place, keyword_init: true) do
       def advisories
         detail.scan(/\b(?:CVE|GHSA|OSVDB)-[\w-]+/)
       end
@@ -19,11 +20,11 @@ module GemXray
       end
 
       def to_h
-        { type: type.to_s, detail: detail, cvss: cvss }.compact
+        { type: type.to_s, detail: detail, cvss: cvss, path: place&.path, line: place&.line }.compact
       end
     end
 
-    # An entry in the Gemfile or in a file that it evaluates. A gem can be declared more than once.
+    # An entry in the Gemfile or in a file that it evaluates, or a line of the code. A gem can be declared more than once.
     Location = Struct.new(:path, :line, :end_line) do
       def to_s
         "#{GemXray.display_path(path || 'Gemfile')}:#{line}"
@@ -61,8 +62,8 @@ module GemXray
       @severity = severity || infer_severity
     end
 
-    def add_reason(type:, detail:, severity:, cvss: nil)
-      reasons << Reason.new(type: type.to_sym, detail: detail, severity: severity.to_sym, cvss: cvss)
+    def add_reason(type:, detail:, severity:, cvss: nil, place: nil)
+      reasons << Reason.new(type: type.to_sym, detail: detail, severity: severity.to_sym, cvss: cvss, place: place)
       self.severity = infer_severity
       self
     end
@@ -72,7 +73,7 @@ module GemXray
       @hints = SEVERITIES.fetch(other.severity) < SEVERITIES.fetch(severity) ? other.hints | hints : hints | other.hints
       # A gem can be in the Gemfile more than once.
       (other.reasons - reasons).each do |reason|
-        add_reason(type: reason.type, detail: reason.detail, severity: reason.severity, cvss: reason.cvss)
+        add_reason(type: reason.type, detail: reason.detail, severity: reason.severity, cvss: reason.cvss, place: reason.place)
       end
       @reasons = reasons.sort_by.with_index { |reason, index| [SEVERITIES.fetch(reason.severity), index] }
       @locations |= other.locations

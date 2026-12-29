@@ -57,7 +57,7 @@ $ gemxray scan --only security --format json
 }
 ```
 
-`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. For a vulnerability of Ruby itself, they name the file that sets its version, such as `.ruby-version`. `gemfile_locations` lists all entries of a gem that is declared more than once, and the last line of each. `cvss` is only there if the vulnerability has a score. `warnings` repeats what was printed to standard error.
+`gemfile_path` and `gemfile_line` are `null` for a gem that is not in the Gemfile. For a vulnerability of Ruby itself, they name the file that sets its version, such as `.ruby-version`. `gemfile_locations` lists all entries of a gem that is declared more than once, and the last line of each. `cvss` is only there if the vulnerability has a score. A reason of the type `missing` has the `path` and, if known, the `line` of the code that needs the gem. `warnings` repeats what was printed to standard error.
 
 To list the names of all gems that need action:
 
@@ -87,7 +87,7 @@ $ gemxray scan --only security --format json | jq -r '.results[].reasons[] | sel
 
 ## GitHub annotations
 
-`--format github` prints one [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per finding. GitHub shows it on the line of the Gemfile. In GitHub Actions, gemxray also adds a table with all findings to the [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary).
+`--format github` prints one [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per finding. GitHub shows it on the line of the Gemfile, or on the line of the code that needs a `missing` gem if the Gemfile does not have it. In GitHub Actions, gemxray also adds a table with all findings to the [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary).
 
 ```text
 ::error file=Gemfile,line=12,endLine=12,title=rrule (unused)::no require or constant reference was found in the scanned code%0AConsider removing this entry from Gemfile
@@ -97,7 +97,7 @@ $ gemxray scan --only security --format json | jq -r '.results[].reasons[] | sel
 
 ## SARIF
 
-`--format sarif` prints the findings in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html), a format that many tools can import. Findings about a gem that is not in the Gemfile are reported on its first line.
+`--format sarif` prints the findings in [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html), a format that many tools can import. Findings about a gem that is not in the Gemfile are reported on its first line, or on the line of the code that needs a `missing` gem.
 
 [GitHub code scanning](../ci/#github-code-scanning) shows how to upload the report.
 

@@ -70,10 +70,10 @@ module GemXray
         missing_among(separate_gems, installed).filter_map do |name|
           state = dropped?(name) || name == "cgi" ? no_longer_included : "which Ruby #{ruby_version} only bundles as a gem"
           feature, path = required_library(name, only: ->(file) { !script?(file) })
-          next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
+          next build_missing_result(name, place_of(path, feature: feature), "requires \"#{feature}\", #{state}") if feature
 
           usage, path = library_call(name)
-          build_missing_result(name, path, "uses #{usage}, #{state}", required: false) if usage
+          build_missing_result(name, place_of(path, usage: usage), "uses #{usage}, #{state}", required: false) if usage
         end
       end
 
@@ -141,7 +141,7 @@ module GemXray
           next unless path
 
           problem = feature ? "requires \"#{feature}\"" : "uses #{usage}"
-          build_missing_result(name, path, "#{problem}, which Ruby #{ruby_version} does not include", lacking: "#{gemspec.file} does not declare", required: !feature.nil?)
+          build_missing_result(name, place_of(path, feature: feature, usage: usage), "#{problem}, which Ruby #{ruby_version} does not include", lacking: "#{gemspec.file} does not declare", required: !feature.nil?)
         end
       end
 
@@ -165,7 +165,7 @@ module GemXray
 
           own = features(name, version)
           feature, path = requires.find { |required, _file| own.include?(required) && !provided.include?(required) }
-          build_missing_result(name, path, "requires \"#{feature}\", which only the Gemfile installs", lacking: "#{gemspec.file} does not declare") if feature
+          build_missing_result(name, place_of(path, feature: feature), "requires \"#{feature}\", which only the Gemfile installs", lacking: "#{gemspec.file} does not declare") if feature
         end
       end
 
@@ -203,20 +203,20 @@ module GemXray
         frameworks = listed.intersect?(UpgradeLimits::RAILS_GEMS) ? UpgradeLimits::RAILS_GEMS + dependency_resolver.dependencies_of("activesupport") : []
         others = missing_among(locked.keys, listed + default_gems + TOOLS + FOUNDATIONS + frameworks).reject { |name| families.include?(family_of(name)) }
         others.filter_map do |name|
-          use, path = unlisted_require(name, locked.fetch(name)) || unlisted_constant(name)
-          chain = path_to(GemEntry.new(name: name), gems) if path
+          use, place = unlisted_require(name, locked.fetch(name)) || unlisted_constant(name)
+          chain = path_to(GemEntry.new(name: name), gems) if place
           next unless chain
 
           # Production does not need what only a gem for tests installs.
           parent = gems.find { |gem_entry| gem_entry.name == chain.first }
           groups = parent.only_for_development? ? parent.groups : []
-          place = groups.any? ? "the group#{'s' if groups.length > 1} #{groups.join(' and ')} in Gemfile" : "Gemfile"
+          target = groups.any? ? "the group#{'s' if groups.length > 1} #{groups.join(' and ')} in Gemfile" : "Gemfile"
           Result.new(
             gem_name: name,
-            suggestion: "Consider adding gem \"#{name}\" to #{place}#{add_command(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it",
+            suggestion: "Consider adding gem \"#{name}\" to #{target}#{add_command(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it",
             reasons: [Result::Reason.new(
-              type: :missing, severity: :info,
-              detail: "#{path.delete_prefix("#{config.project_root}/")} #{use}, which the Gemfile does not list (installed through #{chain.join(' -> ')})"
+              type: :missing, severity: :info, place: place,
+              detail: "#{place.path.delete_prefix("#{config.project_root}/")} #{use}, which the Gemfile does not list (installed through #{chain.join(' -> ')})"
             )]
           )
         end
@@ -229,7 +229,7 @@ module GemXray
         feature, path = code_snapshot.required_feature(libraries, only: ->(file) { !script?(file) && !in_nested_project?(file) }) do |candidate|
           features(name, version).include?(candidate)
         end
-        ["requires \"#{feature}\"", path] if feature
+        ["requires \"#{feature}\"", place_of(path, feature: feature)] if feature
       end
 
       # Only constants with the name of the gem, such as Faraday, because nobody has to inspect or download the gem for these.
@@ -241,7 +241,7 @@ module GemXray
           constant = code_snapshot.constants_by_file.fetch(path).map { |candidate| candidate[/\A\w+/].to_s }.find { |candidate| candidate.casecmp?(key) }
           next unless constant && used_unconditionally?(constant, path) && !in_nested_project?(path)
 
-          return defined_in_project?(constant) ? nil : ["uses #{constant}", path]
+          return defined_in_project?(constant) ? nil : ["uses #{constant}", place_of(path, usage: constant)]
         end
         nil
       end
@@ -274,7 +274,7 @@ module GemXray
 
           groups = gem_entry.groups.join(" and ")
           build_result(
-            gem_entry: gem_entry, type: :missing, severity: :warning,
+            gem_entry: gem_entry, type: :missing, severity: :warning, place: place_of(path, usage: name),
             detail: "#{path.delete_prefix("#{config.project_root}/")} uses #{name}, but the Gemfile has the gem only for #{groups}, so production does not load it",
             suggestion: "Move gem \"#{gem_entry.name}\" out of the group#{'s' if gem_entry.groups.length > 1} #{groups}, or use it only where it is installed"
           )
@@ -471,7 +471,15 @@ module GemXray
         (Dir.glob("#{config.project_root}/config/application.rb") + code_snapshot.files).any? { |path| read(path).include?("Bundler.require") }
       end
 
-      def build_missing_result(name, path, problem, lacking: "#{File.basename(config.lockfile_path)} does not contain", required: true)
+      # The first line that names it. Without one, such as when a call spans several lines, the file has to do.
+      def place_of(path, feature: nil, usage: nil)
+        pattern = feature ? /\b(?:require|autoload)\b.*["']#{Regexp.escape(feature)}["']/ : /(?<!\w)(?<!\w::)#{Regexp.escape(usage)}(?!\w)/
+        index = read(path).each_line.find_index { |line| !line.match?(/\A\s*#/) && line.match?(pattern) }
+        Result::Location.new(path, index && (index + 1))
+      end
+
+      def build_missing_result(name, place, problem, lacking: "#{File.basename(config.lockfile_path)} does not contain", required: true)
+        path = place.path
         location = path.delete_prefix("#{config.project_root}/")
         detail = "#{location} #{problem} and #{lacking}"
         suggestion = "Consider adding gem \"#{name}\" to Gemfile#{add_command(name)}"
@@ -487,7 +495,7 @@ module GemXray
         Result.new(
           gem_name: name,
           suggestion: suggestion,
-          reasons: [Result::Reason.new(type: :missing, detail: detail, severity: :warning)]
+          reasons: [Result::Reason.new(type: :missing, detail: detail, severity: :warning, place: place)]
         )
       end
     end

@@ -30,6 +30,16 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(result.suggestion).to include("adding gem \"csv\"")
   end
 
+  it "knows the line of the code" do
+    lines = lambda do |code, path = "a.rb"|
+      scan({ path => code }).map { |result| [File.basename(result.reasons.first.place.path), result.reasons.first.place.line] }
+    end
+
+    expect(lines.call(%(# csv: require "csv"\nclass CsvFile\nend\nrequire "csv"\n))).to eq([["a.rb", 4]])
+    expect(lines.call(%(CSVFile.parse\nMy::CSV.parse\n  ::CSV.parse(data)\n))).to eq([["a.rb", 3]])
+    expect(lines.call("%p\n  = CSV.parse(data)\n", "a.html.haml")).to eq([["a.html.haml", 2]])
+  end
+
   it "needs a lockfile that fits the Gemfile, even if both have no gems" do
     code = { "a.rb" => %(require "csv"\n) }
     empty = "GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n"

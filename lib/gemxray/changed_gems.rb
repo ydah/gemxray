@@ -89,7 +89,7 @@ module GemXray
       installed_before = DependencyResolver.new(before.dependency_tree).installed_by(names)
       results.select do |result|
         reason = result.reasons.find { |item| item.type == :missing }
-        reason && (reason.detail.start_with?(*code) || installed_before.include?(result.gem_name))
+        reason && (code.include?(reason.place&.path) || installed_before.include?(result.gem_name))
       end
     end
 
@@ -97,12 +97,11 @@ module GemXray
       (changed_files("A") + untracked_files).include?("#{directory_in_repository}#{config.gemfile_path.delete_prefix("#{config.project_root}/")}")
     end
 
-    # In the way in which findings name them: with a path from the project, or an absolute one outside of it.
     def changed_code
       root = Pathname(config.project_root)
       top = Pathname(directory_in_repository)
       (changed_files("AM") + untracked_files).map do |name|
-        "#{File.expand_path(Pathname(name).relative_path_from(top), root).delete_prefix("#{root}/")} "
+        File.expand_path(Pathname(name).relative_path_from(top), root)
       end
     end
 

@@ -215,7 +215,7 @@ module GemXray
         gemfile_parser.resolved_version(gem_entry.name) || exact_version(gem_entry.version)
       end
 
-      def build_result(gem_entry:, type:, severity:, detail:, cvss: nil, **attributes)
+      def build_result(gem_entry:, type:, severity:, detail:, cvss: nil, place: nil, **attributes)
         Result.new(
           gem_name: gem_entry.name,
           gemfile_line: gem_entry.line_number,
@@ -223,7 +223,7 @@ module GemXray
           gemfile_path: gem_entry.gemfile_path,
           untaken_lines: gem_entry.untaken_lines,
           gemfile_group: gem_entry.gemfile_group,
-          reasons: [Result::Reason.new(type: type, detail: detail, severity: severity, cvss: cvss)],
+          reasons: [Result::Reason.new(type: type, detail: detail, severity: severity, cvss: cvss, place: place)],
           severity: severity,
           **attributes
         )

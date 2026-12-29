@@ -2,7 +2,7 @@
 
 module GemXray
   module Formatters
-    # GitHub Actions workflow commands, which show findings as annotations on the Gemfile.
+    # GitHub Actions workflow commands, which show findings as annotations on the Gemfile, or on code that needs another gem.
     # https://docs.github.com/actions/reference/workflow-commands-for-github-actions
     class Github
       LEVELS = { danger: "error", warning: "warning", info: "notice" }.freeze
@@ -15,7 +15,11 @@ module GemXray
       end
 
       # The path, the line, and the last line. Nobody would see a finding in a file outside of the repository, which other projects may share.
-      def self.place_of(result, gemfile_path)
+      # The code is what a pull request changes, so findings about gems outside of the Gemfile are best shown there.
+      def self.place_of(result, gemfile_path, reasons = result.reasons)
+        code = reasons.first&.place if result.locations.empty?
+        return [relative_path(code.path), code.line, code.line] if code
+
         path = relative_path(result.gemfile_path || gemfile_path)
         return [relative_path(gemfile_path)] if result.gemfile_path && result.gemfile_path != gemfile_path && Pathname(path).absolute?
 

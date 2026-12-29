@@ -33,6 +33,17 @@ RSpec.describe GemXray::Formatters::Gitlab do
     expect(render).to eq([])
   end
 
+  it "shows gems that only the code needs at the code, without making the finding a new one" do
+    csv = result("csv", [:missing, :warning, "lib/a.rb requires csv"])
+    csv.reasons.first.place = GemXray::Result::Location.new("#{Dir.pwd}/lib/a.rb", 4)
+    placed = render(csv).first
+
+    expect(placed["location"]).to eq("path" => "lib/a.rb", "lines" => { "begin" => 4 })
+    expect(placed["fingerprint"]).to eq(render(result("csv", [:missing, :warning, "requires csv"])).first["fingerprint"])
+    csv.merge!(result("csv", [:unused, :info, "not used"], gemfile_line: 3))
+    expect(render(csv).map { |finding| finding["location"]["path"] }).to eq(%w[Gemfile Gemfile])
+  end
+
   it "shortens long lists of vulnerabilities" do
     reasons = %w[CVE-1-1 CVE-1-2 CVE-1-3].map { |id| [:security_vulnerability, :danger, "rack 1.0 is affected by #{id}"] }
 
