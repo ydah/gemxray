@@ -6,7 +6,7 @@
 
 - `scan --ci` may fail because of new `danger` findings: vulnerabilities in the version of Bundler below `BUNDLED WITH` in the lockfile, yanked versions of gems that you only have as dependencies of others, and vulnerabilities in a version of Ruby that gemxray did not find before. For Bundler, run `bundle update --bundler`.
 - `scan --ci` may fail because of new `warning` findings, too, unless you set `--fail-on danger`. Most of them come from `unused`, which finds more gems that Rails loads, but that your project does not use, such as `jbuilder` and `jquery-rails`. To accept a finding, add the gem to `whitelist` or put `# gemxray:ignore` behind its entry.
-- `scan --ci --since` may fail for pull requests that passed before, because it now also reports what another version of a gem, Bundler, or Ruby brings in.
+- `scan --ci --since` may fail for pull requests that passed before, because it now also reports what another version of a gem, Bundler, or Ruby brings in, and gems that the lockfile no longer has, although the code still uses them.
 - `scan --ci --strict` fails if the Gemfile has gems that the lockfile lacks, until you run `bundle install`.
 - A relative path in `security.advisory_db_path` starts from the directory of the project, like `scan_dirs`, and no longer from the directory where you run gemxray. If these are not the same for you, change the path.
 
@@ -20,13 +20,20 @@
 - `unused` finds gems that only render files of one type if the project has no such file, for example `jbuilder`, which `rails new` adds to every application, and also `haml-rails`, `slim-rails`, `rabl`, `coffee-rails`, and `caxlsx_rails`. Before, it took them for used, because Rails loads them.
 - `unused` finds 36 popular gems that Rails loads, but that do nothing until your code calls them, such as `simple_form`, `kaminari`, `carrierwave`, `pundit`, and `view_component`. Before, it took them for used, because Rails loads them.
 - `unused` finds ten popular gems with JavaScript or CSS and a few helpers, such as `jquery-rails`, `cocoon`, `chartkick`, and `font-awesome-rails`, and also `bootstrap`, if the project uses neither.
+- `unused` tells if a dependency of another gem installs the unused gem, too, so that you know that nothing gets lost with the entry.
+- `unused` also names the command that someone may run by hand for gems that extend other code, such as `rerun` or `mutant`.
 - `version --ruby` and `version --rails` name the command for each gem that you can update before the upgrade, and the end of the report combines these commands.
 - `missing --ruby` finds gems in the lockfile that no longer load with the new Ruby, because they need a library that it only bundles as a gem, and do not declare it. For example, `jwt` 2.7.0 needs `base64`, and Rails 7.0.8 needs `base64`, `benchmark`, `bigdecimal`, `drb`, and `mutex_m`. The finding names the gem to add, and the version that installs it by itself.
 - `missing` names the command that adds the gem, such as `bundle add csv`. If several gems are missing, the end of the report has one command for all of them.
 - `missing` also asks for a `require` where adding the gem is not enough: in the code of a gem, and in applications that do not call `Bundler.require`.
+- `missing` reports a gem that your application requires or whose constant it uses, but that is only there because another gem installs it, such as `faraday` through `octokit`. The finding is an `info`, so `scan --ci` does not fail because of it by default. It is a `warning` if production needs the gem, but only gems for development and test install it. Projects with a gemspec are left out.
 - `deprecated` also finds yanked versions of gems that you only have as dependencies of others, because `bundle install` fails without them, too.
+- `deprecated` names the replacement for `hamlit` (`haml` 6), `erubis` (`erubi`), `devise_security_extension` (`devise-security`), and `ruby-kafka` (`rdkafka`).
+- `deprecated` quotes the paragraph below a heading in a README that only says "Deprecation Notice" or the like, because it often names the replacement.
 - `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a file with such a Ruby, such as `.ruby-version` or a `Dockerfile`. If they add a whole project with its Gemfile, it reports all findings. Before, it only counted them as findings that are not shown.
+- `scan --since` reports gems that are no longer in the lockfile, although the code still uses them.
 - `security.advisory_db_path` can start with `~`.
+- The formats `github`, `gitlab`, and `sarif` show `missing` gems on the line of the code that needs them, instead of the first line of the Gemfile. In JSON and YAML, the reason has the `path` and the `line`.
 - gemxray follows more overrides of Bundler 4.1. With `override "tables", required_ruby_version: :ignore_upper`, `version --ruby` no longer says that the gem rules out the new Ruby. With `override "rack", with: "other", in: "sinatra"`, reports show that `sinatra` installs `other`, and `security` no longer suggests an update that the override prevents.
 
 ### Fewer wrong findings
@@ -38,23 +45,14 @@
 - `unused` no longer reports `sass-rails` in Rails applications without Sass files, because it also compresses the CSS in production. The same goes for other gems that load a dependency such as `sassc-rails` with `require "sassc/rails"`.
 - `unused` recognizes `mini_racer` in `ExecJS.runtime = ExecJS::Runtimes::MiniRacer`, `omniauth` in `request.env["omniauth.auth"]`, `colorize` in `"text".red`, and `eventmachine` in `EM.run`.
 - `unused` recognizes `devise-argon2`, `devise-encryptable`, `devise_ldap_authenticatable`, `devise_zxcvbn`, and four other extensions by their modules, as in `devise :database_authenticatable, :argon2`.
-- `deprecated` names the replacement for `hamlit` (`haml` 6), `erubis` (`erubi`), `devise_security_extension` (`devise-security`), and `ruby-kafka` (`rdkafka`).
-- `deprecated` quotes the paragraph below a heading in a README that only says "Deprecation Notice" or the like, because it often names the replacement.
 - `unused` no longer reports gems that extend the command `gem`, such as `gem-release`, as `danger`, so `clean --auto-fix` keeps them.
 - `unused` no longer reports the clients that `httpi` (part of `savon` 2) picks by itself, such as `excon`, or the databases of `geocoder`, such as `maxminddb`, as `danger`.
 - `unused` no longer reports `kramdown-parser-gfm`, or gems that show the notifications of `guard`, such as `terminal-notifier-guard`, as `danger`.
-- `missing` reports a gem that your application requires or whose constant it uses, but that is only there because another gem installs it, such as `faraday` through `octokit`. The finding is an `info`, so `scan --ci` does not fail because of it by default. It is a `warning` if production needs the gem, but only gems for development and test install it. Projects with a gemspec are left out.
-- `scan --since` reports gems that are no longer in the lockfile, although the code still uses them.
-- The formats `github`, `gitlab`, and `sarif` show `missing` gems on the line of the code that needs them, instead of the first line of the Gemfile. In JSON and YAML, the reason has the `path` and the `line`.
-- Reports no longer count the line `installed through …` as one more vulnerability, hide it behind long lists of them, or repeat it for a gem with several findings.
-- If a gem has several findings, the advice for the most severe one comes first.
 - `redundant` reports an entry that loads a certain file, such as `gem "activesupport", require: "active_support/all"`, as `info` and says so, because code can depend on that file without a trace.
 - `unused` recognizes `mdl`, `rufo`, `syntax_tree`, and `github_changelog_generator` by their configuration files, `rexical` by files such as `lib/lexer.rex`, and `redcarpet` by `--markup markdown` in `.yardopts`.
 - `unused` recognizes gems for tests in `config.hook_into :webmock`, `config.mock_with :rr`, `driven_by :cuprite`, and `--format RSpec::Github::Formatter`, and by the methods `stub_request` and `be_axe_clean`.
 - `unused` recognizes the drivers behind `Sequel.sqlite("app.db")`, `Sequel.postgres`, and similar methods.
-- `unused` tells if a dependency of another gem installs the unused gem, too, so that you know that nothing gets lost with the entry.
 - `unused` no longer reports `rake-compiler` in gems with an extension in Rust, whose `Rakefile` uses `RbSys::ExtensionTask`.
-- `unused` also names the command that someone may run by hand for gems that extend other code, such as `rerun` or `mutant`.
 - `missing` no longer suggests to add a gem such as `csv` that you have just added to the Gemfile, but not yet installed.
 - `license` no longer says that a gem has no license information if it could not read the gem, for example without a network or for a private gem that is not installed. It says so, and suggests to run `bundle install`.
 
@@ -67,6 +65,8 @@
 - `scan` no longer stops with a stack trace if the Gemfile has an invalid version, as in `gem "rack", "oops"`, and that gem has a known vulnerability. It reports the vulnerability, and still warns that the Gemfile could not be evaluated.
 - gemxray no longer stops with a stack trace at some mistakes in `.gemxray.yml`, such as a number as the name of a setting or a list for `gemfile_path`, and says what is wrong. Branches that look like numbers need quotes, as in `base_branch: "1.10"`, because YAML reads them as `1.1` otherwise.
 - A scan with `--gemfile app/Gemfile` no longer stops with an error if `security.advisory_db_path` is a relative path.
+- Reports no longer count the line `installed through …` as one more vulnerability, hide it behind long lists of them, or repeat it for a gem with several findings.
+- If a gem has several findings, the advice for the most severe one comes first.
 
 ## 0.7.0 (2026-12-27)
 
