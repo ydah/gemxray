@@ -148,7 +148,7 @@ Finally, it reports gems that your application uses, but that the Gemfile only h
 
 gemxray looks for the constants of a gem and for calls such as `has_ancestry`, if the name of the method shows which gem it belongs to and no other gem in production has it.
 
-For this, gemxray reads the Ruby files in `app` and `config/initializers`, as well as `config/application.rb`, `config/environments/production.rb`, and `config/puma.rb`. If there is no `app`, it reads `lib` instead. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, tests, and directories such as `previews`, `seeds`, and `tasks`. It also skips projects with a gemspec.
+For this, gemxray reads the Ruby files in `app` and `config/initializers`, as well as `config/application.rb`, `config/environments/production.rb`, and `config/puma.rb`. If there is no `app`, it reads `lib` instead. In ERB, Haml, and Slim files in `app`, it only looks for calls such as `simple_form_for`. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, tests, and directories such as `previews`, `seeds`, and `tasks`. It also skips projects with a gemspec.
 
 The last kind of finding is about code that works, but only by chance: it requires a gem that the Gemfile does not list, or uses a constant with its name, such as `Faraday`, and another gem happens to install it. An update of that other gem can take it away.
 
@@ -162,7 +162,7 @@ If only gems for development and test install it, but `app` or another part of p
 
 gemxray does not report parts of Rails or what Active Support installs, globalid, i18n, rack, and zeitwerk, gems that ship with Ruby and need no entry, or gems whose names start like that of a gem in the Gemfile, such as `rspec-core` next to `rspec`. It also skips projects with a gemspec, and directories that have a gemspec or a Gemfile of their own, such as engines.
 
-If you compare with an earlier revision, as in `gemxray scan --since main`, gemxray also reports gems that the lockfile no longer has, but that the code still uses. For these, it also looks for calls such as `simple_form_for` in ERB, Haml, and Slim files in `app`.
+If you compare with an earlier revision, as in `gemxray scan --since main`, gemxray also reports gems that the lockfile no longer has, but that the code still uses.
 
 ```text
 [WARNING] octokit (missing)

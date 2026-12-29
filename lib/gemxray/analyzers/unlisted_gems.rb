@@ -69,7 +69,7 @@ module GemXray
         use, place = unlisted_require(gem_entry.name) || unlisted_constant(gem_entry.name)
         return (provided_by_others?(use, installed) ? nil : [use, place, use[/\Auses (.+)/, 1]]) if place
 
-        name, path, match = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths + views, installed) || macro_call(gem_entry, paths, installed)
+        name, path, match = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths, installed) || macro_call(gem_entry, paths, installed)
         ["uses #{name}", place_of(path, usage: name), match] if name
       end
 

@@ -72,7 +72,7 @@ module GemXray
         # sidekiq-unique-jobs adds to methods of sidekiq.
         shared = names_in(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name], :methods_of)
         (methods - shared.to_a - deployed_methods(installed).to_a).each do |name|
-          path = paths.find { |file| code_snapshot.methods_by_file.fetch(file).include?(name) && called_unconditionally?(name, file) }
+          path = (paths + views).find { |file| code_snapshot.methods_by_file.fetch(file).include?(name) && called_unconditionally?(name, file) }
           return [name, path] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
         end
         nil
@@ -134,10 +134,18 @@ module GemXray
         return false if content.match?(CONDITION_PATTERN)
 
         view_code = VIEW_CODE_PATTERNS[File.extname(path)]
-        view_code ? content.scan(view_code).any? { |(code)| code.match?(/\A[ \t\n=-]*#{name}\b(?![ \t]*=)/) } : send(search, Ripper.sexp(content), name)
+        return send(search, Ripper.sexp(content), name) unless view_code
+
+        content.scan(view_code).any? { |(code)| code.match?(/\A[ \t\n=-]*#{name}\b(?![ \t]*=)/) } && !rendered_conditionally?(path)
       rescue ArgumentError
         # An unknown encoding in the magic comment.
         false
+      end
+
+      # render "shared/toolbar" if Rails.env.development?
+      def rendered_conditionally?(path)
+        partial = File.basename(path)[/\A_([^.]+)/, 1]
+        partial && views.any? { |file| read(file).match?(/\brender\b.*["'\/]#{Regexp.escape(partial)}["']/) && read(file).match?(CONDITION_PATTERN) }
       end
 
       def calls?(node, name)

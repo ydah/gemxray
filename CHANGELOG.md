@@ -31,6 +31,7 @@
 - `deprecated` names the replacement for `hamlit` (`haml` 6), `erubis` (`erubi`), `devise_security_extension` (`devise-security`), and `ruby-kafka` (`rdkafka`).
 - `deprecated` quotes the paragraph below a heading in a README that only says "Deprecation Notice" or the like, because it often names the replacement.
 - `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a file with such a Ruby, such as `.ruby-version` or a `Dockerfile`. If they add a whole project with its Gemfile, it reports all findings. Before, it only counted them as findings that are not shown.
+- `missing` finds gems that only development and test have, although a view uses one of their helpers, such as `simple_form_for`.
 - `scan --since` reports gems that are no longer in the lockfile, although the code or a view still uses them.
 - `security.advisory_db_path` can start with `~`.
 - `why` shows what the code still seems to use of a gem that is no longer in the bundle. Before, it only said that the gem is not there.

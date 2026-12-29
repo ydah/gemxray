@@ -678,6 +678,14 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan_app("puts 'Fetcher' # Fetcher\n")).to be_empty
     end
 
+    it "reports helpers in views, unless another view renders them under a condition" do
+      view = { "app/views/a/_logo.html.erb": "<p>\n<%= has_fetcher %>\n</p>\n" }
+
+      result = scan_app("", "app/views/b.html.erb": "<%= render \"a/logo\" %>\n", **view).first
+      expect(result.reasons.first.detail).to start_with("app/views/a/_logo.html.erb uses has_fetcher, but the Gemfile has the gem only for")
+      expect(scan_app("", "app/views/b.html.erb": "<% if Rails.env.development? %>\n<%= render \"a/logo\" %>\n<% end %>\n", **view)).to be_empty
+    end
+
     it "accepts gems that production installs anyway and classes of the application" do
       expect(scan_app("Fetcher.get\n", Gemfile: %(#{gemfile}gem "fetcher", group: :production\n))).to be_empty
       expect(scan_app("Fetcher.get\n", "app/services/fetcher.rb": "class Fetcher\nend\n")).to be_empty
