@@ -205,7 +205,7 @@ module GemXray
           libraries = [name, name.tr("-", "/"), name.tr("-", "_")].uniq
           next unless code_snapshot.require_used?(libraries)
 
-          feature, path = code_snapshot.required_feature(libraries, only: ->(file) { !script?(file) }) do |candidate|
+          feature, path = code_snapshot.required_feature(libraries, only: ->(file) { !script?(file) && !in_nested_project?(file) }) do |candidate|
             features(name, locked.fetch(name)).include?(candidate)
           end
           chain = path_to(GemEntry.new(name: name), gems) if path
@@ -220,6 +220,12 @@ module GemXray
             )]
           )
         end
+      end
+
+      # The gemspec of an engine, or the Gemfile of a tool, lists what the code next to it needs.
+      def in_nested_project?(path)
+        directories = File.dirname(path.delete_prefix("#{config.project_root}/")).split("/")
+        prefixes_of(directories.join("/"), "/").any? { |directory| directory != "." && Dir.glob("#{directory}/{*.gemspec,Gemfile,gems.rb}", base: config.project_root).any? }
       end
 
       # "aws-sdk-s3" and "aws-sdk-core" belong together.

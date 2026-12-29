@@ -516,6 +516,13 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan(%(require "faraday"\n), files: { "app/faraday.rb" => "" })).to be_empty
       expect(scan(%(#!/usr/bin/env ruby\nrequire "faraday"\n))).to be_empty
     end
+
+    it "passes over directories with a gemspec or a Gemfile of their own" do
+      code = %(require "faraday"\n)
+
+      expect(scan("", files: { "engines/a/a.gemspec" => "", "engines/a/lib/a.rb" => code, "tools/b/Gemfile" => "", "tools/b/b.rb" => code })).to be_empty
+      expect(scan("", files: { "engines/a/a.gemspec" => "", "engines/b.rb" => code }).map(&:gem_name)).to eq(["faraday"])
+    end
   end
 
   describe "gems that production does not load" do
