@@ -72,11 +72,15 @@ module GemXray
           fix = fix_for(name, version, platforms.fetch(name), found, wanted, limits) if published
           # Without the entry, the gem is gone, unless another gem requires it.
           fix = UpgradeLimits::Fix.new(:unnecessary) if fix.kind == :none && unnecessary.include?(name) && tree.values.flatten.none? { |edge| edge.name == name }
-          if fix.kind == :update
-            order = current.allows?(name, fix.version, platforms.fetch(name)) ? BEFORE_UPGRADE : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
-          end
+          order = order_of(name, fix, platforms.fetch(name), current)
           blocked_result(gem_entry, version, found, fix, [order, *(unmet_needs(gem_entry, fix.version, gems, UpgradeLimits::RAILS_GEMS) if newer?(fix.version, gem_entry))], gems)
         end
+      end
+
+      def order_of(name, fix, platforms, current)
+        return unless fix.kind == :update
+
+        current.allows?(name, fix.version, platforms) ? BEFORE_UPGRADE : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
       end
 
       def asked

@@ -30,16 +30,7 @@ module GemXray
 
     # +dependencies+ and +platforms+ are those in the lockfile.
     def limits_of(name, version, dependencies, platforms, published:, ruby_override: nil)
-      limits = []
-      requirement = ruby_requirement(name, version, platforms) if ruby && published
-      requirement = ruby_override.apply_to(requirement) if requirement && ruby_override
-      requirement = nil if requirement && allowed?(requirement, ruby)
-      limits << Limit.new("Ruby #{text_of(requirement)}", "Ruby #{ruby}", below?(requirement, ruby)) if requirement
-      limit = dependencies.find { |dependency| limits_rails?(name, dependency.name, dependency.requirement) }
-      too_old = !limit.nil? && below?(limit.requirement, rails)
-      limit ||= dependencies.find { |dependency| rules_out_need_of_rails?(dependency.name, dependency.requirement) } unless RAILS_GEMS.include?(name)
-      limits << Limit.new("#{limit.name} #{text_of(limit.requirement)}", "Rails #{rails}", too_old) if limit
-      limits
+      [(limit_on_ruby(name, version, platforms, ruby_override) if ruby && published), limit_on_rails(name, dependencies)].compact
     end
 
     # What to do about a locked version that does not allow all of it.
@@ -108,6 +99,19 @@ module GemXray
     private
 
     attr_reader :http, :ruby, :rails, :rails_gems
+
+    def limit_on_ruby(name, version, platforms, override)
+      requirement = ruby_requirement(name, version, platforms)
+      requirement = override.apply_to(requirement) if requirement && override
+      Limit.new("Ruby #{text_of(requirement)}", "Ruby #{ruby}", below?(requirement, ruby)) unless requirement.nil? || allowed?(requirement, ruby)
+    end
+
+    def limit_on_rails(name, dependencies)
+      limit = dependencies.find { |dependency| limits_rails?(name, dependency.name, dependency.requirement) }
+      too_old = !limit.nil? && below?(limit.requirement, rails)
+      limit ||= dependencies.find { |dependency| rules_out_need_of_rails?(dependency.name, dependency.requirement) } unless RAILS_GEMS.include?(name)
+      Limit.new("#{limit.name} #{text_of(limit.requirement)}", "Rails #{rails}", too_old) if limit
+    end
 
     def versions_for_windows(releases, platforms, target)
       return [] unless platforms.include?(WINDOWS.first) && Gem::Version.new(target) >= Gem::Version.new("3.1")

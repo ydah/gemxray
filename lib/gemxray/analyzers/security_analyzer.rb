@@ -44,18 +44,7 @@ module GemXray
           end
 
           requirements = requirements_on_release(gem_entry.name, gems)
-          fix = lowest_fix(version, known, requirements.values)
-          # Without a change to the Gemfile, Bundler takes the newest version anyway.
-          unless fix && requirements.each_value.all? { |requirement| requirement.satisfied_by?(fix) }
-            all_known = known + siblings_of(gem_entry.name, locked_versions).flat_map { |name| known_for[name] }
-            common_fix = lowest_fix(version, all_known, requirements.values)
-          end
-          shared = !common_fix.nil? && common_fix != fix
-          # Sidekiq 7 can be easier to reach than 6.5.10, which needs older versions of other gems.
-          if fix && common_fix.nil? && needs_for(gem_entry, fix, gems).any?
-            fix = reachable_fixes(gem_entry, requirements, version, known, gems).reject { |item| known.any? { |advisory| advisory.vulnerable?(item) } }.min || fix
-          end
-          fix = final_release(gem_entry, common_fix || fix, common_fix ? all_known : known)
+          fix, shared = best_fix(gem_entry, version, requirements, known_for, gems)
           build_security_result(gem_entry, version, advisories, suggestion_for(gem_entry, fix, requirements, version, known, gems, shared: shared))
             .then { |result| with_path(result, gem_entry, gems) }
         end
@@ -200,6 +189,27 @@ module GemXray
         )
       end
 
+      # Also tells whether the gem itself has a lower fix, but not those that are released with it.
+      def best_fix(gem_entry, version, requirements, known_for, gems)
+        known = known_for[gem_entry.name]
+        fix = lowest_fix(version, known, requirements.values)
+        # Without a change to the Gemfile, Bundler takes the newest version anyway.
+        unless fix && requirements.each_value.all? { |requirement| requirement.satisfied_by?(fix) }
+          all_known = known + siblings_of(gem_entry.name, gemfile_parser.locked_versions).flat_map { |name| known_for[name] }
+          common_fix = lowest_fix(version, all_known, requirements.values)
+          return [final_release(gem_entry, common_fix, all_known), common_fix != fix] if common_fix
+        end
+
+        [final_release(gem_entry, easier_fix(gem_entry, version, requirements, known, gems, fix) || fix, known), false]
+      end
+
+      # Sidekiq 7 can be easier to reach than 6.5.10, which needs older versions of other gems.
+      def easier_fix(gem_entry, version, requirements, known, gems, fix)
+        return if fix.nil? || needs_for(gem_entry, fix, gems).empty?
+
+        reachable_fixes(gem_entry, requirements, version, known, gems).reject { |item| known.any? { |advisory| advisory.vulnerable?(item) } }.min
+      end
+
       # A version that fixes one advisory may be affected by another. Those that need no other change come first.
       def lowest_fix(version, advisories, requirements)
         candidates = advisories.flat_map(&:named_fixes).uniq.select { |fix| fix > Gem::Version.new(version) }
@@ -265,18 +275,32 @@ module GemXray
 
       # +shared+ tells that the gem itself has a lower fix, but not those that are released with it.
       def suggestion_for(gem_entry, fix, requirements, version, known, gems, shared: false)
-        limits = fix ? lasting(requirements, released_together([gem_entry.name]), [fix], gems) : {}
-        needs = fix ? needs_for(gem_entry, fix, gems) : []
-        suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities#{' in the gems that are released with it' if shared}"
-        suggestion += " that needs no other change" if fix && limits.empty? && needs.empty? && lower_fix?(version, fix, known)
-        suggestion = replacement_for(gem_entry, gems) unless fix
-        # Bundler only takes what is there.
-        return "#{suggestion}; it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes" if gemfile_parser.from_git?(gem_entry)
-        return "#{suggestion}; it is in a local directory, so change it there" if gemfile_parser.local?(gem_entry)
-        dropped = dropped_by(gem_entry, version, fix, gems) if fix
-        return ["#{suggestion}: #{update_command(gem_entry, gems)}", dropped].compact.join("; ") if fix && limits.empty? && needs.empty?
+        partial = -> { partial_fix(gem_entry, requirements, version, known, gems) }
+        unless fix
+          suggestion = replacement_for(gem_entry, gems)
+          return "#{suggestion}; #{place_of(gem_entry)}" if place_of(gem_entry)
 
-        [suggestion, *needs, limits_text(limits), dropped, partial_fix(gem_entry, requirements, version, known, gems), (acceptance_of(version, known) unless fix)].compact.join("; ")
+          return [suggestion, partial.call, acceptance_of(version, known)].compact.join("; ")
+        end
+
+        limits = lasting(requirements, released_together([gem_entry.name]), [fix], gems)
+        needs = needs_for(gem_entry, fix, gems)
+        easy = limits.empty? && needs.empty?
+        suggestion = "Update #{gem_entry.name} to #{fix}, the lowest listed version without known vulnerabilities" \
+                     "#{' in the gems that are released with it' if shared}#{' that needs no other change' if easy && lower_fix?(version, fix, known)}"
+        return "#{suggestion}; #{place_of(gem_entry)}" if place_of(gem_entry)
+
+        dropped = dropped_by(gem_entry, version, fix, gems)
+        return ["#{suggestion}: #{update_command(gem_entry, gems)}", dropped].compact.join("; ") if easy
+
+        [suggestion, *needs, limits_text(limits), dropped, partial.call].compact.join("; ")
+      end
+
+      # Bundler only takes what is there.
+      def place_of(gem_entry)
+        return "it comes from Git, so change its branch, tag, or ref in the Gemfile, or make sure that the commit has the fixes" if gemfile_parser.from_git?(gem_entry)
+
+        "it is in a local directory, so change it there" if gemfile_parser.local?(gem_entry)
       end
 
       def lower_fix?(version, fix, known)

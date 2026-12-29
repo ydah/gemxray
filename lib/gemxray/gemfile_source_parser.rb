@@ -125,17 +125,26 @@ module GemXray
       if line.match?(/\Aend\b/)
         # Whatever a brace opened within the block is closed as well.
         blocks.pop while blocks.last&.values_at(0, 2) == [nil, "}"]
-        blocks.pop if blocks.last&.last == "end"
+        close_block(blocks, "end")
       elsif closes_brace?(line)
-        blocks.pop if blocks.last&.last == "}"
-      elsif line.end_with?(" end")
-        # The whole block is on this line.
-      elsif line.match?(CONDITION_PATTERN)
-        blocks << ["condition", [], line.match?(BRACE_START) ? "}" : "end"]
-      elsif block_start?(line)
-        kind, names = line.match(LIMITING_BLOCK_PATTERN)&.captures
-        blocks << [kind, parse_names(names.to_s), line.match?(BRACE_START) ? "}" : "end"]
+        close_block(blocks, "}")
+      elsif !line.end_with?(" end") # Otherwise, the whole block is on this line.
+        kind, names = limit_of_block(line)
+        blocks << [kind, names, line.match?(BRACE_START) ? "}" : "end"] if names
       end
+    end
+
+    def close_block(blocks, ending)
+      blocks.pop if blocks.last&.last == ending
+    end
+
+    # No names mean that no block starts here.
+    def limit_of_block(line)
+      return ["condition", []] if line.match?(CONDITION_PATTERN)
+      return unless block_start?(line)
+
+      kind, names = line.match(LIMITING_BLOCK_PATTERN)&.captures
+      [kind, parse_names(names.to_s)]
     end
 
     def closes_brace?(line)

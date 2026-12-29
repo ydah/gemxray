@@ -97,9 +97,7 @@ module GemXray
       look_at(nil)
       usages = @usage.call ? find_usages(gem_entry) : []
       look_at(nil)
-      # This looks at all gems, so it is left out if the code of the application uses the gem.
-      possible = (reason.nil? || known_dev_tool?(gem_entry.name)) && usages.all? { |usage| test?(usage.path) }
-      finding = analyze(gems).find { |result| result.gem_name == gem_entry.name } if (direct || declared.any?) && possible
+      finding = finding_for(gem_entry, gems) if (direct || declared.any?) && (reason.nil? || known_dev_tool?(gem_entry.name)) && usages.all? { |usage| test?(usage.path) }
 
       Explanation.new(
         gem_name: gem_entry.name, locations: (declared + gems.select { |entry| entry.name == gem_entry.name }).flat_map { |entry| locations_of(entry) },
@@ -110,6 +108,11 @@ module GemXray
     end
 
     private
+
+    # This looks at all gems, so it is left out if the code of the application uses the gem.
+    def finding_for(gem_entry, gems)
+      analyze(gems).find { |result| result.gem_name == gem_entry.name }
+    end
 
     def declared_in_gemspecs(gem_name)
       gemfile_parser.runtime_dependencies.select { |entry| entry.name == gem_name }
