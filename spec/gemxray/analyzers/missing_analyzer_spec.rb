@@ -112,6 +112,9 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
 
     expect(results.call(%(require "base64"\n)).first.suggestion).to include("tidy.gemspec")
     expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile')
+    # Bundler has no option to add a gem to another Gemfile than the closest one.
+    allow(GemXray).to receive(:gemfile_option).and_return(nil)
+    expect(results.call(%(require "base64"\n), path: "spec/tidy_spec.rb").first.suggestion).to eq('Consider adding gem "base64" to Gemfile (bundle add base64)')
   end
 
   it "looks at all files of a gem that Zeitwerk loads, except for those that the gem leaves out" do

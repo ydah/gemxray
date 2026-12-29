@@ -35,6 +35,7 @@ module GemXray
         lines << "Total: #{summary[:total]} (DANGER: #{summary[:danger]}, WARNING: #{summary[:warning]}, INFO: #{summary[:info]})"
         lines << "To fix the vulnerabilities that need no other change: #{report.update_command}" if report.update_command
         lines << "To get ready for the upgrade with what needs no other change: #{report.upgrade_command}" if report.upgrade_command
+        lines << "To add the missing gems: #{report.add_command}" if report.add_command
         lines << "To fix the vulnerabilities that need a change to the Gemfile, start with the versions of: #{report.held_back_by.join(', ')}" if report.held_back_by.any?
         lines.join("\n")
       end

@@ -115,7 +115,7 @@ Reports a `require` that will fail. Over time, Ruby turns parts of its standard 
 ```text
 [WARNING] csv (missing)
   └─ app/services/export.rb requires "csv", which Ruby 3.4.9 only bundles as a gem and Gemfile.lock does not contain
-  → Consider adding gem "csv" to Gemfile
+  → Consider adding gem "csv" to Gemfile (bundle add csv)
 ```
 
 Some code uses such a library without a `require`, because another gem used to load it. gemxray reports the usual calls of base64, benchmark, bigdecimal, csv, logger, ostruct, and pstore, such as `CSV.parse` or `OpenStruct.new`, unless your project has a class of that name.
@@ -127,7 +127,7 @@ Many gems use such a library as well, but older versions of them do not declare 
 ```text
 [WARNING] base64 (missing)
   └─ jwt 2.7.0 requires it, which Ruby 4.0 only bundles as a gem and Gemfile.lock does not contain
-  → Add gem "base64" to the Gemfile, or update jwt to 2.8.0, which installs it
+  → Add gem "base64" to the Gemfile (bundle add base64), or update jwt to 2.8.0, which installs it
 ```
 
 This covers what a gem always loads, starting with `lib/<name of the gem>.rb`. It also covers extensions in C. gemxray does not report what a gem loads later, with `autoload` or in a method.

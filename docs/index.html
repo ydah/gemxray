@@ -36,7 +36,7 @@ layout: default
 
 <b class="warning">[WARNING]</b> csv (missing)
   └─ app/services/export.rb requires "csv", which Ruby 3.4.9 only bundles as a gem and Gemfile.lock does not contain
-  → Consider adding gem "csv" to Gemfile
+  → Consider adding gem "csv" to Gemfile (bundle add csv)
 
 <b class="warning">[WARNING]</b> nokogiri (unused + redundant) Gemfile:9
   ├─ no require or constant reference was found in the scanned code; verify manually because the gem extends other code, which a scan cannot trace
@@ -100,7 +100,7 @@ No issues found.</code></pre>
     <pre class="terminal" tabindex="0"><code><kbd>gemxray scan --only version,missing --ruby 4.0 --rails 8.0</kbd>
 <b class="warning">[WARNING]</b> csv (missing)
   └─ httparty 0.21.0 requires it, which Ruby 4.0 only bundles as a gem and Gemfile.lock does not contain
-  → Add gem "csv" to the Gemfile, or update httparty to 0.22.0, which installs it
+  → Add gem "csv" to the Gemfile (bundle add csv), or update httparty to 0.22.0, which installs it
 
 <b class="warning">[WARNING]</b> rails-i18n (upgrade-blocked) Gemfile:3
   └─ rails-i18n 7.0.10 requires railties &gt;= 6.0.0, &lt; 8, which rules out Rails 8.0

@@ -18,6 +18,7 @@
 - `security` tells if the fixed version no longer installs a gem that you may need. For example, `image_processing` 2 no longer installs `ruby-vips`, which Rails needs for image variants with libvips.
 - `version --ruby` and `version --rails` name the command for each gem that you can update before the upgrade, and the end of the report combines these commands.
 - `missing --ruby` finds gems in the lockfile that no longer load with the new Ruby, because they need a library that it only bundles as a gem, and do not declare it. For example, `jwt` 2.7.0 needs `base64`, and Rails 7.0.8 needs `base64`, `benchmark`, `bigdecimal`, `drb`, and `mutex_m`. The finding names the gem to add, and the version that installs it by itself.
+- `missing` names the command that adds the gem, such as `bundle add csv`. If several gems are missing, the end of the report has one command for all of them.
 - `deprecated` also finds yanked versions of gems that you only have as dependencies of others, because `bundle install` fails without them, too.
 - `scan --since` also reports a gem, Bundler, or Ruby if your changes move it to a version with a vulnerability, a yanked version, ended support, or a license problem that the earlier version did not have, or if they add a file with such a Ruby, such as `.ruby-version` or a `Dockerfile`. If they add a whole project with its Gemfile, it reports all findings. Before, it only counted them as findings that are not shown.
 - `security.advisory_db_path` can start with `~`.

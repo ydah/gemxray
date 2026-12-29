@@ -4,6 +4,8 @@ module GemXray
   class Report
     UPDATE_PATTERN = /(bundle update(?: --gemfile (?:"(?:\\.|[^"\\])*"|\S+))? --conservative) ((?:(?!reduces )[\w.-]+ ?)+)/.freeze
 
+    ADD_PATTERN = /\(bundle add ([\w.-]+)\)/.freeze
+
     attr_reader :version, :ruby_version, :rails_version, :scanned_at, :results, :warnings
 
     def initialize(version:, ruby_version:, rails_version:, scanned_at:, results:, warnings: [])
@@ -36,6 +38,12 @@ module GemXray
     # The same for the gems that can get ready for another version of Ruby or Rails.
     def upgrade_command
       combined_command(results.select { |result| result.reasons.any? { |reason| reason.type == :upgrade_blocked } })
+    end
+
+    # The same for the gems that the Gemfile lacks.
+    def add_command
+      names = results.filter_map { |result| result.advice.to_s[ADD_PATTERN, 1] }.uniq.sort
+      "bundle add #{names.join(' ')}" if names.length > 1
     end
 
     # The gems whose versions the Gemfile has to change or limit for the other fixes. A few of them often hold back many.

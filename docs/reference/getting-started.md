@@ -51,7 +51,7 @@ A line that starts with an arrow says what to do:
 ```text
 [WARNING] csv (missing)
   └─ app/services/export.rb requires "csv", which Ruby 3.4.9 only bundles as a gem and Gemfile.lock does not contain
-  → Consider adding gem "csv" to Gemfile
+  → Consider adding gem "csv" to Gemfile (bundle add csv)
 ```
 
 [Analyzers](../analyzers/) explains every kind of finding.

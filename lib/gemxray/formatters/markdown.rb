@@ -13,9 +13,10 @@ module GemXray
         warnings = report.warnings.flat_map { |warning| ["", "> Warning: #{escape(warning)}"] }
         update = ["", "To fix the vulnerabilities that need no other change:", "", "```", report.update_command, "```"] if report.update_command
         upgrade = ["", "To get ready for the upgrade with what needs no other change:", "", "```", report.upgrade_command, "```"] if report.upgrade_command
+        add = ["", "To add the missing gems:", "", "```", report.add_command, "```"] if report.add_command
         held_back = ["", "To fix the vulnerabilities that need a change to the Gemfile, start with the versions of: #{escape(report.held_back_by.join(', '))}"] if report.held_back_by.any?
 
-        ["## gemxray", "", *table, *update, *upgrade, *held_back, *warnings].join("\n") << "\n"
+        ["## gemxray", "", *table, *update, *upgrade, *add, *held_back, *warnings].join("\n") << "\n"
       end
 
       private

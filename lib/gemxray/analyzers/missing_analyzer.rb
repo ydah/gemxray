@@ -117,7 +117,7 @@ module GemXray
         end
         Result.new(
           gem_name: library,
-          suggestion: ["Add gem \"#{library}\" to the Gemfile", ("or update #{name} to #{fixes.min}, which installs it" if fixes.any?)].compact.join(", "),
+          suggestion: ["Add gem \"#{library}\" to the Gemfile#{add_command(library)}", ("or update #{name} to #{fixes.min}, which installs it" if fixes.any?)].compact.join(", "),
           reasons: [Result::Reason.new(
             type: :missing, severity: :warning,
             detail: "#{listed.join(', ')} #{users.one? ? 'requires' : 'require'} it, which #{state} and #{File.basename(config.lockfile_path)} does not contain"
@@ -393,10 +393,15 @@ module GemXray
         CodeScanner.tokens(path).reject { |token| %i[on_tstring_content on_comment on_embdoc].include?(token[1]) }.map { |token| token[2] }.join
       end
 
+      # Unlike other commands of Bundler, this one has no option for another Gemfile.
+      def add_command(name)
+        " (bundle add #{name})" unless GemXray.gemfile_option(gemfile_parser.gemfile_path)
+      end
+
       def build_missing_result(name, path, problem, lacking: "#{File.basename(config.lockfile_path)} does not contain")
         location = path.delete_prefix("#{config.project_root}/")
         detail = "#{location} #{problem} and #{lacking}"
-        suggestion = "Consider adding gem \"#{name}\" to Gemfile"
+        suggestion = "Consider adding gem \"#{name}\" to Gemfile#{add_command(name)}"
         gemspec = gemspecs.find { |candidate| candidate.ships?(path) } unless TOOLS.include?(name)
         if gemspec
           suggestion = "Consider adding the dependency \"#{name}\" to #{gemspec.file}, because those who install your gem need it, too"
