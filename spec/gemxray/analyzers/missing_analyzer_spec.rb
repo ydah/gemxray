@@ -553,6 +553,17 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan(code, gemfile: %(gem "octokit", group: %i[default test]\n)).first.suggestion).to include("to Gemfile, so")
     end
 
+    it "does not suggest to take a private gem from RubyGems.org" do
+      lock = "GEM\n  remote: https://gems.example.com/\n  specs:\n    acme (1.0.0)\n      acmebase\n    acmebase (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  acme!\n"
+      gemfile = %(source "https://gems.example.com" do\n  gem "acme"\nend\n)
+      with_project("Gemfile" => gemfile, "Gemfile.lock" => lock, "a.rb" => "Acmebase.new") do |dir|
+        # Projects outside of the temporary directory have no option for the Gemfile, and get the command.
+        result = Dir.chdir(dir) { GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results.first }
+
+        expect(result.suggestion).to start_with('Consider adding gem "acmebase" to Gemfile, with the source that it has in Gemfile.lock, so')
+      end
+    end
+
     it "passes over directories with a gemspec or a Gemfile of their own" do
       code = %(require "faraday"\n)
 

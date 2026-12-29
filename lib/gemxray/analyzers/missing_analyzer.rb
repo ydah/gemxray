@@ -213,13 +213,20 @@ module GemXray
           target = groups.any? ? "the group#{'s' if groups.length > 1} #{groups.join(' and ')} in Gemfile" : "Gemfile"
           Result.new(
             gem_name: name,
-            suggestion: "Consider adding gem \"#{name}\" to #{target}#{add_command(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it",
+            suggestion: "Consider adding gem \"#{name}\" to #{target}#{how_to_add(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it",
             reasons: [Result::Reason.new(
               type: :missing, severity: :info, place: place,
               detail: "#{place.path.delete_prefix("#{config.project_root}/")} #{use}, which the Gemfile does not list (installed through #{chain.join(' -> ')})"
             )]
           )
         end
+      end
+
+      # "bundle add" takes a gem from RubyGems.org, where someone else can have published another one with the name of a private gem.
+      def how_to_add(name, groups)
+        return add_command(name, groups) if gemfile_parser.from_rubygems_org?(GemEntry.new(name: name))
+
+        ", with the source that it has in #{File.basename(config.lockfile_path)}"
       end
 
       def unlisted_require(name, version)
