@@ -274,8 +274,21 @@ module GemXray
         return Result::Location.new(path, line) if line
 
         pattern = feature ? /\b(?:require|autoload)\b.*["']#{Regexp.escape(feature)}["']/ : /(?<!\w)(?<!\w::)#{Regexp.escape(usage)}(?!\w)/
-        index = read(path).each_line.find_index { |line| !line.match?(/\A\s*#/) && line.match?(pattern) }
-        Result::Location.new(path, index && (index + 1))
+        lines = read(path).lines
+        numbers = (1..lines.length).select { |number| !lines[number - 1].match?(/\A\s*#/) && lines[number - 1].match?(pattern) }
+        numbers = [*code_lines(lines, numbers, pattern), *numbers] if numbers.length > 1
+        Result::Location.new(path, numbers.first)
+      end
+
+      # Without those that only have the name in a string, a symbol, or a comment.
+      def code_lines(lines, numbers, pattern)
+        tokens = Ripper.lex(lines.join)
+        words = tokens.each_cons(2).filter_map { |(_, before), (position, type)| position if %i[on_const on_ident].include?(type) && before != :on_symbeg }.to_set
+        numbers.select do |number|
+          lines[number - 1].to_enum(:scan, pattern).any? { words.include?([number, Regexp.last_match.pre_match.bytesize]) }
+        end
+      rescue ArgumentError
+        []
       end
 
       def build_missing_result(name, place, problem, lacking: "#{File.basename(config.lockfile_path)} does not contain", required: true)

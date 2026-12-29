@@ -693,6 +693,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(line.call(:"app/views/a.html.erb", "<%# has_fetcher %>\n<p>has_fetcher</p>\n<%\n  has_fetcher :a %>\n")).to eq(4)
       expect(line.call(:"app/views/a.html.haml", "-# has_fetcher\n%p has_fetcher\n= has_fetcher\n")).to eq(3)
       expect(line.call(:"app/models/a.rb", "class A\n  X = :has_fetcher\n=begin\nhas_fetcher\n=end\n  has_fetcher\nend\n")).to eq(6)
+      expect(line.call(:"app/models/a.rb", "class A\n  X = [:Fetcher, 'Fetcher']\n=begin\nFetcher\n=end\n  'é'; Fetcher.get\nend\n")).to eq(6)
     end
 
     it "reports helpers in views, unless another view renders them under a condition" do
