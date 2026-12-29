@@ -684,6 +684,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       result = scan_app("", "app/views/b.html.erb": "<%= render \"a/logo\" %>\n", **view).first
       expect(result.reasons.first.detail).to start_with("app/views/a/_logo.html.erb uses has_fetcher, but the Gemfile has the gem only for")
       expect(scan_app("", "app/views/b.html.erb": "<% if Rails.env.development? %>\n<%= render \"a/logo\" %>\n<% end %>\n", **view)).to be_empty
+      expect(scan_app("", "app/views/b.html.erb": "<%= render layout: 'x', partial: 'logo' if Rails.env.development? %>\n", **view)).to be_empty
     end
 
     it "accepts gems that production installs anyway and classes of the application" do

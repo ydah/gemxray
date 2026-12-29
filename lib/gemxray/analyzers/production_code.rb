@@ -145,7 +145,12 @@ module GemXray
       # render "shared/toolbar" if Rails.env.development?
       def rendered_conditionally?(path)
         partial = File.basename(path)[/\A_([^.]+)/, 1]
-        partial && views.any? { |file| read(file).match?(/\brender\b.*["'\/]#{Regexp.escape(partial)}["']/) && read(file).match?(CONDITION_PATTERN) }
+        return false unless partial
+
+        @constants_lock.synchronize do
+          @conditional_partials ||= views.map { |file| read(file) }.grep(CONDITION_PATTERN).flat_map { |content| content.scan(/\brender\b.*/) }
+                                         .flat_map { |code| code.scan(%r{["'/]([^"'/]+)["']}).flatten }.to_set
+        end.include?(partial)
       end
 
       def calls?(node, name)
