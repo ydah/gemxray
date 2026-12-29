@@ -140,11 +140,11 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
         result = report.call(rails_version: "8.0").results.first
         expect(result).to have_attributes(gem_name: "tables", severity: :warning, type_label: "upgrade-blocked", cleanup_candidate?: false)
         expect(result.reasons.map(&:detail)).to eq(["tables 1.0.0 requires railties < 8, which rules out Rails 8.0", "installed through admin -> tables"])
-        expect(result.suggestion).to eq("Update tables to 1.1.0, the lowest version that allows Rails 8.0; you can update it before the upgrade")
+        expect(result.suggestion.sub(/ --gemfile \S+/, "")).to eq("Update tables to 1.1.0, the lowest version that allows Rails 8.0; you can update it before the upgrade: bundle update --conservative tables")
         expect(report.call(rails_version: "8.0", whitelist: ["tables"]).results).to be_empty
         both = report.call(rails_version: "8.0", ruby_version: "4.0").results.first
         expect(both.reasons.map(&:detail)).to include("tables 1.0.0 requires Ruby >= 3.0, < 4, which rules out Ruby 4.0")
-        expect(both.suggestion).to eq("Update tables to 2.0.0, the lowest version that allows Ruby 4.0 and Rails 8.0; you can update it before the upgrade")
+        expect(both.suggestion.sub(/ --gemfile \S+/, "")).to eq("Update tables to 2.0.0, the lowest version that allows Ruby 4.0 and Rails 8.0; you can update it before the upgrade: bundle update --conservative tables")
         File.write(File.join(dir, "Gemfile.lock"), lockfile.sub("tables (>= 1)", "tables (~> 1.0.0)"))
         File.write(File.join(dir, "Gemfile"), %(gem "rails"\ngem "admin"\ngem "tables", "< 1.1"\n))
         expect(report.call(rails_version: "8.0").results.first.suggestion).to eq(
@@ -331,7 +331,7 @@ RSpec.describe GemXray::Analyzers::VersionAnalyzer do
       expect(suggestion.call(%(gem "search", "~> 2.6"))).to eq(
         "Update admin to 2.0.0, the lowest version that allows Rails 8.0; you can update it before the upgrade; it also needs search >= 4.0, but the Gemfile requires ~> 2.6"
       )
-      expect(suggestion.call(%(gem "search"))).to end_with("before the upgrade")
+      expect(suggestion.call(%(gem "search"))).to match(/before the upgrade: bundle update .*--conservative admin\z/)
     end
 
     it "follows what the new Rails needs down to the entry of the Gemfile that rules it out" do

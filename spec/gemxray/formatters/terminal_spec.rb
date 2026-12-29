@@ -66,6 +66,19 @@ RSpec.describe GemXray::Formatters::Terminal do
     expect(last_line.call("rexml", "rails")).to start_with("Total: 2")
   end
 
+  it "has a separate command for what can be updated before an upgrade" do
+    results = { "tables" => :upgrade_blocked, "forms" => :upgrade_blocked, "rack" => :security_vulnerability, "rexml" => :security_vulnerability }.map do |name, type|
+      GemXray::Result.new(gem_name: name, reasons: [GemXray::Result::Reason.new(type: type, detail: "x", severity: :warning)], suggestion: "Update it: bundle update --conservative #{name}")
+    end
+    report = GemXray::Report.new(version: "1", ruby_version: "3.4", rails_version: nil, scanned_at: "now", results: results)
+
+    expect(described_class.new.render(report).lines.last(2).map(&:chomp)).to eq(
+      ["To fix the vulnerabilities that need no other change: bundle update --conservative rack rexml",
+       "To get ready for the upgrade with what needs no other change: bundle update --conservative forms tables"]
+    )
+    expect(GemXray::Formatters::Markdown.new.render(report)).to include("To get ready for the upgrade with what needs no other change:\n\n```\nbundle update --conservative forms tables\n```\n")
+  end
+
   it "renders pinned redundant notes as additional tree lines" do
     report = GemXray::Report.new(
       version: GemXray::VERSION,

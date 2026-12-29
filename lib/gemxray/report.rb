@@ -29,13 +29,13 @@ module GemXray
     end
 
     # A single line for all gems with fixes that the Gemfile and the other gems allow.
-    # Together with others, Bundler can leave Rails at its old version without a word, so Rails goes first.
     def update_command
-      commands = results.flat_map { |result| result.advice.to_s.scan(UPDATE_PATTERN) }
-      names = commands.flat_map { |_command, gems| gems.split }.uniq.sort
-      return if names.length < 2
+      combined_command(results.reject { |result| result.reasons.any? && result.reasons.all? { |reason| reason.type == :upgrade_blocked } })
+    end
 
-      names.partition { |name| UpgradeLimits::RAILS_GEMS.include?(name) }.reject(&:empty?).map { |group| "#{commands.first.first} #{group.join(' ')}" }.join(" && ")
+    # The same for the gems that can get ready for another version of Ruby or Rails.
+    def upgrade_command
+      combined_command(results.select { |result| result.reasons.any? { |reason| reason.type == :upgrade_blocked } })
     end
 
     # The gems whose versions the Gemfile has to change or limit for the other fixes. A few of them often hold back many.
@@ -58,6 +58,17 @@ module GemXray
         summary: summary,
         warnings: warnings
       }
+    end
+
+    private
+
+    # Together with others, Bundler can leave Rails at its old version without a word, so Rails goes first.
+    def combined_command(results)
+      commands = results.flat_map { |result| result.advice.to_s.scan(UPDATE_PATTERN) }
+      names = commands.flat_map { |_command, gems| gems.split }.uniq.sort
+      return if names.length < 2
+
+      names.partition { |name| UpgradeLimits::RAILS_GEMS.include?(name) }.reject(&:empty?).map { |group| "#{commands.first.first} #{group.join(' ')}" }.join(" && ")
     end
   end
 end

@@ -3,6 +3,7 @@
 module GemXray
   module Analyzers
     class VersionAnalyzer < Base
+      BEFORE_UPGRADE = "you can update it before the upgrade"
       OTHER_RUBIES = /\A(?:jruby|rbx|truffleruby)/.freeze
 
       def analyze(gems)
@@ -72,7 +73,7 @@ module GemXray
           # Without the entry, the gem is gone, unless another gem requires it.
           fix = UpgradeLimits::Fix.new(:unnecessary) if fix.kind == :none && unnecessary.include?(name) && tree.values.flatten.none? { |edge| edge.name == name }
           if fix.kind == :update
-            order = current.allows?(name, fix.version, platforms.fetch(name)) ? "you can update it before the upgrade" : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
+            order = current.allows?(name, fix.version, platforms.fetch(name)) ? BEFORE_UPGRADE : "update it as part of the upgrade, because it rules out your current Ruby or Rails"
           end
           blocked_result(gem_entry, version, found, fix, [order, *(unmet_needs(gem_entry, fix.version, gems, UpgradeLimits::RAILS_GEMS) if newer?(fix.version, gem_entry))], gems)
         end
@@ -131,7 +132,9 @@ module GemXray
           when :older then "Only older versions of #{name} allow #{targets}, and #{fix.version} is the newest of them"
           else "Update #{name} to #{fix.version}, the lowest version that allows #{targets}"
           end
-        suggestion = [suggestion, *notes, limits_text(limits_below(fix.version, gem_entry, gems))].compact.join("; ")
+        notes = [*notes, limits_text(limits_below(fix.version, gem_entry, gems))].compact
+        command = ": bundle update --conservative #{name}" if notes == [BEFORE_UPGRADE]
+        suggestion = "#{[suggestion, *notes].join('; ')}#{command}"
         first, *rest = limits.map { |limit| "#{name} #{version} requires #{limit.requirement}, which rules out #{limit.target}" }
         result = build_result(gem_entry: gem_entry, type: :upgrade_blocked, severity: :warning, detail: first, suggestion: suggestion)
         rest.each { |detail| result.add_reason(type: :upgrade_blocked, severity: :warning, detail: detail) }

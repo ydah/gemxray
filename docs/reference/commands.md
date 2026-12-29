@@ -203,7 +203,7 @@ Prints the list of commands. `--help` and `-h` do the same. `gemxray help scan` 
 $ gemxray scan --only version,missing --ruby 4.0 --rails 8.0
 ```
 
-1. Update the gems whose finding says `you can update it before the upgrade`. Run your tests with the current version of Ruby and Rails.
+1. Update the gems whose finding says `you can update it before the upgrade`. If several of them need no other change, the end of the report has one command for all of them. Run your tests with the current version of Ruby and Rails.
 2. Add the gems that `missing` lists, or update the gems that need them. The new Ruby version no longer ships them, or only bundles them as gems.
 3. Look for a replacement for gems that have `No newer version`, unless the finding says to remove them. They hold up the upgrade. For gems that have `No build`, wait for one or compile the source.
 4. Upgrade Ruby or Rails together with the gems whose finding says `update it as part of the upgrade`. Change the limits in the Gemfile that the finding of `rails` names.
