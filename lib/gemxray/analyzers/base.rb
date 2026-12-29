@@ -17,6 +17,13 @@ module GemXray
         "hamlit" => ".haml", "hamlit-rails" => ".haml", "jb" => ".jb", "jbuilder" => ".jbuilder", "mjml-rails" => ".mjml",
         "rabl" => ".rabl", "rabl-rails" => ".rabl", "slim" => ".slim", "slim-rails" => ".slim"
       }.freeze
+      # They do nothing until the application calls them either.
+      CALLED_GEMS = %w[
+        active_model_serializers active_storage_validations activeadmin acts-as-taggable-on administrate ahoy_matey audited
+        breadcrumbs_on_rails carrierwave doorkeeper draper flipper geocoder globalize graphql gretel inline_svg invisible_captcha
+        kaminari meta-tags money-rails paper_trail pg_search phlex-rails phonelib pundit recaptcha rolify searchkick simple_form
+        statesman store_model validates_timeliness view_component wicked_pdf will_paginate
+      ].freeze
       MAX_LISTED_LIMITS = 3
       MAX_DEPTH_OF_NEEDS = 3
       OVERRIDE = "the override in the Gemfile"
@@ -244,7 +251,7 @@ module GemXray
       # Many gems have a Railtie, but also work without Rails. Then nothing loads it.
       # Those that extend other code, such as scout_apm, may still do their work as soon as Bundler requires them.
       def loaded_by_rails?(gem_name, version)
-        !TEMPLATE_GEMS.key?(gem_name) && gem_metadata_resolver.railtie?(gem_name, version_requirement: version) &&
+        !TEMPLATE_GEMS.key?(gem_name) && !CALLED_GEMS.include?(gem_name) && gem_metadata_resolver.railtie?(gem_name, version_requirement: version) &&
           (rails_possible? || !gem_metadata_resolver.usage_blind_spot(gem_name, version_requirement: version).nil?)
       end
 

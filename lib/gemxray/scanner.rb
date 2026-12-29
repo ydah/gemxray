@@ -109,7 +109,7 @@ module GemXray
 
     def build_analyzers(selected)
       if selected.intersect?(%i[unused redundant missing])
-        code_snapshot = CodeScanner.new(config, gem_names: gemfile_parser.parse.map(&:name)).scan
+        code_snapshot = CodeScanner.new(config, gem_names: (gemfile_parser.parse + gemfile_parser.runtime_dependencies).map(&:name)).scan
       end
       shared = dependencies_of_analyzers
       selected.map { |type| ANALYZERS.fetch(type).new(code_snapshot: code_snapshot, **shared) }

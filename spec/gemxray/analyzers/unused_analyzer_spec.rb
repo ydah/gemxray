@@ -154,6 +154,11 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(scan(%w[fetch paint], "def tidy = Fetch.get(Paint)\n")).to be_empty
       end
 
+      it "knows the methods of the dependencies" do
+        expect(scan(%w[globalize], "def tidy = translates(:title)\n")).to be_empty
+        expect(scan(%w[globalize], "def tidy = describes(:title)\n").map(&:gem_name)).to eq(["globalize"])
+      end
+
       it "respects comments in the gemspec" do
         gemspec = %(Gem::Specification.new do |spec|\n  spec.name = "tidy"\n  spec.version = "1.0.0"\n  spec.add_dependency "fetch"\n) +
                   %(  spec.add_dependency "paint" # gemxray:ignore unused -- for the console\nend\n)
@@ -712,6 +717,28 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       expect(names.call("vendor/assets/a.scss" => "")).to eq(["sass-rails"])
       expect(names.call("config/environments/production.rb" => "config.assets.css_compressor = :sass\n")).to eq(["sass-rails"])
       expect(names.call("config/environments/production.rb" => "# config.assets.css_compressor = :sass\n")).to be_empty
+    end
+
+    it "reports gems that Rails loads, but that do nothing until the application calls them" do
+      gems = %w[carrierwave simple_form view_component wicked_pdf translations]
+      code = "class Railtie < Rails::Railtie\nend\n"
+      stub_installed_gems(gems.to_h { |name| [name, { "#{name}.rb" => name == "simple_form" ? "#{code}def simple_form_for\nend\n" : code }] })
+      results = lambda do |code|
+        with_project("Gemfile" => "", "app/a.rb" => code) do |dir|
+          config = build_config(dir)
+          build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan, locked_versions: { "railties" => "8.0.0" })
+            .analyze(gems.map { |name| build_gem_entry(name: name) })
+        end
+      end
+      used = ->(code) { gems - results.call(code).map(&:gem_name) }
+
+      expect(results.call("")).to all(have_attributes(severity: :warning, reasons: [have_attributes(detail: end_with("because a scan can miss calls of its methods"))]))
+      # Nobody knows what the last one does on its own.
+      expect(used.call("")).to eq(["translations"])
+      expect(used.call("mount_uploader :image, ImageUploader\n")).to eq(%w[carrierwave translations])
+      expect(used.call("simple_form_for(post) { |form| form.input :title }\n")).to eq(%w[simple_form translations])
+      expect(used.call("class Card < ViewComponent::Base\nend\n")).to eq(%w[view_component translations])
+      expect(used.call(%(render :pdf => "invoice"\n))).to eq(%w[wicked_pdf translations])
     end
 
     it "only warns about a dependency of another gem if the project tests several versions with Appraisal" do

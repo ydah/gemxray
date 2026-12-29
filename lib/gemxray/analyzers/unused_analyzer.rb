@@ -214,6 +214,7 @@ module GemXray
 
         (undeclared_need(gem_entry, gems) unless installed_anyway) ||
           (TEMPLATE_GEMS.key?(gem_entry.name) && "another gem may have such files") ||
+          (CALLED_GEMS.include?(gem_entry.name) && "a scan can miss calls of its methods") ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry)) ||
           unconfirmed_dependency(gem_entry) || (other_versions if installed_anyway) || missing_code
       end
