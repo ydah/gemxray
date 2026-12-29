@@ -245,6 +245,28 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "recognizes helpers of the removed gem in views" do
+    stub_installed_gems("simple_form" => { "simple_form.rb" => "module SimpleForm\n  def simple_form_for(record)\n  end\nend\n" })
+    with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "simple_form"), "app/views/a.html.erb" => "") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile.lock" => lockfile("rack"))
+      found = lambda do |name, content|
+        File.write("#{dir}/app/views/#{name}", content)
+        scan_since(dir, "HEAD^1", "missing").any?.tap { File.delete("#{dir}/app/views/#{name}") }
+      end
+
+      expect(found.call("b.html.erb", "<p>\n<%= simple_form_for @a do |f| %>\n<% end %>\n")).to be(true)
+      expect(found.call("b.html.erb", "<%-\n  simple_form_for(@a) -%>\n")).to be(true)
+      expect(found.call("b.html.haml", "%div= simple_form_for @a do |f|\n")).to be(true)
+      expect(found.call("b.html.haml", "!= simple_form_for @a do |f|\n")).to be(true)
+      expect(found.call("b.html.slim", "div\n  == simple_form_for @a do |f|\n")).to be(true)
+      expect(found.call("b.html.erb", "simple_form_for\n<%# simple_form_for @a %>\n<%= t 'simple_form_for' %>\n")).to be(false)
+      expect(found.call("b.html.erb", "<% if defined?(SimpleForm) %><%= simple_form_for @a %><% end %>\n")).to be(false)
+      expect(found.call("b.html.haml", "-# simple_form_for @a\n%p simple_form_for\n")).to be(false)
+    end
+  end
+
   it "recognizes a call with the name of the removed gem in a class, but not an attribute or a method of the project" do
     stub_installed_gems("audited" => { "audited.rb" => "module Audited\n  def audited(options = {})\n  end\nend\n" }, "mail" => { "mail.rb" => "module Mail\nend\n" })
     with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "audited", "mail"),

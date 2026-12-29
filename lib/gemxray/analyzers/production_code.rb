@@ -10,6 +10,8 @@ module GemXray
       PRODUCTION_PATHS = %w[app/ config/initializers/ config/application.rb config/environments/production.rb config/puma.rb].freeze
       DEVELOPMENT_PATH = %r{/(?:r?spec|rubocop|tests?|testing|support|factories|fixtures|fakes?|mocks?|seeds?|\w*previews?|generators|tasks|templates|dev|development)
                             (?:/|\.rb\z)|_(?:spec|test)\.rb\z|/(?:spec|test|rails)_helper\.rb\z}x.freeze
+      # The code in ERB, and what follows a sign such as "=" in Haml and Slim. Comments start with "<%#".
+      VIEW_CODE_PATTERNS = { ".erb" => /<%(?![#%])(.*?)%>/m, ".haml" => /^[ \t]*[\w%.#-]*[!&]?(?:==?|-)[<>]*[ \t]*(\w.*)/, ".slim" => /^[ \t]*[\w%.#-]*[!&]?(?:==?|-)[<>]*[ \t]*(\w.*)/ }.freeze
       CONDITION_PATTERN = /\bdefined\?|\bconst_defined\?|\b(?:Load|Name)Error\b|\.env\b|_ENV\b|\b(?:if|unless)\b.*\bENV\b|\bENV\b.*(?:&&|\|\||\?[ \t])|\bloaded_specs\b|\b(?:development|test|production|local)\?/.freeze
 
       def initialize(**)
@@ -83,6 +85,12 @@ module GemXray
         end
       end
 
+      def views
+        code_snapshot.methods_by_file.keys.select do |path|
+          path.start_with?("#{config.project_root}/app/") && VIEW_CODE_PATTERNS.key?(File.extname(path)) && !path.delete_prefix(config.project_root).match?(DEVELOPMENT_PATH)
+        end
+      end
+
       # Maps each namespace to its constants and the files that use them: "Aws" => [["Aws::SQS", "app/models/queue.rb"]]
       def constants_in(paths)
         paths.flat_map { |path| code_snapshot.constants_by_file.fetch(path).map { |constant| [constant, path] } }
@@ -123,7 +131,10 @@ module GemXray
       # Only the syntax tree tells a call without a receiver from a variable.
       def called_unconditionally?(name, path, search = :calls?)
         content = read(path)
-        !content.match?(CONDITION_PATTERN) && send(search, Ripper.sexp(content), name)
+        return false if content.match?(CONDITION_PATTERN)
+
+        view_code = VIEW_CODE_PATTERNS[File.extname(path)]
+        view_code ? content.scan(view_code).any? { |(code)| code.match?(/\A[ \t\n=-]*#{name}\b(?![ \t]*=)/) } : send(search, Ripper.sexp(content), name)
       rescue ArgumentError
         # An unknown encoding in the magic comment.
         false
