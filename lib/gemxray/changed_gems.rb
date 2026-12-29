@@ -219,7 +219,7 @@ module GemXray
       return [] if before.empty? || !File.file?(config.lockfile_path)
 
       now = locked_names(File.read(config.lockfile_path, encoding: "utf-8"))
-      before = locked_names(before)
+      before = locked_names(before, " of commit #{base[0, 7]}")
       @removed_names = now.empty? ? [] : before - now
       (now - before) | (before - now)
     end
@@ -233,10 +233,10 @@ module GemXray
       end
     end
 
-    def locked_names(content)
+    def locked_names(content, revision = "")
       GemfileParser.parse_lockfile(content, config.gemfile_path).specs.map(&:name).uniq
     rescue StandardError => e
-      raise Error, "cannot compare the lockfiles: #{e.message.lines.first.to_s.strip}"
+      raise Error, "cannot compare the lockfiles: #{e.message.lines.first.to_s.strip.sub(/\AYour \S+/) { "#{File.basename(config.lockfile_path)}#{revision}" }}"
     end
 
     # An empty string when the file did not exist.

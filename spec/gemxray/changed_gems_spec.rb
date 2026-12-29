@@ -245,6 +245,18 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "tells which of the lockfiles cannot be read" do
+    conflict = "<<<<<<< HEAD\n#{lockfile('rack')}=======\n>>>>>>> other\n"
+    with_project("Gemfile" => "", "Gemfile.lock" => conflict) do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      expect { changed_since(dir, "HEAD") }.to raise_error(GemXray::Error, "cannot compare the lockfiles: Gemfile.lock contains merge conflicts.")
+
+      File.write("#{dir}/Gemfile.lock", lockfile("rack"))
+      expect { changed_since(dir, "HEAD") }.to raise_error(GemXray::Error, /: Gemfile\.lock of commit \h{7} contains merge conflicts\.\z/)
+    end
+  end
+
   it "recognizes calls of methods that only the removed gem had" do
     stub_installed_gems("ancestry" => { "ancestry.rb" => "module Ancestry\n  def has_ancestry(options = {})\n  end\nend\n" })
     with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "ancestry"), "app/models/a.rb" => "class A\n  has_ancestry\nend\n") do |dir|
