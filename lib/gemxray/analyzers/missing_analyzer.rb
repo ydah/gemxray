@@ -24,7 +24,7 @@ module GemXray
       # Code for these tools only runs in projects that have them, so gems do not declare them.
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
       # Those who use Rails, Sinatra, or another framework can rely on these.
-      FOUNDATIONS = %w[i18n rack].freeze
+      FOUNDATIONS = %w[globalid i18n rack zeitwerk].freeze
       # Gems whose names start with one of these have nothing else in common.
       COMMON_WORDS = %w[net ruby].freeze
       # The code of a gem that its users get.
@@ -199,15 +199,11 @@ module GemXray
 
         listed = gems.map(&:name)
         families = listed.map { |name| family_of(name) } - COMMON_WORDS
-        frameworks = listed.intersect?(UpgradeLimits::RAILS_GEMS) ? UpgradeLimits::RAILS_GEMS : []
+        # Every application with Rails also has the libraries of Active Support, such as logger and tzinfo.
+        frameworks = listed.intersect?(UpgradeLimits::RAILS_GEMS) ? UpgradeLimits::RAILS_GEMS + dependency_resolver.dependencies_of("activesupport") : []
         others = missing_among(locked.keys, listed + default_gems + TOOLS + FOUNDATIONS + frameworks).reject { |name| families.include?(family_of(name)) }
         others.filter_map do |name|
-          libraries = [name, name.tr("-", "/"), name.tr("-", "_")].uniq
-          next unless code_snapshot.require_used?(libraries)
-
-          feature, path = code_snapshot.required_feature(libraries, only: ->(file) { !script?(file) && !in_nested_project?(file) }) do |candidate|
-            features(name, locked.fetch(name)).include?(candidate)
-          end
+          use, path = unlisted_require(name, locked.fetch(name)) || unlisted_constant(name)
           chain = path_to(GemEntry.new(name: name), gems) if path
           next unless chain
 
@@ -220,10 +216,34 @@ module GemXray
             suggestion: "Consider adding gem \"#{name}\" to #{place}#{add_command(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it",
             reasons: [Result::Reason.new(
               type: :missing, severity: :info,
-              detail: "#{path.delete_prefix("#{config.project_root}/")} requires \"#{feature}\", which the Gemfile does not list (installed through #{chain.join(' -> ')})"
+              detail: "#{path.delete_prefix("#{config.project_root}/")} #{use}, which the Gemfile does not list (installed through #{chain.join(' -> ')})"
             )]
           )
         end
+      end
+
+      def unlisted_require(name, version)
+        libraries = [name, name.tr("-", "/"), name.tr("-", "_")].uniq
+        return unless code_snapshot.require_used?(libraries)
+
+        feature, path = code_snapshot.required_feature(libraries, only: ->(file) { !script?(file) && !in_nested_project?(file) }) do |candidate|
+          features(name, version).include?(candidate)
+        end
+        ["requires \"#{feature}\"", path] if feature
+      end
+
+      # Only constants with the name of the gem, such as Faraday, because nobody has to inspect or download the gem for these.
+      def unlisted_constant(name)
+        key = name.delete("-_").downcase
+        files_by_namespace.fetch(key, []).each do |path|
+          next if !path.end_with?(".rb") || path.delete_prefix(config.project_root).match?(DEVELOPMENT_PATH)
+
+          constant = code_snapshot.constants_by_file.fetch(path).map { |candidate| candidate[/\A\w+/].to_s }.find { |candidate| candidate.casecmp?(key) }
+          next unless constant && used_unconditionally?(constant, path) && !in_nested_project?(path)
+
+          return defined_in_project?(constant) ? nil : ["uses #{constant}", path]
+        end
+        nil
       end
 
       # The gemspec of an engine, or the Gemfile of a tool, lists what the code next to it needs.

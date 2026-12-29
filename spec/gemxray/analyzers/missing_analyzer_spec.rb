@@ -510,11 +510,29 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     end
 
     it "accepts gems that are listed, optional, or part of what the Gemfile lists, and files of the project" do
-      expect(scan(%(require "octokit/core"\nrequire "json"\nrequire "rack"\nrequire "faraday/unknown"\nFaraday.new\n))).to be_empty
+      expect(scan(%(require "octokit/core"\nrequire "json"\nrequire "rack"\nrequire "faraday/unknown"\n))).to be_empty
       expect(scan(%(require "faraday"\n), gemfile: %(gem "octokit"\ngem "faraday"\n))).to be_empty
       expect(scan(%(begin\n  require "faraday"\nrescue LoadError\nend\n))).to be_empty
       expect(scan(%(require "faraday"\n), files: { "app/faraday.rb" => "" })).to be_empty
       expect(scan(%(#!/usr/bin/env ruby\nrequire "faraday"\n))).to be_empty
+    end
+
+    it "recognizes constants with the name of the gem" do
+      result = scan("class Client\n  def get = Faraday.new\nend\n").first
+
+      expect(result.reasons.first.detail).to eq("lib/client.rb uses Faraday, which the Gemfile does not list (installed through octokit -> faraday)")
+      expect(scan("", files: { "app/a.rb" => "RedisClient.new" }).map(&:gem_name)).to eq(["redis-client"])
+      expect(scan("Faraday.new if defined?(Faraday)")).to be_empty
+      expect(scan(%(puts "Faraday"\n# Faraday.new\nOctokit.new\n))).to be_empty
+      expect(scan("Faraday.new", files: { "app/clients/base.rb" => "class Faraday\nend\n" })).to be_empty
+      expect(scan("", files: { "spec/client_spec.rb" => "Faraday.new", "engines/a/Gemfile" => "", "engines/a/a.rb" => "Faraday.new" })).to be_empty
+    end
+
+    it "takes Active Support and its libraries for a part of Rails" do
+      lock = "GEM\n  specs:\n    activesupport (8.0.0)\n      tzinfo\n    mail (2.0.0)\n    rails (8.0.0)\n      activesupport\n      mail\n    tzinfo (2.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rails\n"
+      code = "TZInfo::Timezone.all\nActiveSupport.on_load(:x)\nMail::Address.new(1)\n"
+
+      expect(scan(code, gemfile: %(gem "rails"\n), files: { "Gemfile.lock" => lock }).map(&:gem_name)).to eq(["mail"])
     end
 
     it "suggests the groups of the gem that installs them, so that production does not get them" do

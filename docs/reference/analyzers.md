@@ -150,7 +150,7 @@ gemxray looks for the constants of a gem and for calls such as `has_ancestry`, i
 
 For this, gemxray reads the Ruby files in `app` and `config/initializers`, as well as `config/application.rb`, `config/environments/production.rb`, and `config/puma.rb`. If there is no `app`, it reads `lib` instead. It skips files that check the environment or whether the gem is there, such as with `Rails.env.development?` or `defined?(HTTParty)`, tests, and directories such as `previews`, `seeds`, and `tasks`. It also skips projects with a gemspec.
 
-The last kind of finding is about code that works, but only by chance: it requires a gem that the Gemfile does not list, and another gem happens to install it. An update of that other gem can take it away.
+The last kind of finding is about code that works, but only by chance: it requires a gem that the Gemfile does not list, or uses a constant with its name, such as `Faraday`, and another gem happens to install it. An update of that other gem can take it away.
 
 ```text
 [INFO] faraday (missing)
@@ -158,7 +158,7 @@ The last kind of finding is about code that works, but only by chance: it requir
   → Consider adding gem "faraday" to Gemfile (bundle add faraday), so that your code still works if octokit no longer needs it
 ```
 
-gemxray does not report parts of Rails, i18n, and rack, gems that ship with Ruby and need no entry, or gems whose names start like that of a gem in the Gemfile, such as `rspec-core` next to `rspec`. It also skips projects with a gemspec, and directories that have a gemspec or a Gemfile of their own, such as engines.
+gemxray does not report parts of Rails or what Active Support installs, globalid, i18n, rack, and zeitwerk, gems that ship with Ruby and need no entry, or gems whose names start like that of a gem in the Gemfile, such as `rspec-core` next to `rspec`. It also skips projects with a gemspec, and directories that have a gemspec or a Gemfile of their own, such as engines.
 
 **Severity.** `warning`, or `info` if another gem installs the gem.
 
