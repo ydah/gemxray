@@ -227,9 +227,10 @@ module GemXray
         return [] if Dir.glob("*.gemspec", base: config.project_root).any?
 
         installed = locked.keys.to_set
-        uses = constants_in(production_paths) if removed.any?
+        paths = removed.any? ? production_paths : []
+        uses = constants_in(paths)
         found = concurrent_filter_map(removed.reject { |gem_entry| skipped?(gem_entry) }) do |gem_entry|
-          use = use_of_removed(gem_entry, uses, installed)
+          use = use_of_removed(gem_entry, uses, paths, installed)
           [gem_entry, *use] if use
         end
         most_specific(found).map do |gem_entry, use, place|
@@ -249,12 +250,12 @@ module GemXray
 
       # What the code uses, the place, and which constant of the gem that is.
       # The name of the gem settles most of them, so that nobody has to inspect or download it.
-      def use_of_removed(gem_entry, uses, installed)
+      def use_of_removed(gem_entry, uses, paths, installed)
         use, place = unlisted_require(gem_entry.name) || unlisted_constant(gem_entry.name)
         return (provided_by_others?(use, installed) ? nil : [use, place, use[/\Auses (.+)/, 1]]) if place
 
-        constant, path, match = production_use(gem_entry, uses, installed)
-        ["uses #{constant}", place_of(path, usage: constant), match] if constant
+        name, path, match = production_use(gem_entry, uses, installed) || production_call(gem_entry, paths, installed)
+        ["uses #{name}", place_of(path, usage: name), match] if name
       end
 
       # kt-paperclip, for example, has the constants and files of paperclip.
@@ -402,7 +403,7 @@ module GemXray
       end
 
       def deployed_methods(installed)
-        @constants_lock.synchronize { @deployed_methods ||= names_in(installed, :methods_of) }
+        @constants_lock.synchronize { (@deployed_methods ||= {})[installed] ||= names_in(installed, :methods_of) }
       end
 
       def constants_of(gem_names)

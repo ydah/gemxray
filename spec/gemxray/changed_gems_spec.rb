@@ -245,6 +245,19 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "recognizes calls of methods that only the removed gem had" do
+    stub_installed_gems("ancestry" => { "ancestry.rb" => "module Ancestry\n  def has_ancestry(options = {})\n  end\nend\n" })
+    with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "ancestry"), "app/models/a.rb" => "class A\n  has_ancestry\nend\n") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile.lock" => lockfile("rack"))
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq(["ancestry"])
+
+      File.write("#{dir}/app/models/b.rb", "def has_ancestry\nend\n")
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq([])
+    end
+  end
+
   it "names the removed gem that has the constant, and not those that share its namespace" do
     stub_installed_gems("aws-sdk-core" => { "aws-sdk-core.rb" => "module Aws\nend\n" }, "aws-sdk-s3" => { "aws-sdk-s3.rb" => "module Aws\n  module S3\n  end\nend\n" },
                         "aws-sdk-sqs" => { "aws-sdk-sqs.rb" => "module Aws\n  module SQS\n  end\nend\n" })
