@@ -130,7 +130,7 @@ Many gems use such a library as well, but older versions of them do not declare 
   → Add gem "base64" to the Gemfile, or update jwt to 2.8.0, which installs it
 ```
 
-This covers what a gem always loads, starting with `lib/<name of the gem>.rb`. It also covers extensions in C, but only for installed gems. gemxray does not report what a gem loads later, with `autoload` or in a method.
+This covers what a gem always loads, starting with `lib/<name of the gem>.rb`. It also covers extensions in C. gemxray does not report what a gem loads later, with `autoload` or in a method.
 
 If your project is a gem, its gemspec has to declare such a library, because an entry in the Gemfile does not help those who install your gem. gemxray therefore also reports code in `app`, `lib`, or a command of the gem that needs a library that only the Gemfile lists. For all other gems, it reports a `require` in the files that your gem always loads, starting with `lib/<name of the gem>.rb` and the commands that the gemspec lists as `executables`. Only a `require` that always runs counts, so gemxray passes over files that only some users load, and a `require` in a method, under a condition, or before `rescue LoadError`. If the gem calls `Zeitwerk::Loader.for_gem` or `for_gem_extension`, all files that the loader manages count, because Rails loads them when it starts in production. Those that the gem leaves out with `ignore` or `do_not_eager_load` do not. If the gemspec lists its `files`, code that is not among them, such as a task for developers, does not count either. If the Gemfile loads gems from directories, as in `gemspec path: "core"`, gemxray looks at each of them.
 

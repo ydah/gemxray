@@ -46,10 +46,11 @@ module GemXray
     # Rails finds what gems add here by itself, whereas Rack middleware has to be named.
     RAILS_NAMESPACES = (SHARED_NAMESPACES - %w[Rack Rails]).map { |name| "#{name}::" }.freeze
     NATIVE_REQUIRE_PATTERN = /^[^\/\n]*\brb_require\("([^"]+)"\)/.freeze
+    NATIVE_FILES = "ext/{,*/}*.{c,cc,cpp}"
     Profile = Struct.new(:require_paths, :requires, :native_requires, :optional_constants, :executables, :constants, :method_names, :railtie, :extends_others,
                          :assets,
                          keyword_init: true)
-    RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, :engine_files, keyword_init: true)
+    RemotePackage = Struct.new(:full_gem_path, :require_paths, :executables, :engine_files, :native_requires, keyword_init: true)
 
     def initialize(cache_dir: Cache.directory("gem_metadata"),
                    spec_fetcher: Gem::SpecFetcher.fetcher,
@@ -92,7 +93,7 @@ module GemXray
       profile_for(gem_name, version_requirement)&.requires
     end
 
-    # What its extension in C requires. Downloaded gems come without that code.
+    # What its extension in C requires.
     def native_requires_of(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.native_requires || []
     end
@@ -267,9 +268,7 @@ module GemXray
         require_paths: files.map { |_root, path| path.delete_suffix(".rb") },
         # The file that needs a library can be any of the hundreds in rubocop.
         requires: (contents + code_in(all_files_of(source).drop(MAX_FILES))).flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
-        native_requires: Dir.glob("ext/{,*/}*.{c,cc,cpp}", base: source.full_gem_path).flat_map do |path|
-          read_source(File.join(source.full_gem_path, path)).to_s.scan(NATIVE_REQUIRE_PATTERN).flatten
-        end.uniq,
+        native_requires: source.is_a?(RemotePackage) ? source.native_requires : native_requires_in(source.full_gem_path),
         optional_constants: contents.flat_map { |content| content.scan(OPTIONAL_CONSTANT_PATTERN).flatten }.uniq,
         executables: Array(source.executables),
         constants: constants,
@@ -278,6 +277,27 @@ module GemXray
         extends_others: extends_others,
         assets: railtie && !extends_others ? assets_in(source, contents) : []
       )
+    end
+
+    def native_requires_in(directory)
+      Dir.glob(NATIVE_FILES, base: directory).flat_map { |path| read_source(File.join(directory, path)).to_s.scan(NATIVE_REQUIRE_PATTERN).flatten }.uniq
+    end
+
+    # RubyGems could only extract all of "ext", which holds thousands of files in some gems.
+    def native_requires_of_package(gem_path)
+      requires = []
+      File.open(gem_path, "rb") do |file|
+        Gem::Package::TarReader.new(file).seek("data.tar.gz") do |data|
+          Zlib::GzipReader.wrap(data) do |content|
+            Gem::Package::TarReader.new(content).each do |entry|
+              next unless File.fnmatch?(NATIVE_FILES, entry.full_name, File::FNM_EXTGLOB | File::FNM_PATHNAME)
+
+              requires.concat(entry.read.to_s.dup.force_encoding("utf-8").scrub.scan(NATIVE_REQUIRE_PATTERN).flatten)
+            end
+          end
+        end
+      end
+      requires.uniq
     end
 
     def extends_others?(contents, shared, constants)
@@ -447,7 +467,8 @@ module GemXray
         full_gem_path: directory,
         require_paths: manifest.fetch("require_paths"),
         executables: manifest.fetch("executables"),
-        engine_files: manifest.fetch("engine_files")
+        engine_files: manifest.fetch("engine_files"),
+        native_requires: manifest.fetch("native_requires", [])
       )
     rescue SystemCallError, JSON::ParserError, KeyError
       nil
@@ -468,7 +489,7 @@ module GemXray
       spec.require_paths.each { |path| gem_package.extract_files(directory, path == "." ? "*.rb" : "#{path.chomp('/')}/*.rb") }
       File.write(File.join(directory, MANIFEST),
                  JSON.generate(require_paths: Array(spec.require_paths), executables: Array(spec.executables),
-                               engine_files: engine_files))
+                               engine_files: engine_files, native_requires: spec.extensions.any? ? native_requires_of_package(gem_path) : []))
       read_package(directory)
     end
 

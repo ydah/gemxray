@@ -366,7 +366,19 @@ RSpec.describe GemXray::GemMetadataResolver do
       .to eq("the gem extends other code, which a scan cannot trace, and someone may run its command patch by hand")
   end
 
-  def build_remote_gem(dir, name, version, require_path: "lib")
+  it "finds what the extension of a downloaded gem requires, and remembers it" do
+    Dir.mktmpdir do |dir|
+      code = { "ext/store.c" => %(\trb_require("bigdecimal");\n), "ext/store/store.c" => %(  rb_require("date");\n), "ext/store/vendor/other.c" => %(  rb_require("csv");\n) }
+      gem_path, spec = build_remote_gem(dir, "remote_store", "1.2.3", extension: code)
+      fetcher = instance_double(Gem::RemoteFetcher)
+      allow(fetcher).to receive(:download).once { gem_path }
+      resolver = -> { described_class.new(cache_dir: File.join(dir, "cache"), remote_fetcher: fetcher, http: instance_double(GemXray::HttpClient, reachable?: true)) }
+
+      2.times { expect(resolver.call.native_requires_of(spec.name, version_requirement: "1.2.3")).to contain_exactly("bigdecimal", "date") }
+    end
+  end
+
+  def build_remote_gem(dir, name, version, require_path: "lib", extension: {})
     lib_dir = File.join(dir, "build", "lib")
     FileUtils.mkdir_p(lib_dir)
     File.write(
@@ -374,12 +386,18 @@ RSpec.describe GemXray::GemMetadataResolver do
       "module FancyRemote\n  class Engine < Rails::Engine; end\nend\n"
     )
 
+    extension.each do |path, code|
+      FileUtils.mkdir_p(File.dirname(File.join(dir, "build", path)))
+      File.write(File.join(dir, "build", path), code)
+    end
+
     spec = Gem::Specification.new do |gem_spec|
       gem_spec.name = name
       gem_spec.version = version
       gem_spec.summary = "test gem"
       gem_spec.author = "gemxray"
-      gem_spec.files = ["lib/#{name}.rb"]
+      gem_spec.files = ["lib/#{name}.rb", *extension.keys]
+      gem_spec.extensions = extension.keys.first(1)
       gem_spec.require_paths = [require_path]
     end
 
