@@ -38,6 +38,10 @@ module GemXray
         return "version is pinned in Gemfile (#{gem_entry.version})" if gem_entry.pinned_version?
         return "the Gemfile can ask for another version" if gem_entry.version_varies?
 
+        # Extensions such as "active_support/all" leave no trace in the code that uses them.
+        loaded = Array(gem_entry.autorequire).grep(String) - [gem_entry.name, gem_entry.name.tr("-", "/")]
+        return "Bundler.require loads #{loaded.join(' and ')} because of the entry" if loaded.any?
+
         "your project uses it directly" if !declared && code_snapshot && used_directly?(gem_entry)
       end
 

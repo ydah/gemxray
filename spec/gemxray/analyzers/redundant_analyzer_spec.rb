@@ -255,6 +255,20 @@ RSpec.describe GemXray::Analyzers::RedundantAnalyzer do
     end
   end
 
+  it "takes entries that load a certain file for intentional" do
+    result = lambda do |options|
+      gemfile = sample_project_files.fetch("Gemfile").sub(/^gem "mail".*/, %(gem "mail"#{options}))
+      with_project(sample_project_files.merge("Gemfile" => gemfile, "app/mailers/user_mailer.rb" => "")) do |dir|
+        GemXray::Scanner.new(build_config(dir, only: ["redundant"])).run.results.find { |entry| entry.gem_name == "mail" }
+      end
+    end
+
+    ["", ", require: false", %(, require: "mail")].each { |options| expect(result.call(options).severity).to eq(:warning) }
+    expect(result.call(%(, require: ["mail", "mail/all"]))).to have_attributes(severity: :info)
+    expect(result.call(%(, require: "mail/all")).reasons.last.detail)
+      .to eq("Bundler.require loads mail/all because of the entry, so this may be intentional")
+  end
+
   it "treats calls and settings as direct use" do
     severity = lambda do |files|
       with_project(sample_project_files.merge("app/mailers/user_mailer.rb" => "").merge(files)) do |dir|
