@@ -5,6 +5,12 @@ require "stringio"
 require "uri"
 
 RSpec.describe GemXray::GemMetadataResolver do
+  it "finds what the last file of a large gem requires" do
+    stub_installed_gems("large" => (1..described_class::MAX_FILES).to_h { |number| [format("large/a%03d.rb", number), ""] }.merge("large/z.rb" => %(require "csv"\n)))
+
+    expect(described_class.new.requires_of("large")).to eq(["csv"])
+  end
+
   it "finds what an extension in C requires" do
     stub_installed_gems("store" => { "store.rb" => "", "../ext/store.c" => %(  rb_require("bigdecimal");\n  // rb_require("csv");\n), "../ext/store/more.c" => %(  rb_require("date");\n) })
 

@@ -205,9 +205,13 @@ module GemXray
     end
 
     def files_of(source)
+      all_files_of(source).first(MAX_FILES)
+    end
+
+    def all_files_of(source)
       # An installed gem with a C extension also has an absolute path to its compiled files.
       roots = source.require_paths.map { |path| File.expand_path(path, source.full_gem_path) }
-      roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }.first(MAX_FILES)
+      roots.flat_map { |root| Dir.glob("**/*.rb", base: root).map { |path| [root, path] } }
     end
 
     # Reading the code of all gems takes most of the time of a scan, whereas it hardly ever changes.
@@ -261,7 +265,8 @@ module GemXray
       extends_others = extends_others?(contents, shared, constants)
       Profile.new(
         require_paths: files.map { |_root, path| path.delete_suffix(".rb") },
-        requires: contents.flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
+        # The file that needs a library can be any of the hundreds in rubocop.
+        requires: (contents + code_in(all_files_of(source).drop(MAX_FILES))).flat_map { |content| content.scan(CodeScanner::REQUIRE_PATTERN).flatten.compact }.uniq,
         native_requires: Dir.glob("ext/{,*/}*.{c,cc,cpp}", base: source.full_gem_path).flat_map do |path|
           read_source(File.join(source.full_gem_path, path)).to_s.scan(NATIVE_REQUIRE_PATTERN).flatten
         end.uniq,

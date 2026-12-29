@@ -21,7 +21,7 @@ module GemXray
       LIBRARY_CONSTANTS = { "ostruct" => "OpenStruct" }.freeze
       # The names of files that differ from the name of their gem.
       LIBRARY_FILES = {
-        "bigdecimal" => ["bigdecimal/util"], "drb" => ["drb/drb"], "nkf" => ["kconv"], "racc" => ["racc/parser"], "rexml" => ["rexml/document"]
+        "bigdecimal" => ["bigdecimal/util"], "drb" => ["drb/drb"], "nkf" => ["kconv"], "racc" => ["racc/parser", "racc/parser.rb"], "rexml" => ["rexml/document"]
       }.freeze
       # Code for these tools only runs in projects that have them, so gems do not declare them.
       TOOLS = %w[debug irb minitest power_assert rake rbs rdoc repl_type_completer test-unit typeprof].freeze
