@@ -81,13 +81,14 @@ RSpec.describe GemXray::Formatters::Terminal do
   end
 
   it "has one command for all missing gems" do
-    render = lambda do |formatter, *suggestions|
-      results = suggestions.map { |text| GemXray::Result.new(gem_name: "x", reasons: [GemXray::Result::Reason.new(type: :missing, detail: "x", severity: :warning)], suggestion: text) }
+    render = lambda do |formatter, *suggestions, severity: :warning|
+      results = suggestions.map { |text| GemXray::Result.new(gem_name: "x", reasons: [GemXray::Result::Reason.new(type: :missing, detail: "x", severity: severity)], suggestion: text) }
       formatter.render(GemXray::Report.new(version: "1", ruby_version: "4.0", rails_version: nil, scanned_at: "now", results: results))
     end
     drb = 'Add gem "drb" to the Gemfile (bundle add drb), or update Rails to 7.0.10, which installs it'
     csv = 'Consider adding gem "csv" to Gemfile (bundle add csv)'
 
+    expect(render.call(described_class.new, drb, csv, csv, severity: :info)).not_to include("To add")
     expect(render.call(described_class.new, drb, csv, csv).lines.last).to eq("To add the missing gems: bundle add csv drb")
     expect(render.call(GemXray::Formatters::Markdown.new, drb, csv)).to include("To add the missing gems:\n\n```\nbundle add csv drb\n```\n")
     expect(render.call(described_class.new, drb)).not_to include("To add the missing gems")

@@ -40,9 +40,10 @@ module GemXray
       combined_command(results.select { |result| result.reasons.any? { |reason| reason.type == :upgrade_blocked } })
     end
 
-    # The same for the gems that the Gemfile lacks.
+    # The same for the gems that the Gemfile lacks, but not for those that another gem installs so far.
     def add_command
-      names = results.filter_map { |result| result.advice.to_s[ADD_PATTERN, 1] }.uniq.sort
+      needed = results.select { |result| result.reasons.any? { |reason| reason.type == :missing && reason.severity != :info } }
+      names = needed.filter_map { |result| result.advice.to_s[ADD_PATTERN, 1] }.uniq.sort
       "bundle add #{names.join(' ')}" if names.length > 1
     end
 
