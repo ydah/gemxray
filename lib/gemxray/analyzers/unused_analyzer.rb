@@ -385,7 +385,8 @@ module GemXray
 
         required = gem_metadata_resolver.requires_of(gem_entry.name, version_requirement: metadata_version(gem_entry)) || []
         (dependencies & required).any? do |name|
-          loaded_by_rails?(name, gemfile_parser.resolved_version(name)&.to_s)
+          dependency = GemEntry.new(name: name)
+          loaded_by_rails?(name, metadata_version(dependency)) && unused_assets(dependency).empty?
         end
       end
 

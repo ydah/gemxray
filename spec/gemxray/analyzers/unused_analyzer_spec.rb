@@ -741,6 +741,32 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       expect(used.call(%(render :pdf => "invoice"\n))).to eq(%w[wicked_pdf translations])
     end
 
+    it "reports gems with assets and a few helpers if nothing mentions either" do
+      railtie = "class Railtie < Rails::Railtie\nend\n"
+      stub_installed_gems(
+        "jquery-rails" => { "jquery-rails.rb" => "#{railtie}module Test\n  def assert_select_jquery\n  end\nend\n", "../vendor/assets/javascripts/jquery.js" => "" },
+        "chartkick" => { "chartkick.rb" => "#{railtie}def line_chart\nend\n", "../vendor/assets/javascripts/chartkick.js" => "", "../app/views/a.erb" => "" },
+        "themes" => { "themes.rb" => %(require "popper"\n) }, "popper" => { "popper.rb" => railtie, "../assets/javascripts/popper.js" => "" }
+      )
+      names = %w[jquery-rails chartkick themes]
+      tree = { "themes" => [GemXray::GemfileParser::DependencyEdge.new(name: "popper")] }
+      used = lambda do |files|
+        with_project({ "Gemfile" => "" }.merge(files)) do |dir|
+          config = build_config(dir)
+          results = build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan, locked_versions: { "railties" => "8.0.0" },
+                                   dependency_resolver: GemXray::DependencyResolver.new(tree)).analyze(names.map { |name| build_gem_entry(name: name) })
+          names - results.map(&:gem_name)
+        end
+      end
+
+      expect(used.call({})).to be_empty
+      expect(used.call("app/assets/application.js" => "//= require jquery\n")).to eq(["jquery-rails"])
+      expect(used.call("test/a_test.rb" => "assert_select_jquery(:html) { }\n")).to eq(["jquery-rails"])
+      expect(used.call("app/views/a.html.erb" => "<%= line_chart data %>\n")).to eq(["chartkick"])
+      expect(used.call("config/importmap.rb" => %(pin "chartkick", to: "chartkick.js"\n))).to eq(["chartkick"])
+      expect(used.call("app/assets/application.js" => "//= require popper\n")).to eq(["themes"])
+    end
+
     it "only warns about a dependency of another gem if the project tests several versions with Appraisal" do
       stub_installed_gems({ "sorter" => { "sorter.rb" => "module Sorter\nend\n" } })
       tree = { "host" => [GemXray::GemfileParser::DependencyEdge.new(name: "sorter")] }

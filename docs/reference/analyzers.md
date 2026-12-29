@@ -36,7 +36,7 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 - a Railtie, which makes Rails load the gem, if your project has Rails or the gem also extends other code
 - a group that a tool loads itself: `jekyll_plugins` for Jekyll and `nanoc` for Nanoc
 
-Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. Rails makes these available, but your application has to load them. gemxray therefore reports such a gem when no file of the project mentions its assets, for example with `//= require select2`, `@import "select2"`, or `image_tag "select2.png"`.
+Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. Rails makes these available, but your application has to load them. gemxray therefore reports such a gem when no file of the project mentions its assets, for example with `//= require select2`, `@import "select2"`, or `image_tag "select2.png"`. A few popular gems, such as `jquery-rails`, `cocoon`, and `chartkick`, have helpers as well. gemxray reports them when the project uses neither.
 
 Others only render files of one type, such as `jbuilder`, `haml-rails`, `slim-rails`, `rabl`, and `coffee-rails`. gemxray reports them when the project has no such file and its code does not mention them. These findings are at most a `warning`, because a view can also come from another gem.
 

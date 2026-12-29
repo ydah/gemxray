@@ -5,6 +5,7 @@
 ### Before you upgrade
 
 - `scan --ci` may fail because of new `danger` findings: vulnerabilities in the version of Bundler below `BUNDLED WITH` in the lockfile, yanked versions of gems that you only have as dependencies of others, and vulnerabilities in a version of Ruby that gemxray did not find before. For Bundler, run `bundle update --bundler`.
+- `scan --ci` may fail because of new `warning` findings, too, unless you set `--fail-on danger`. Most of them come from `unused`, which finds more gems that Rails loads, but that your project does not use, such as `jbuilder` and `jquery-rails`. To accept a finding, add the gem to `whitelist` or put `# gemxray:ignore` behind its entry.
 - `scan --ci --since` may fail for pull requests that passed before, because it now also reports what another version of a gem, Bundler, or Ruby brings in.
 - `scan --ci --strict` fails if the Gemfile has gems that the lockfile lacks, until you run `bundle install`.
 - A relative path in `security.advisory_db_path` starts from the directory of the project, like `scan_dirs`, and no longer from the directory where you run gemxray. If these are not the same for you, change the path.
@@ -18,6 +19,7 @@
 - `security` tells if the fixed version no longer installs a gem that you may need. For example, `image_processing` 2 no longer installs `ruby-vips`, which Rails needs for image variants with libvips.
 - `unused` finds gems that only render files of one type if the project has no such file, for example `jbuilder`, which `rails new` adds to every application, and also `haml-rails`, `slim-rails`, `rabl`, `coffee-rails`, and `caxlsx_rails`. Before, it took them for used, because Rails loads them.
 - `unused` finds 36 popular gems that Rails loads, but that do nothing until your code calls them, such as `simple_form`, `kaminari`, `carrierwave`, `pundit`, and `view_component`. Before, it took them for used, because Rails loads them.
+- `unused` finds ten popular gems with JavaScript or CSS and a few helpers, such as `jquery-rails`, `cocoon`, `chartkick`, and `font-awesome-rails`, and also `bootstrap`, if the project uses neither.
 - `version --ruby` and `version --rails` name the command for each gem that you can update before the upgrade, and the end of the report combines these commands.
 - `missing --ruby` finds gems in the lockfile that no longer load with the new Ruby, because they need a library that it only bundles as a gem, and do not declare it. For example, `jwt` 2.7.0 needs `base64`, and Rails 7.0.8 needs `base64`, `benchmark`, `bigdecimal`, `drb`, and `mutex_m`. The finding names the gem to add, and the version that installs it by itself.
 - `missing` names the command that adds the gem, such as `bundle add csv`. If several gems are missing, the end of the report has one command for all of them.

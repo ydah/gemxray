@@ -30,6 +30,10 @@ module GemXray
     # The files that Rails takes from a gem without any Ruby code: "vendor/assets/javascripts/select2.js".
     ENGINE_FILES = "{app,assets,config,lib/assets,vendor/assets}/**/*"
     ASSET_PATTERN = %r{\A(?:(?:app|lib|vendor)/)?assets/[^/]+/(.+\.\w+)\z}.freeze
+    # These also have a few helpers, but do nothing without a call of them or a mention of their assets.
+    WIDGET_GEMS = %w[
+      best_in_place bootstrap-sass bootstrap_form chartkick cocoon font-awesome-rails font-awesome-sass jquery-rails local_time nested_form_fields
+    ].freeze
     ANY_METHOD_PATTERN = /\bdef (?:self\.)?([\w?!]+)/.freeze
     # Gems with assets often have methods that tell where the files are or register them.
     ASSET_METHOD_PATTERN = /\A(?:load!|\w+_path|\w+\?|register_\w+)\z/.freeze
@@ -149,7 +153,7 @@ module GemXray
       profile_for(gem_name, version_requirement)&.railtie || false
     end
 
-    # The names of the JavaScript, CSS, and image files of a gem that has nothing else to offer, or an empty list.
+    # The names of the JavaScript, CSS, and image files of a gem that has little else to offer, or an empty list.
     def assets_of(gem_name, version_requirement: nil)
       profile_for(gem_name, version_requirement)&.assets || []
     end
@@ -275,7 +279,7 @@ module GemXray
         method_names: contents.flat_map { |content| content.scan(METHOD_DEFINITION_PATTERN).flatten }.uniq,
         railtie: railtie,
         extends_others: extends_others,
-        assets: railtie && !extends_others ? assets_in(source, contents) : []
+        assets: widget?(source) || (railtie && !extends_others) ? assets_in(source, contents) : []
       )
     end
 
@@ -319,13 +323,21 @@ module GemXray
 
     # Commands that update the assets do not matter to an application.
     def assets_in(source, contents)
+      files = source.is_a?(RemotePackage) ? source.engine_files : engine_files_in(source.full_gem_path)
+      assets = files.map { |path| path[ASSET_PATTERN, 1] }
+      return assets.compact.map { |path| AssetReferences.name_of(path) }.uniq if widget?(source)
+
       code = contents.reject { |content| content.match?(/<\s*(?:::)?Thor\b/) }
       return [] unless code.flat_map { |content| content.scan(ANY_METHOD_PATTERN).flatten }.all? { |name| name.match?(ASSET_METHOD_PATTERN) }
 
-      files = source.is_a?(RemotePackage) ? source.engine_files : engine_files_in(source.full_gem_path)
-      assets = files.map { |path| path[ASSET_PATTERN, 1] }
       # Views, helpers, and translations of an engine work without being mentioned.
       assets.all? ? assets.map { |path| AssetReferences.name_of(path) }.uniq : []
+    end
+
+    # The directory usually ends with the version, or with the commit for a gem from Git.
+    def widget?(source)
+      directory = File.basename(source.full_gem_path)
+      WIDGET_GEMS.intersect?([directory, directory.rpartition("-").first])
     end
 
     def engine_files_in(directory)
