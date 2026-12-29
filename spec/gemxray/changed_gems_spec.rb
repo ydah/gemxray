@@ -245,6 +245,16 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "accepts a successor that has the method with the name of the removed gem" do
+    stub_installed_gems(%w[state_machine state_machines].to_h { |name| [name, { "#{name}.rb" => "module #{name.delete('_').capitalize}\n  def state_machine\n  end\nend\n" }] })
+    with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "state_machine"), "app/models/a.rb" => "class A\n  state_machine :b\nend\n") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile.lock" => lockfile("rack", "state_machines"))
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq([])
+    end
+  end
+
   it "recognizes helpers of the removed gem in views" do
     stub_installed_gems("simple_form" => { "simple_form.rb" => "module SimpleForm\n  def simple_form_for(record)\n  end\nend\n" })
     with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "simple_form"), "app/views/a.html.erb" => "") do |dir|

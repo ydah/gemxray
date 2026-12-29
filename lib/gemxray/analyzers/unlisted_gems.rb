@@ -76,7 +76,8 @@ module GemXray
       # "devise :recoverable" in the body of a class. Elsewhere, a word such as "money" can be an attribute.
       def macro_call(gem_entry, paths, installed)
         name = gem_entry.name
-        return unless gem_metadata_resolver.methods_of(name, version_requirement: metadata_version(gem_entry)).include?(name)
+        # production_call knows whether another gem has a method such as state_machine, too.
+        return if name.include?("_") || !gem_metadata_resolver.methods_of(name, version_requirement: metadata_version(gem_entry)).include?(name)
         return if constants_of(installed).any? { |constant| constant.casecmp?(name) }
 
         path = files_by_first_word(paths).fetch(name, []).find { |file| called_unconditionally?(name, file, :class_calls?) }
