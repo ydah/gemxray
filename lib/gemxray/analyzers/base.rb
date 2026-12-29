@@ -11,6 +11,12 @@ module GemXray
         stimulus-rails importmap-rails propshaft web-console solid_queue
         solid_cache solid_cable tzinfo-data
       ].freeze
+      # Rails loads these as well, but all they do is to render files with these extensions.
+      TEMPLATE_GEMS = {
+        "axlsx_rails" => ".axlsx", "caxlsx_rails" => ".axlsx", "coffee-rails" => ".coffee", "haml" => ".haml", "haml-rails" => ".haml",
+        "hamlit" => ".haml", "hamlit-rails" => ".haml", "jb" => ".jb", "jbuilder" => ".jbuilder", "mjml-rails" => ".mjml",
+        "rabl" => ".rabl", "rabl-rails" => ".rabl", "slim" => ".slim", "slim-rails" => ".slim"
+      }.freeze
       MAX_LISTED_LIMITS = 3
       MAX_DEPTH_OF_NEEDS = 3
       OVERRIDE = "the override in the Gemfile"
@@ -238,7 +244,7 @@ module GemXray
       # Many gems have a Railtie, but also work without Rails. Then nothing loads it.
       # Those that extend other code, such as scout_apm, may still do their work as soon as Bundler requires them.
       def loaded_by_rails?(gem_name, version)
-        gem_metadata_resolver.railtie?(gem_name, version_requirement: version) &&
+        !TEMPLATE_GEMS.key?(gem_name) && gem_metadata_resolver.railtie?(gem_name, version_requirement: version) &&
           (rails_possible? || !gem_metadata_resolver.usage_blind_spot(gem_name, version_requirement: version).nil?)
       end
 

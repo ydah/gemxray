@@ -16,6 +16,7 @@
 - `security` finds the version of Ruby in more places: in a `Dockerfile` that takes it from any `ARG` or a default, as in `FROM ruby:${VERSION}` or `FROM ruby:${RUBY_VERSION:-3.4.9}`, in a `Containerfile`, in `docker/`, `.docker/`, and `.dockerdev/`, and in a `mise.toml` with `ruby = { version = "3.4.9" }` or a list. Before, it left out Ruby there without a word.
 - `security` warns about gems that are in the Gemfile, but not in the lockfile, because it cannot check them for vulnerabilities. Before, it left them out without a word.
 - `security` tells if the fixed version no longer installs a gem that you may need. For example, `image_processing` 2 no longer installs `ruby-vips`, which Rails needs for image variants with libvips.
+- `unused` finds gems that only render files of one type if the project has no such file, for example `jbuilder`, which `rails new` adds to every application, and also `haml-rails`, `slim-rails`, `rabl`, `coffee-rails`, and `caxlsx_rails`. Before, it took them for used, because Rails loads them.
 - `version --ruby` and `version --rails` name the command for each gem that you can update before the upgrade, and the end of the report combines these commands.
 - `missing --ruby` finds gems in the lockfile that no longer load with the new Ruby, because they need a library that it only bundles as a gem, and do not declare it. For example, `jwt` 2.7.0 needs `base64`, and Rails 7.0.8 needs `base64`, `benchmark`, `bigdecimal`, `drb`, and `mutex_m`. The finding names the gem to add, and the version that installs it by itself.
 - `missing` names the command that adds the gem, such as `bundle add csv`. If several gems are missing, the end of the report has one command for all of them.
@@ -30,6 +31,7 @@
 - `unused` no longer reports a gem whose command only runs in a `Containerfile`, a `Dockerfile` in `docker/`, `.docker/`, or `.dockerdev/`, or as `bundle exec …` in more places: files such as `fly.toml`, `render.yaml`, and `app.json`, all files of CI services in directories such as `.buildkite/`, hooks in `.husky/`, `.githooks/`, and `.kamal/hooks/`, `.devcontainer/`, and shell scripts in `scripts/`, `docker/`, and `deploy/`.
 - `unused` no longer reports a gem such as `base64` or `bigdecimal` that Ruby used to have, if another gem in the lockfile does not load without it and does not declare it. `why` names that gem.
 - `unused` finds what gems with more than 500 files, such as `rubocop`, require without declaring it. Before, it only looked at the first 500 files.
+- `unused` no longer reports `sass-rails` if only `vendor/assets` or a file such as `app.css.scss.erb` has Sass, or if the application sets `css_compressor = :sass`.
 - `unused` recognizes the drivers behind `Sequel.sqlite("app.db")`, `Sequel.postgres`, and similar methods.
 - `unused` tells if a dependency of another gem installs the unused gem, too, so that you know that nothing gets lost with the entry.
 - `unused` no longer reports `rake-compiler` in gems with an extension in Rust, whose `Rakefile` uses `RbSys::ExtensionTask`.

@@ -688,6 +688,32 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       end
     end
 
+    it "reports gems that only render files of a type that the project does not have" do
+      gems = %w[coffee-rails haml-rails jbuilder sass-rails]
+      railtie = "class Railtie < Rails::Railtie\nend\n"
+      stub_installed_gems(gems.to_h { |name| [name, { "#{name}.rb" => name == "sass-rails" ? "" : railtie }] })
+      unused = lambda do |files|
+        with_project({ "Gemfile" => "", "app/a.rb" => "" }.merge(files)) do |dir|
+          config = build_config(dir)
+          build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan, locked_versions: { "railties" => "8.0.0" })
+            .analyze(gems.map { |name| build_gem_entry(name: name) })
+        end
+      end
+      names = ->(files) { gems - unused.call(files).map(&:gem_name) }
+
+      expect(unused.call({}).find { |result| result.gem_name == "jbuilder" }).to have_attributes(
+        severity: :warning, reasons: [have_attributes(detail: "the project has no .jbuilder files, and its code does not mention the gem; verify manually because another gem may have such files")]
+      )
+      expect(names.call("app/views/show.json.jbuilder" => "json.id 1\n")).to eq(["jbuilder"])
+      expect(names.call("app/a.rb" => "Jbuilder.encode { |json| json.id 1 }\n")).to eq(["jbuilder"])
+      expect(names.call("app/a.rb" => %(haml_template "%p"\n))).to eq(["haml-rails"])
+      expect(names.call("vendor/engines/shop/app/views/a.html.haml" => "%p\n")).to eq(["haml-rails"])
+      expect(names.call("app/assets/a.js.coffee.erb" => "a = 1\n")).to eq(["coffee-rails"])
+      expect(names.call("vendor/assets/a.scss" => "")).to eq(["sass-rails"])
+      expect(names.call("config/environments/production.rb" => "config.assets.css_compressor = :sass\n")).to eq(["sass-rails"])
+      expect(names.call("config/environments/production.rb" => "# config.assets.css_compressor = :sass\n")).to be_empty
+    end
+
     it "only warns about a dependency of another gem if the project tests several versions with Appraisal" do
       stub_installed_gems({ "sorter" => { "sorter.rb" => "module Sorter\nend\n" } })
       tree = { "host" => [GemXray::GemfileParser::DependencyEdge.new(name: "sorter")] }

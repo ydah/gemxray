@@ -213,6 +213,7 @@ module GemXray
         return "#{library} uses it when it is installed" if library
 
         (undeclared_need(gem_entry, gems) unless installed_anyway) ||
+          (TEMPLATE_GEMS.key?(gem_entry.name) && "another gem may have such files") ||
           gem_metadata_resolver.usage_blind_spot(gem_entry.name, version_requirement: metadata_version(gem_entry)) ||
           unconfirmed_dependency(gem_entry) || (other_versions if installed_anyway) || missing_code
       end
@@ -324,6 +325,8 @@ module GemXray
         asset = unused_assets(gem_entry).min_by(&:length)
         detail = if asset
                    "none of the assets of the gem, such as \"#{asset}\", is mentioned in the project"
+                 elsif TEMPLATE_GEMS.key?(gem_entry.name)
+                   "the project has no #{TEMPLATE_GEMS.fetch(gem_entry.name)} files, and its code does not mention the gem"
                  elsif gem_entry.development_group?
                    "no usage found in code (group :development / :test)"
                  else
@@ -345,7 +348,16 @@ module GemXray
           code_snapshot.dependency_used?(gem_entry.name) ||
           used_by_code?(gem_entry, gems) ||
           (autoloaded_gem?(gem_entry) && unused_assets(gem_entry).empty?) ||
-          loads_railtie?(gem_entry, gems)
+          loads_railtie?(gem_entry, gems) ||
+          renders_files?(gem_entry.name)
+      end
+
+      # The scan leaves out these directories, and takes "app.js.coffee.erb" for ERB.
+      def renders_files?(gem_name)
+        extensions = [TEMPLATE_GEMS[gem_name], *CodeScanner::ASSET_GEMS.select { |_extension, names| names.include?(gem_name) }.keys].compact.uniq
+        extensions.any? do |extension|
+          Dir.glob(["{app,lib}/assets/**/*#{extension}.erb", "vendor/{assets,engines,gems,plugins}/**/*#{extension}{,.erb}"], base: config.project_root).any?
+        end
       end
 
       # Rails makes the assets of these gems available, but an application has to load them.

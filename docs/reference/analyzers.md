@@ -38,6 +38,8 @@ gemxray looks for these signs in Ruby files, in templates, and in scripts that s
 
 Some gems, such as `select2-rails`, only have JavaScript, CSS, or image files. Rails makes these available, but your application has to load them. gemxray therefore reports such a gem when no file of the project mentions its assets, for example with `//= require select2`, `@import "select2"`, or `image_tag "select2.png"`.
 
+Others only render files of one type, such as `jbuilder`, `haml-rails`, `slim-rails`, `rabl`, and `coffee-rails`. gemxray reports them when the project has no such file and its code does not mention them. These findings are at most a `warning`, because a view can also come from another gem.
+
 Well-known development tools, such as rspec, rubocop, and their plugins, are never reported as unused.
 
 In an application, which has a directory `app` or a file `config.ru` but no gemspec, gemxray also looks for gems that only the files in `spec`, `test`, and `features` use, although production installs them:
