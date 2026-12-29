@@ -86,7 +86,7 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     expect(notice_in("# old\n\n⚠️**STATUS**: This project is now archived. See [this issue](https://example.com).\n"))
       .to eq("STATUS: This project is now archived. See this issue.")
     expect(notice_in("# ⚠️ Old\n\n**This library is not actively maintained.**\n")).to eq("This library is not actively maintained.")
-    expect(notice_in("# old\n\nText\n\n## ⚠️ DEPRECATION WARNING ⚠️\n\n`old` will not be updated.\n")).to eq("DEPRECATION WARNING ⚠️")
+    expect(notice_in("# old\n\nText\n\n## ⚠️ DEPRECATION WARNING ⚠️\n\n`old` will not be updated.\n")).to eq("DEPRECATION WARNING. old will not be updated.")
     expect(notice_in("# Old\n\n**The `old_gem` gem is deprecated. Use `new_gem`.**\n")).to eq("The old_gem gem is deprecated. Use new_gem.")
     expect(notice_in("# Old\n\n**Note**: [Old Gem should be considered obsolete](https://example.com)\n"))
       .to eq("Note: Old Gem should be considered obsolete")
@@ -104,18 +104,18 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
       "This gem is no longer maintained in favor of new_gem.", "DEPRECATED: use new_gem.", "Deprecated in favor of new_gem.",
       "This gem is no longer maintained for lack of time.", "This gem has been replaced by a new gem, new_gem.", "This project is no longer maintained on GitHub."
     ].each { |sentence| expect(notice_in("# Old\n\nText.\n\n**#{sentence}**\n")).to eq(sentence) }
-    expect(notice_in("# Old\n\nText.\n\n## DEPRECATED\n\nUse new_gem.\n")).to eq("DEPRECATED")
+    expect(notice_in("# Old\n\nText.\n\n## DEPRECATED\n\nUse new_gem.\n")).to eq("DEPRECATED. Use new_gem.")
     expect(notice_in("[badge]\n\n# old-config 1.2\n\n**DEPRECATED:** use new_gem.\n\n## Options\n")).to eq("DEPRECATED: use new_gem.")
     expect(notice_in("<h1>Old</h1>\n\n# Configuration\n\nDEPRECATED: `--x`, use `--y`.\n")).to be_nil
     expect(notice_in("Old\n===\n\n# Changes in 2.0\n\nDEPRECATED: `--x`, use `--y`.\n")).to be_nil
   end
 
   it "finds notices in other kinds of headings" do
-    expect(notice_in("[badge]\n\nDISCONTINUED\n------------\n\nText\n")).to eq("DISCONTINUED")
-    expect(notice_in("# old\n\n### Status: UNMAINTAINED\n\nText\n")).to eq("Status: UNMAINTAINED")
+    expect(notice_in("[badge]\n\nDISCONTINUED\n------------\n\nText\n")).to eq("DISCONTINUED. Text")
+    expect(notice_in("# old\n\n### Status: UNMAINTAINED\n\nText\n")).to eq("Status: UNMAINTAINED. Text")
     expect(notice_in("# NOTICE: This gem is out of support as of 2019-03-31\n")).to eq("NOTICE: This gem is out of support as of 2019-03-31")
     expect(notice_in("# Old\n\n**Notice:** Old Gem is no longer supported.\n")).to eq("Notice: Old Gem is no longer supported.")
-    expect(notice_in("# old\n\n## NOTICE: End of life\n\nText\n")).to eq("NOTICE: End of life")
+    expect(notice_in("# old\n\n## NOTICE: End of life\n\nText\n")).to eq("NOTICE: End of life. Text")
     expect(notice_in("# Old Gem is no longer under active development\n")).to eq("Old Gem is no longer under active development")
     expect(notice_in("# Old\n\n**Old Gem was rendered obsolete in Rails 4.2**.\n")).to eq("Old Gem was rendered obsolete in Rails 4.2.")
     expect(notice_in("# old\n\nDiscontinued\n\n---\n\n### Status: stable\n")).to be_nil
@@ -127,7 +127,11 @@ RSpec.describe GemXray::DeprecatedGemFetcher do
     expect(notice_in("# Old\r\n\r\n> [!WARNING]\r\n> This gem is deprecated. Use\r\n> new_gem.\r\n>\r\n> Thanks.\r\n\r\nText\r\n"))
       .to eq("This gem is deprecated. Use new_gem.")
     expect(notice_in("This gem is no longer maintained.\n* a list\n")).to eq("This gem is no longer maintained.")
-    expect(notice_in("# Old\n\n## Deprecation notice\nUse new_gem.\n")).to eq("Deprecation notice")
+    expect(notice_in("# Old\n\n## Deprecation notice\nUse new_gem.\n")).to eq("Deprecation notice. Use new_gem.")
+    expect(notice_in("🚨 Deprecation Notice 🚨\n\n**Use [new_gem](https://example.com)**\nsoon.\n\nMore\n")).to eq("Deprecation Notice. Use new_gem soon.")
+    ["## Install\n", "- a list\n", "![badge](x)\n", "```\n", "---\n", ""].each do |rest|
+      expect(notice_in("# Old\n\n## Deprecation notice\n\n#{rest}")).to eq("Deprecation notice")
+    end
     long = "This gem is deprecated. #{'x' * 126}"
     expect(notice_in("# Old\n\n#{long}\n")).to eq(long)
     expect(notice_in("# Old\n\n#{long}yz\n")).to eq("#{long}...")

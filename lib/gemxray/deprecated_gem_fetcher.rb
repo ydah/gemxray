@@ -43,6 +43,9 @@ module GemXray
     README_TOP = 2_000
     # The rest of a paragraph often names the successor. Headings, lists, tables, and badges start something else.
     PARAGRAPH = /\A[^\n]*(?:\n(?![ \t\r>]*(?:[\#=|<*+-]|\[?!\[|```|\d+\.\s|$))[^\n]*)*/.freeze
+    # These say nothing about the reason or the successor, but the paragraph below often does.
+    BARE_LABEL = /\A[^\w\n]*(?:(?:(?:project )?status|notice|warning)[^\w\n]+)?(?:deprecated|#{HEADING_WORDS})[^\w\n]*\z/i.freeze
+    NOT_A_PARAGRAPH = /\A(?:[\#=|<]|[*+-]\s|[-_*]{3}|\[?!\[|```|\d+\.\s|\z)/.freeze
     MAX_NOTICE_LENGTH = 150
     README_FILES = %w[README.md readme.md README.markdown README.rdoc README.txt README].freeze
 
@@ -143,7 +146,15 @@ module GemXray
     def notice_at(readme, position)
       start = readme[0, position].rindex("\n")&.succ || 0
       notice = readme[start..]
-      plain_text(notice[notice.match?(/\A[> ]*[#=]/) ? /\A.*/ : PARAGRAPH][0, README_TOP].gsub(/\s*\n[\s>]*/, " "))
+      text = notice[notice.match?(/\A[> ]*[#=]/) ? /\A.*/ : PARAGRAPH]
+      below = paragraph_below(notice[text.length..]) if text.match?(BARE_LABEL)
+      text = "#{text.sub(/[^\p{L}\p{N}]+\z/, '')}. #{below}" if below
+      plain_text(text[0, README_TOP].gsub(/\s*\n[\s>]*/, " "))
+    end
+
+    def paragraph_below(rest)
+      text = rest[0, README_TOP].sub(/\A[\s>]*(?:[-=]{3,}\s*\n[\s>]*)?/, "")
+      text[PARAGRAPH] unless text.match?(NOT_A_PARAGRAPH)
     end
 
     # The name has to start a sentence, because "support for NAME is deprecated" is about something else.
