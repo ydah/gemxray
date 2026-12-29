@@ -433,16 +433,17 @@ RSpec.describe GemXray::CodeScanner do
         "test/user_test.rb" => "Socket.stubs(:gethostname)\n'é'.to_ascii\n",
         "app/models/crop.rb" => "has_one_time_password\ntranslates :name\nPlanting.median(:lifespan)\nsafely { sync }\nrespond_with(@crops)\n",
         "app/models/product.rb" => "paginates_per 5\namoeba { enable }\nstate_machine :state do\nend\npositioned on: :list\ndevise :two_factor_authenticatable\n",
-        "app/controllers/products_controller.rb" => "gon.items = Product.ransack(params[:q]).result\nProduct.import(rows)\n",
+        "app/controllers/products_controller.rb" => "gon.items = Product.ransack(params[:q]).result\nProduct.import(rows)\nrequest.env['omniauth.auth']\n",
         "app/views/products/edit.html.erb" => "<%= semantic_form_for(@product) { } %>\n<%= div_for(@product) { } %>\n",
         "config/routes.rb" => "localized do\nend\n",
+        "config/initializers/assets.rb" => "ExecJS.runtime = ExecJS::Runtimes::MiniRacer\n",
         "spec/models/product_spec.rb" => "its(:name) { is_expected.to eq 1 }\nexpect(a).to have(3).items\nwith_them { }\nlet(:a) { mock_model(User) }\n",
         "spec/support/database.rb" => %(connect(adapter: "sqlite3")\nconnect("adapter" => 'mysql')\nconnect(adapter: name, host: "trilogy")\n),
         "test/dummy/config/database.yml" => "test:\n  adapter: tiny_tds\n",
         "guides/Rakefile" => %(task(:lint) { sh "bundle exec mdl" }\n),
         "examples/Gemfile" => %(sh "bundle exec rouge"\n),
         "config/puma.rb" => "plugin :statsd\n# plugin :heroku\n",
-        "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\n",
+        "app/services/mailbox.rb" => "imap.authenticate('XOAUTH2', user, token)\nputs 'sent'.green\nEM.run { poll }\n",
         "spec/features/login_spec.rb" => "describe 'Login', type: :feature do\nend\n",
         "config/newrelic.yml" => "common:\n  app_name: shop\n",
         "app/assets/javascripts/list.jst.eco" => "<%= @name %>\n",
@@ -463,7 +464,7 @@ RSpec.describe GemXray::CodeScanner do
           kaminari sqlite3 mysql tiny_tds mdl
           amoeba state_machines-activerecord positioning devise-two-factor gon ransack activerecord-import formtastic
           record_tag_helper route_translator rspec-its rspec-collection_matchers rspec-parameterized rspec-activemodel-mocks
-          minima jekyll-feed middleman-blog middleman-favicon-maker
+          minima jekyll-feed middleman-blog middleman-favicon-maker mini_racer omniauth colorize eventmachine
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
