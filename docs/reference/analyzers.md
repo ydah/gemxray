@@ -170,6 +170,8 @@ If you compare with an earlier revision, as in `gemxray scan --since main`, gemx
   → Add gem "octokit" to Gemfile (bundle add octokit), or remove the code that needs it
 ```
 
+The finding names one place. [`gemxray why octokit`](../commands/#why) shows the others.
+
 **Severity.** `warning`, or `info` if another gem installs the gem.
 
 **What to do.** Add the gem to your Gemfile, or move it out of the group. This analyzer needs a lockfile, and prints a warning without one.

@@ -163,6 +163,22 @@ RSpec.describe GemXray::GemMetadataResolver do
     end
   end
 
+  it "finds the newest package that it has already unpacked if nobody may ask for the gem and its version is unknown" do
+    Dir.mktmpdir("gem-metadata") do |dir|
+      %w[1.9.0 1.10.0].each do |version|
+        gem_path, = build_remote_gem(dir, "fancy_remote", version, extension: { "lib/v#{version.delete('.')}.rb" => "" })
+        described_class.new(cache_dir: "#{dir}/cache", remote_fetcher: instance_double(Gem::RemoteFetcher, download: gem_path))
+                       .require_paths_for("fancy_remote", version_requirement: version)
+      end
+      FileUtils.cp_r("#{dir}/cache/extracted/fancy_remote-1.10.0", "#{dir}/cache/extracted/fancy_remote-2fa-3.0.0")
+      resolver = described_class.new(cache_dir: "#{dir}/cache", spec_fetcher: instance_double(Gem::SpecFetcher), unpublished: %w[fancy_remote other])
+
+      expect(resolver.require_paths_for("fancy_remote")).to contain_exactly("fancy_remote", "v1100")
+      expect(resolver.require_paths_for("fancy_remote", version_requirement: "2.0.0")).to eq([])
+      expect(resolver.require_paths_for("other")).to eq([])
+    end
+  end
+
   it "downloads a locked version without asking the index" do
     Dir.mktmpdir("gem-metadata") do |dir|
       gem_path, = build_remote_gem(dir, "fancy_remote", "1.2.3")

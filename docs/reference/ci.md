@@ -80,6 +80,8 @@ Change two steps of the workflow above. The last one becomes two, so that the we
 
 For a pull request, GitHub checks out a merge commit. `HEAD^1` is the target branch before that merge. On your own machine, use the name of the branch, as in `gemxray scan --since origin/main`.
 
+With `--fail-on danger`, a gem that the pull request removes although the code still uses it is in the report, but does not fail the step, because it is a `warning`. Leave out `--fail-on danger` in the step for pull requests to fail because of warnings, too.
+
 Updates to another version of a gem do not count otherwise, so an update by Dependabot does not fail because of findings that the earlier version had, too. If an update brings in a new vulnerability, the report also lists the older ones of that gem. New vulnerabilities also appear without a pull request, and the weekly run finds them.
 
 ## Several Gemfiles in one repository

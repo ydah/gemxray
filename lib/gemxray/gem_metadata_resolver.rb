@@ -380,7 +380,8 @@ module GemXray
       return reach(gem_name) { @github_source.package(gem_name, *github) } if github
 
       extracted = extracted_package(gem_name, version_requirement)
-      return extracted if extracted || @unpublished.include?(gem_name)
+      return extracted if extracted
+      return (newest_extracted_package(gem_name) unless version_requirement) if @unpublished.include?(gem_name)
 
       reach(gem_name) do
         raise SocketError unless http.reachable?(URI(Gem.sources.first.uri.to_s))
@@ -474,6 +475,16 @@ module GemXray
       # A package for one platform: "nokogiri-1.19.0-arm64-darwin".
       manifest = Dir["#{directory}-*/#{MANIFEST}"].first
       read_package(File.dirname(manifest)) if manifest
+    end
+
+    # Nobody knows the version of a gem that is no longer in the bundle, but an earlier scan may have read it.
+    def newest_extracted_package(gem_name)
+      directories = Dir["#{File.join(cache_extract_dir, gem_name)}-*/#{MANIFEST}"].to_h do |path|
+        directory = File.dirname(path)
+        [directory, File.basename(directory).delete_prefix("#{gem_name}-")[/\A\d+(?:\.\w+)*(?=-|\z)/]]
+      end
+      newest = directories.compact.max_by { |_directory, version| Gem::Version.new(version) }
+      read_package(newest.first) if newest
     end
 
     def read_package(directory)
