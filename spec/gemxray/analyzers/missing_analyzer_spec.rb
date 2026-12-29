@@ -517,6 +517,14 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan(%(#!/usr/bin/env ruby\nrequire "faraday"\n))).to be_empty
     end
 
+    it "suggests the groups of the gem that installs them, so that production does not get them" do
+      code = %(require "faraday"\n)
+
+      expect(scan(code, gemfile: %(gem "octokit", group: :test\n)).first.suggestion).to start_with('Consider adding gem "faraday" to the group test in Gemfile, so')
+      expect(scan(code, gemfile: %(gem "octokit", group: %i[development test]\n)).first.suggestion).to include("to the groups development and test in Gemfile")
+      expect(scan(code, gemfile: %(gem "octokit", group: %i[default test]\n)).first.suggestion).to include("to Gemfile, so")
+    end
+
     it "passes over directories with a gemspec or a Gemfile of their own" do
       code = %(require "faraday"\n)
 

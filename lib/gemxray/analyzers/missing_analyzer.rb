@@ -211,9 +211,13 @@ module GemXray
           chain = path_to(GemEntry.new(name: name), gems) if path
           next unless chain
 
+          # Production does not need what only a gem for tests installs.
+          parent = gems.find { |gem_entry| gem_entry.name == chain.first }
+          groups = parent.only_for_development? ? parent.groups : []
+          place = groups.any? ? "the group#{'s' if groups.length > 1} #{groups.join(' and ')} in Gemfile" : "Gemfile"
           Result.new(
             gem_name: name,
-            suggestion: "Consider adding gem \"#{name}\" to Gemfile#{add_command(name)}, so that your code still works if #{chain[-2]} no longer needs it",
+            suggestion: "Consider adding gem \"#{name}\" to #{place}#{add_command(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it",
             reasons: [Result::Reason.new(
               type: :missing, severity: :info,
               detail: "#{path.delete_prefix("#{config.project_root}/")} requires \"#{feature}\", which the Gemfile does not list (installed through #{chain.join(' -> ')})"
@@ -438,8 +442,8 @@ module GemXray
       end
 
       # Unlike other commands of Bundler, this one has no option for another Gemfile.
-      def add_command(name)
-        " (bundle add #{name})" unless GemXray.gemfile_option(gemfile_parser.gemfile_path)
+      def add_command(name, groups = [])
+        " (bundle add #{name}#{" --group #{groups.join(',')}" if groups.any?})" unless GemXray.gemfile_option(gemfile_parser.gemfile_path)
       end
 
       # This loads the gems of the Gemfile, but not what a gemspec declares.
