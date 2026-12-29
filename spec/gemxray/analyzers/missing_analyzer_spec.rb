@@ -497,13 +497,13 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
   end
 
   describe "gems that only another gem installs" do
-    def scan(code, gemfile: %(gem "octokit"\n), files: {})
+    def scan(code, gemfile: %(gem "octokit"\n), files: {}, ruby_version: "3.4")
       stub_installed_gems("faraday" => { "faraday.rb" => "module Faraday\nend\n", "faraday/adapter.rb" => "" }, "octokit" => { "octokit.rb" => "module Octokit\nend\n" },
                           "octokit-core" => { "octokit/core.rb" => "" }, "redis-client" => { "redis_client.rb" => "" })
       lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    faraday (1.0.0)\n    json (2.0.0)\n    octokit (1.0.0)\n      faraday\n      json\n      octokit-core\n      " \
              "rack\n    octokit-core (1.0.0)\n      redis-client\n    rack (1.0.0)\n    redis-client (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  octokit\n"
       with_project({ "Gemfile" => gemfile, "Gemfile.lock" => lock, "lib/client.rb" => code }.merge(files)) do |dir|
-        GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results
+        GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: ruby_version)).run.results
       end
     end
 
@@ -563,6 +563,8 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       )
       expect(result.suggestion).to eq('Add gem "faraday" to Gemfile, or use it only where it is installed')
       expect(scan("", gemfile: gemfile, files: { "spec/a_spec.rb" => %(require "faraday"\n) }).map(&:severity)).to eq([:info])
+      lock = "GEM\n  specs:\n    octokit (1.0.0)\n      ostruct\n    ostruct (1.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  octokit\n"
+      expect(scan("OpenStruct.new", gemfile: gemfile, files: { "Gemfile.lock" => lock }, ruby_version: "4.0").first.reasons.first.detail).to include("uses OpenStruct, but")
       expect(scan("RedisClient.new", gemfile: %(#{gemfile}gem "octokit-core", groups: %i[default test]\n)).map(&:severity)).to eq([:info])
     end
 

@@ -252,7 +252,7 @@ module GemXray
 
       # Only constants with the name of the gem, such as Faraday, because nobody has to inspect or download the gem for these.
       def unlisted_constant(name)
-        key = name.delete("-_").downcase
+        key = LIBRARY_CONSTANTS.fetch(name, name.delete("-_")).downcase
         files_by_namespace.fetch(key, []).each do |path|
           next if !path.end_with?(".rb") || path.delete_prefix(config.project_root).match?(DEVELOPMENT_PATH)
 
