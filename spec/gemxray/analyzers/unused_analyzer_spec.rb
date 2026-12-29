@@ -743,6 +743,25 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
       expect(used.call(%(render :pdf => "invoice"\n))).to eq(%w[wicked_pdf translations])
     end
 
+    it "reports such gems even if Rails loads what they install" do
+      railtie = "class Railtie < Rails::Railtie\nend\n"
+      stub_installed_gems("kaminari" => { "kaminari.rb" => %(require "kaminari/core"\n) }, "kaminari-core" => { "kaminari/core.rb" => "#{railtie}def paginate\nend\n" },
+                          "draper" => { "draper.rb" => %(require "request_store"\n) }, "request_store" => { "request_store.rb" => railtie })
+      edges = { "kaminari" => "kaminari-core", "draper" => "request_store" }.transform_values { |name| [GemXray::GemfileParser::DependencyEdge.new(name: name)] }
+      unused = lambda do |code|
+        with_project("Gemfile" => "", "app/a.rb" => code) do |dir|
+          config = build_config(dir)
+          build_analyzer(config: config, snapshot: GemXray::CodeScanner.new(config).scan, locked_versions: { "railties" => "8.0.0" },
+                         dependency_resolver: GemXray::DependencyResolver.new(edges))
+            .analyze(%w[kaminari draper].map { |name| build_gem_entry(name: name) }).map(&:gem_name)
+        end
+      end
+
+      expect(unused.call("")).to eq(%w[kaminari draper])
+      expect(unused.call("paginate posts\n")).to eq(["draper"])
+      expect(unused.call("decorates_assigned :post\n")).to eq(["kaminari"])
+    end
+
     it "reports gems with assets and a few helpers if nothing mentions either" do
       railtie = "class Railtie < Rails::Railtie\nend\n"
       stub_installed_gems(

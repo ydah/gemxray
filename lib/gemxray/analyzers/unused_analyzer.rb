@@ -380,6 +380,9 @@ module GemXray
 
       # All that dotenv-rails does is to require dotenv, which then adds itself to Rails.
       def loads_railtie?(gem_entry, gems)
+        # draper installs request_store, which has a railtie, but does nothing on its own.
+        return false if TEMPLATE_GEMS.key?(gem_entry.name) || CALLED_GEMS.include?(gem_entry.name)
+
         dependencies = dependency_resolver ? dependency_resolver.dependencies_of(gem_entry.name) - gems.map(&:name) : []
         return false if dependencies.empty?
 

@@ -21,8 +21,9 @@ module GemXray
       CALLED_GEMS = %w[
         active_model_serializers active_storage_validations activeadmin acts-as-taggable-on administrate ahoy_matey audited
         breadcrumbs_on_rails carrierwave doorkeeper draper flipper geocoder globalize graphql gretel inline_svg invisible_captcha
-        kaminari meta-tags money-rails paper_trail pg_search phlex-rails phonelib pundit recaptcha rolify searchkick simple_form
-        statesman store_model validates_timeliness view_component wicked_pdf will_paginate
+        kaminari kaminari-actionview kaminari-activerecord kaminari-core meta-tags money-rails paper_trail pg_search phlex-rails
+        phonelib pundit recaptcha rolify searchkick simple_form statesman store_model validates_timeliness view_component wicked_pdf
+        will_paginate
       ].freeze
       MAX_LISTED_LIMITS = 3
       MAX_DEPTH_OF_NEEDS = 3
