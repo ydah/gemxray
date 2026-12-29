@@ -364,6 +364,8 @@ RSpec.describe GemXray::GemMetadataResolver do
     stub_installed_gems({ "native_patch" => { "native_patch.rb" => "class String\n  def patch; end\nend\n" } }, ["patch"])
     expect(described_class.new.usage_blind_spot("native_patch"))
       .to eq("the gem extends other code, which a scan cannot trace, and someone may run its command patch by hand")
+    stub_installed_gems("gem-bump" => { "bump.rb" => "class Bump\nend\n", "rubygems_plugin.rb" => "require 'bump'\n" })
+    expect(described_class.new.usage_blind_spot("gem-bump")).to eq("it extends the command gem, which someone may run by hand")
   end
 
   it "finds what the extension of a downloaded gem requires, and remembers it" do

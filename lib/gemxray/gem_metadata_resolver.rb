@@ -166,7 +166,8 @@ module GemXray
 
       reasons = [
         ("the gem extends other code, which a scan cannot trace" if profile.extends_others || profile.constants.empty?),
-        ("someone may run its command #{profile.executables.first} by hand" if profile.executables.any?)
+        ("someone may run its command #{profile.executables.first} by hand" if profile.executables.any?),
+        ("it extends the command gem, which someone may run by hand" if profile.require_paths.include?("rubygems_plugin"))
       ].compact
       reasons.join(", and ") if reasons.any?
     end

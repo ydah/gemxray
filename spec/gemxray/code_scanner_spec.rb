@@ -497,16 +497,18 @@ RSpec.describe GemXray::CodeScanner do
         "fastlane/Fastfile" => "lane(:beta) do\n  slather\n  firebase_app_distribution(app: '1')\nend\n", "db.rb" => %(DB = Sequel.connect("sqlite://a.db")\n),
         "features/support/env.rb" => "Capybara.default_driver = :selenium_chrome\n",
         "Rakefile" => "task :default\n", ".yardopts" => "--markup markdown\n",
+        ".mdlrc" => "", ".streerc" => "", ".github_changelog_generator" => "user=a\n", "lib/app/lexer.rex" => "class Lexer\n",
         "config.ru" => "run App\n", "Appraisals" => "", "app.rb" => "class App < Roda\n  plugin :rodauth do\n  end\n  # plugin :rodish\nend\n"
       ) do |dir|
         snapshot = described_class.new(build_config(dir)).scan
         used = %w[
           jekyll jekyll-paginate webrick cocoapods berkshelf cucumber puppet middleman test-kitchen kitchen-dokken asciidoctor
           fastlane slather fastlane-plugin-firebase_app_distribution sqlite3 selenium-webdriver rake yard puma rackup appraisal rodauth
+          mdl syntax_tree github_changelog_generator rexical redcarpet
         ]
 
         expect(used.reject { |name| snapshot.mentioned?(name) }).to eq([])
-        expect(%w[danger reek metadata-json-lint kitchen-vagrant whenever falcon rodish].select { |name| snapshot.mentioned?(name) }).to eq([])
+        expect(%w[danger reek rufo metadata-json-lint kitchen-vagrant whenever falcon rodish].select { |name| snapshot.mentioned?(name) }).to eq([])
       end
     end
 
