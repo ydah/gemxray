@@ -59,7 +59,8 @@ module GemXray
         # Only "bundle install" is missing for those that someone has just added to the Gemfile.
         added = gemfile_parser.missing_in_lockfile(gems).map(&:name)
         from_bundle = missing_from_bundle(locked.keys + added)
-        from_bundle + missing_for_gems(locked, locked.keys + added + from_bundle.map(&:gem_name)) + in_gemspecs + missing_in_production(gems) + missing_in_gemfile(gems, locked)
+        from_bundle + missing_for_gems(locked, locked.keys + added + from_bundle.map(&:gem_name)) + in_gemspecs + missing_in_production(gems) + missing_in_gemfile(gems, locked) +
+          still_needed(config.removed_gems.to_a.reject { |gem_entry| (locked.keys + added + from_bundle.map(&:gem_name) + default_gems).include?(gem_entry.name) }, locked)
       end
 
       private
@@ -216,15 +217,36 @@ module GemXray
           target = groups.any? ? "the group#{'s' if groups.length > 1} #{groups.join(' and ')} in Gemfile" : "Gemfile"
           unlisted_result(
             name, uses.first.last, :info, "#{uses.first.first}, which the Gemfile does not list (installed through #{chain.join(' -> ')})",
-            "Consider adding gem \"#{name}\" to #{target}#{how_to_add(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it"
+            "Consider adding gem \"#{name}\" to #{target}#{how_to_add(GemEntry.new(name: name), groups)}, so that your code still works if #{chain[-2]} no longer needs it"
           )
         end
+      end
+
+      # Gems that a change took out of the bundle, as far as constants and paths with their names tell.
+      def still_needed(removed, locked)
+        return [] if Dir.glob("*.gemspec", base: config.project_root).any?
+
+        removed.reject { |gem_entry| skipped?(gem_entry) }.filter_map do |gem_entry|
+          use, place = unlisted_require(gem_entry.name) || unlisted_constant(gem_entry.name)
+          next if place.nil? || provided_by_others?(use, locked.keys)
+
+          unlisted_result(
+            gem_entry.name, place, :warning, "#{use}, but #{File.basename(config.lockfile_path)} no longer contains the gem",
+            "Add gem \"#{gem_entry.name}\" to Gemfile#{how_to_add(gem_entry)}, or remove the code that needs it"
+          )
+        end
+      end
+
+      # kt-paperclip, for example, has the constants and files of paperclip.
+      def provided_by_others?(use, names)
+        name = use[/"(.+)"/, 1]
+        name ? names_in(names, :require_paths_for).include?(name) : constants_of(names).include?(use.delete_prefix("uses "))
       end
 
       def undeployed_result(name, use, place, chain)
         unlisted_result(
           name, place, :warning, "#{use}, but the Gemfile only installs the gem for development and test (through #{chain.join(' -> ')}), so production does not have it",
-          "Add gem \"#{name}\" to Gemfile#{how_to_add(name)}, or use it only where it is installed"
+          "Add gem \"#{name}\" to Gemfile#{how_to_add(GemEntry.new(name: name))}, or use it only where it is installed"
         )
       end
 
@@ -234,18 +256,19 @@ module GemXray
       end
 
       # "bundle add" takes a gem from RubyGems.org, where someone else can have published another one with the name of a private gem.
-      def how_to_add(name, groups = [])
-        return add_command(name, groups) if gemfile_parser.from_rubygems_org?(GemEntry.new(name: name))
+      def how_to_add(gem_entry, groups = [])
+        return add_command(gem_entry.name, groups) if gemfile_parser.from_rubygems_org?(gem_entry)
 
-        ", with the source that it has in #{File.basename(config.lockfile_path)}"
+        ", with its own source instead of RubyGems.org"
       end
 
-      def unlisted_require(name, version)
+      # Without a +version+, all paths that start with the name of the gem count.
+      def unlisted_require(name, version = nil)
         libraries = [name, name.tr("-", "/"), name.tr("-", "_")].uniq
         return unless code_snapshot.require_used?(libraries)
 
         feature, path = code_snapshot.required_feature(libraries, only: ->(file) { !script?(file) && !in_nested_project?(file) }) do |candidate|
-          features(name, version).include?(candidate)
+          version.nil? || features(name, version).include?(candidate)
         end
         ["requires \"#{feature}\"", place_of(path, feature: feature)] if feature
       end

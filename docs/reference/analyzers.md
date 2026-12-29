@@ -162,6 +162,14 @@ If only gems for development and test install it, but `app` or another part of p
 
 gemxray does not report parts of Rails or what Active Support installs, globalid, i18n, rack, and zeitwerk, gems that ship with Ruby and need no entry, or gems whose names start like that of a gem in the Gemfile, such as `rspec-core` next to `rspec`. It also skips projects with a gemspec, and directories that have a gemspec or a Gemfile of their own, such as engines.
 
+If you compare with an earlier revision, as in `gemxray scan --since main`, gemxray also reports gems that the lockfile no longer has, but that the code still requires or whose constant it uses.
+
+```text
+[WARNING] octokit (missing)
+  └─ app/models/release.rb uses Octokit, but Gemfile.lock no longer contains the gem
+  → Add gem "octokit" to Gemfile (bundle add octokit), or remove the code that needs it
+```
+
 **Severity.** `warning`, or `info` if another gem installs the gem.
 
 **What to do.** Add the gem to your Gemfile, or move it out of the group. This analyzer needs a lockfile, and prints a warning without one.

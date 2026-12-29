@@ -32,6 +32,19 @@ module GemXray
       results - (others - caused_by_other_changes(others))
     end
 
+    # What the lockfile had before. The code may still need it.
+    def removed_gems
+      return [] if @removed_names.to_a.empty?
+
+      with_earlier_files do |earlier_config|
+        before = GemfileParser.new(config.gemfile_path, lockfile_path: earlier_config.lockfile_path)
+        unpublished = before.unpublished_gems
+        before.locked_versions.slice(*@removed_names).map do |name, version|
+          GemEntry.new(name: name, version: version.to_s, options: unpublished.include?(name) ? { unpublished: true } : {})
+        end
+      end
+    end
+
     def changed?(result)
       names.include?(result.gem_name) || names.include?(result.provided_by)
     end
@@ -204,6 +217,7 @@ module GemXray
 
       now = locked_names(File.read(config.lockfile_path, encoding: "utf-8"))
       before = locked_names(before)
+      @removed_names = now.empty? ? [] : before - now
       (now - before) | (before - now)
     end
 

@@ -110,6 +110,8 @@ module GemXray
     attr_reader :warnings, :config_path, :cache_ttl, :gemfile_path, :format, :only, :except, :ruby_version, :rails_version, :severity_threshold, :whitelist,
                 :scan_dirs, :overrides, :redundant_depth, :github, :ci_fail_threshold,
                 :license, :archive, :security, :deprecated, :unmaintained
+    # With --since, the entries of the gems that the lockfile no longer has.
+    attr_accessor :removed_gems
 
     def self.load(options = {})
       raw_options = symbolize_keys(options)

@@ -575,7 +575,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
         # Projects outside of the temporary directory have no option for the Gemfile, and get the command.
         result = Dir.chdir(dir) { GemXray::Scanner.new(build_config(dir, only: ["missing"], ruby_version: "3.4")).run.results.first }
 
-        expect(result.suggestion).to start_with('Consider adding gem "acmebase" to Gemfile, with the source that it has in Gemfile.lock, so')
+        expect(result.suggestion).to start_with('Consider adding gem "acmebase" to Gemfile, with its own source instead of RubyGems.org, so')
       end
     end
 

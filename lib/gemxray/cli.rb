@@ -78,6 +78,7 @@ module GemXray
       since = options.delete(:since)
       config = Config.load(options)
       changed = ChangedGems.new(config, since) if since
+      config.removed_gems = changed.removed_gems if changed
       report = scan(config)
       report = only_changed(report, changed, since) if changed
       formatter = formatter_for(config)

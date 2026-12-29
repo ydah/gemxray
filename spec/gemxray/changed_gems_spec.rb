@@ -221,6 +221,28 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "shows gems that are gone although the code still needs them" do
+    stub_installed_gems("kt-paperclip" => { "kt-paperclip.rb" => "", "paperclip.rb" => "module Paperclip\nend\n", "paperclip/matchers.rb" => "" })
+    private_gem = "GEM\n  remote: https://gems.example.com/\n  specs:\n    acme (1.0.0)\n\n"
+    code = %(require "paperclip/matchers"\nrequire "octokit/client"\nPaperclip\nFaraday.new\nAcme.call\n)
+    names = %w[faraday json octokit paperclip sawyer]
+    before = private_gem + lockfile("rack", *names)
+    with_project("Gemfile" => "", "Gemfile.lock" => before, "app/a.rb" => code, "app/b.rb" => "Sawyer if defined?(Sawyer)\n") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      expect(changed_since(dir, "HEAD").removed_gems).to eq([])
+      commit(dir, "Gemfile.lock" => lockfile("rack", "kt-paperclip"))
+
+      config = build_config(dir, only: ["missing"], ruby_version: "3.4")
+      config.removed_gems = changed_since(dir, "HEAD^1").removed_gems
+      results = GemXray::Scanner.new(config).run.results
+      expect(config.removed_gems.map(&:name)).to match_array(["acme", *names])
+      expect(results.map { |result| [result.gem_name, result.severity] }).to eq([["acme", :warning], ["faraday", :warning], ["octokit", :warning]])
+      expect(results.map { |result| result.reasons.first.detail }).to include('app/a.rb requires "octokit/client", but Gemfile.lock no longer contains the gem')
+      expect(results.first.suggestion).to eq('Add gem "acme" to Gemfile, with its own source instead of RubyGems.org, or remove the code that needs it')
+    end
+  end
+
   it "shows gems that production lacks after another gem is gone" do
     stub_installed_gems("clock" => { "clock.rb" => "module Clock\nend\n" }, "host" => { "host.rb" => "module Host\nend\n" })
     locked = lambda do |*names|
@@ -231,7 +253,7 @@ RSpec.describe GemXray::ChangedGems do
       git(dir, "init", "-b", "main")
       commit(dir, {})
       commit(dir, "Gemfile" => %(gem "clock", group: :test\n), "Gemfile.lock" => locked.call)
-      expect(scan_since(dir, "HEAD^1", "missing")).to eq(["clock"])
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq(%w[clock host])
 
       commit(dir, "other.rb" => "1\n")
       expect(scan_since(dir, "HEAD^1", "missing")).to eq([])

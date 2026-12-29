@@ -229,7 +229,7 @@ RSpec.describe GemXray::CLI do
     allow(GemXray::Scanner).to receive(:new).and_return(instance_double(GemXray::Scanner, run: report))
     names = ["new", *("a".."j")]
     allow(GemXray::ChangedGems).to receive(:new).with(anything, "main")
-                                                .and_return(instance_double(GemXray::ChangedGems, names: names, select: report.results.last(2)))
+                                                .and_return(instance_double(GemXray::ChangedGems, names: names, select: report.results.last(2), removed_gems: []))
     allow(GemXray::ChangedGems.new(nil, "main")).to receive(:changed?) { |finding| finding.gem_name == "new" }
 
     with_project("Gemfile" => "") do |dir|
