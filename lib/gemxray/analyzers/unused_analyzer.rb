@@ -384,7 +384,8 @@ module GemXray
         return false if dependencies.empty?
 
         required = gem_metadata_resolver.requires_of(gem_entry.name, version_requirement: metadata_version(gem_entry)) || []
-        (dependencies & required).any? do |name|
+        # The file of sassc-rails is sassc/rails.
+        dependencies.select { |name| required.intersect?([name, name.tr("-", "/")]) }.any? do |name|
           dependency = GemEntry.new(name: name)
           loaded_by_rails?(name, metadata_version(dependency)) && unused_assets(dependency).empty?
         end

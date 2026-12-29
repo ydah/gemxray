@@ -655,17 +655,19 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
 
     it "accepts gems that load a dependency with a railtie, unless the Gemfile has that one as well" do
       stub_installed_gems(
-        { "env-loader" => { "env-loader.rb" => %(require "env"\n) }, "env" => { "env.rb" => "class Env < Rails::Railtie\nend\n" } }
+        { "env-loader" => { "env-loader.rb" => %(require "env"\n) }, "env" => { "env.rb" => "class Env < Rails::Railtie\nend\n" },
+          "css" => { "css.rb" => %(require "press/rails"\n) }, "press-rails" => { "press/rails.rb" => "class Press < Rails::Railtie\nend\n" } }
       )
       edge = GemXray::GemfileParser::DependencyEdge.new(name: "env")
       with_project("Gemfile" => 'source "https://rubygems.org"') do |dir|
         unused = lambda do |*names, locked: { "railties" => "8.0.0" }|
           build_analyzer(config: build_config(dir), snapshot: build_snapshot, locked_versions: locked,
-                         dependency_resolver: GemXray::DependencyResolver.new("env-loader" => [edge]))
+                         dependency_resolver: GemXray::DependencyResolver.new("env-loader" => [edge], "css" => [GemXray::GemfileParser::DependencyEdge.new(name: "press-rails")]))
             .analyze(names.map { |name| build_gem_entry(name: name) }).map(&:gem_name)
         end
 
         expect(unused.call("env-loader")).to be_empty
+        expect(unused.call("css")).to be_empty
         expect(unused.call("env-loader", "env")).to eq(["env-loader"])
         # Without Rails, nothing loads the railtie.
         expect(unused.call("env-loader", "env", locked: { "rack" => "3.0.0" })).to eq(%w[env-loader env])
