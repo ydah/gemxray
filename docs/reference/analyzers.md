@@ -158,6 +158,8 @@ The last kind of finding is about code that works, but only by chance: it requir
   → Consider adding gem "faraday" to Gemfile (bundle add faraday), so that your code still works if octokit no longer needs it
 ```
 
+If only gems for development and test install it, but `app` or another part of production needs it, the finding is a `warning`, because the code fails after the deployment.
+
 gemxray does not report parts of Rails or what Active Support installs, globalid, i18n, rack, and zeitwerk, gems that ship with Ruby and need no entry, or gems whose names start like that of a gem in the Gemfile, such as `rspec-core` next to `rspec`. It also skips projects with a gemspec, and directories that have a gemspec or a Gemfile of their own, such as engines.
 
 **Severity.** `warning`, or `info` if another gem installs the gem.

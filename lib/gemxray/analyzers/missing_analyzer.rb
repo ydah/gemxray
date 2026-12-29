@@ -202,28 +202,39 @@ module GemXray
         # Every application with Rails also has the libraries of Active Support, such as logger and tzinfo.
         frameworks = listed.intersect?(UpgradeLimits::RAILS_GEMS) ? UpgradeLimits::RAILS_GEMS + dependency_resolver.dependencies_of("activesupport") : []
         others = missing_among(locked.keys, listed + default_gems + TOOLS + FOUNDATIONS + frameworks).reject { |name| families.include?(family_of(name)) }
+        deployed = dependency_resolver.installed_by(gems.reject(&:only_for_development?).map(&:name))
         others.filter_map do |name|
-          use, place = unlisted_require(name, locked.fetch(name)) || unlisted_constant(name)
-          chain = path_to(GemEntry.new(name: name), gems) if place
+          uses = [unlisted_require(name, locked.fetch(name)), unlisted_constant(name)].compact
+          chain = path_to(GemEntry.new(name: name), gems) if uses.any?
           next unless chain
 
+          in_production = uses.find { |_use, place| production_paths.include?(place.path) } unless deployed.include?(name)
+          next undeployed_result(name, *in_production, chain) if in_production
+
           # Production does not need what only a gem for tests installs.
-          parent = gems.find { |gem_entry| gem_entry.name == chain.first }
-          groups = parent.only_for_development? ? parent.groups : []
+          groups = deployed.include?(name) ? [] : gems.find { |gem_entry| gem_entry.name == chain.first }.groups
           target = groups.any? ? "the group#{'s' if groups.length > 1} #{groups.join(' and ')} in Gemfile" : "Gemfile"
-          Result.new(
-            gem_name: name,
-            suggestion: "Consider adding gem \"#{name}\" to #{target}#{how_to_add(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it",
-            reasons: [Result::Reason.new(
-              type: :missing, severity: :info, place: place,
-              detail: "#{place.path.delete_prefix("#{config.project_root}/")} #{use}, which the Gemfile does not list (installed through #{chain.join(' -> ')})"
-            )]
+          unlisted_result(
+            name, uses.first.last, :info, "#{uses.first.first}, which the Gemfile does not list (installed through #{chain.join(' -> ')})",
+            "Consider adding gem \"#{name}\" to #{target}#{how_to_add(name, groups)}, so that your code still works if #{chain[-2]} no longer needs it"
           )
         end
       end
 
+      def undeployed_result(name, use, place, chain)
+        unlisted_result(
+          name, place, :warning, "#{use}, but the Gemfile only installs the gem for development and test (through #{chain.join(' -> ')}), so production does not have it",
+          "Add gem \"#{name}\" to Gemfile#{how_to_add(name)}, or use it only where it is installed"
+        )
+      end
+
+      def unlisted_result(name, place, severity, problem, suggestion)
+        detail = "#{place.path.delete_prefix("#{config.project_root}/")} #{problem}"
+        Result.new(gem_name: name, suggestion: suggestion, reasons: [Result::Reason.new(type: :missing, severity: severity, place: place, detail: detail)])
+      end
+
       # "bundle add" takes a gem from RubyGems.org, where someone else can have published another one with the name of a private gem.
-      def how_to_add(name, groups)
+      def how_to_add(name, groups = [])
         return add_command(name, groups) if gemfile_parser.from_rubygems_org?(GemEntry.new(name: name))
 
         ", with the source that it has in #{File.basename(config.lockfile_path)}"

@@ -546,11 +546,24 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     end
 
     it "suggests the groups of the gem that installs them, so that production does not get them" do
-      code = %(require "faraday"\n)
+      code = { "spec/a_spec.rb" => %(require "faraday"\n) }
 
-      expect(scan(code, gemfile: %(gem "octokit", group: :test\n)).first.suggestion).to start_with('Consider adding gem "faraday" to the group test in Gemfile, so')
-      expect(scan(code, gemfile: %(gem "octokit", group: %i[development test]\n)).first.suggestion).to include("to the groups development and test in Gemfile")
-      expect(scan(code, gemfile: %(gem "octokit", group: %i[default test]\n)).first.suggestion).to include("to Gemfile, so")
+      expect(scan("", files: code, gemfile: %(gem "octokit", group: :test\n)).first.suggestion).to start_with('Consider adding gem "faraday" to the group test in Gemfile, so')
+      expect(scan("", files: code, gemfile: %(gem "octokit", group: %i[development test]\n)).first.suggestion).to include("to the groups development and test in Gemfile")
+      expect(scan("", files: code, gemfile: %(gem "octokit", group: %i[default test]\n)).first.suggestion).to include("to Gemfile, so")
+    end
+
+    it "warns if production does not have the gem" do
+      gemfile = %(gem "octokit", group: :test\n)
+      result = scan("Faraday.new", gemfile: gemfile, files: { "spec/a_spec.rb" => %(require "faraday"\n) }).first
+
+      expect(result.severity).to eq(:warning)
+      expect(result.reasons.first.detail).to eq(
+        "lib/client.rb uses Faraday, but the Gemfile only installs the gem for development and test (through octokit -> faraday), so production does not have it"
+      )
+      expect(result.suggestion).to eq('Add gem "faraday" to Gemfile, or use it only where it is installed')
+      expect(scan("", gemfile: gemfile, files: { "spec/a_spec.rb" => %(require "faraday"\n) }).map(&:severity)).to eq([:info])
+      expect(scan("RedisClient.new", gemfile: %(#{gemfile}gem "octokit-core", groups: %i[default test]\n)).map(&:severity)).to eq([:info])
     end
 
     it "does not suggest to take a private gem from RubyGems.org" do
