@@ -96,8 +96,12 @@ No issues found.</code></pre>
 
   <section class="steps">
     <h2>Prepare an upgrade</h2>
-    <p>Find the gems that do not allow a new version of Ruby or Rails, and the version to update each of them to.</p>
-    <pre class="terminal" tabindex="0"><code><kbd>gemxray scan --only version --rails 8.0</kbd>
+    <p>Find the gems that do not allow a new version of Ruby or Rails or no longer load with it, and the version to update each of them to.</p>
+    <pre class="terminal" tabindex="0"><code><kbd>gemxray scan --only version,missing --ruby 4.0 --rails 8.0</kbd>
+<b class="warning">[WARNING]</b> csv (missing)
+  └─ httparty 0.21.0 requires it, which Ruby 4.0 only bundles as a gem and Gemfile.lock does not contain
+  → Add gem "csv" to the Gemfile, or update httparty to 0.22.0, which installs it
+
 <b class="warning">[WARNING]</b> rails-i18n (upgrade-blocked) Gemfile:3
   └─ rails-i18n 7.0.10 requires railties &gt;= 6.0.0, &lt; 8, which rules out Rails 8.0
   → Update rails-i18n to 8.0.0, the lowest version that allows Rails 8.0; update it as part of the upgrade, because it rules out your current Ruby or Rails</code></pre>
