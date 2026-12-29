@@ -68,15 +68,15 @@ module GemXray
     end
 
     def merge!(other)
+      # GitHub cuts long annotations, so what matters most comes first.
+      @hints = SEVERITIES.fetch(other.severity) < SEVERITIES.fetch(severity) ? other.hints | hints : hints | other.hints
       # A gem can be in the Gemfile more than once.
       (other.reasons - reasons).each do |reason|
         add_reason(type: reason.type, detail: reason.detail, severity: reason.severity, cvss: reason.cvss)
       end
-      # GitHub cuts long annotations, so what matters most comes first.
       @reasons = reasons.sort_by.with_index { |reason, index| [SEVERITIES.fetch(reason.severity), index] }
       @locations |= other.locations
       self.gemfile_group ||= other.gemfile_group
-      @hints |= other.hints
       self.provided_by ||= other.provided_by
       self
     end

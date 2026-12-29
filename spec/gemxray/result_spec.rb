@@ -52,6 +52,16 @@ RSpec.describe GemXray::Result do
       expect(merged.to_h.fetch(:gemfile_locations).map { |location| location.fetch(:line) }).to eq([5, 9])
     end
 
+    it "puts the advice for the most severe finding first" do
+      build = lambda do |severity, suggestion|
+        described_class.new(gem_name: "rack", suggestion: suggestion, reasons: [described_class::Reason.new(type: :missing, detail: suggestion, severity: severity)])
+      end
+
+      expect(build.call(:info, "Add rack").merge!(build.call(:danger, "Update rack")).suggestion).to eq("Update rack; Add rack")
+      expect(build.call(:danger, "Update rack").merge!(build.call(:info, "Add rack")).suggestion).to eq("Update rack; Add rack")
+      expect(build.call(:info, "Add rack").merge!(build.call(:info, "Update rack")).suggestion).to eq("Add rack; Update rack")
+    end
+
     it "leaves out general advice that something better replaces" do
       suggestion = lambda do |*findings|
         findings.map do |type, severity, text|
