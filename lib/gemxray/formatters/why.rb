@@ -18,6 +18,7 @@ module GemXray
       def to_h
         {
           gem_name: explanation.gem_name,
+          in_bundle: explanation.in_bundle,
           gemfile_locations: explanation.locations.map(&:to_h),
           installed_through: explanation.installed_through,
           usages: shown_usages.map { |usage| { path: usage.path, line: usage.line, text: shortened(usage.text) } },
@@ -43,6 +44,8 @@ module GemXray
       end
 
       def heading
+        return "#{explanation.gem_name} is not in the bundle" unless explanation.in_bundle
+
         path = explanation.installed_through
         return "#{explanation.gem_name} is installed through #{path.join(' -> ')}" if path
 
@@ -53,7 +56,7 @@ module GemXray
       def usage_lines
         [
           *("Not reported as unused, because #{explanation.reason}." if explanation.reason),
-          *("Used by the code:" if shown_usages.any?),
+          *((explanation.in_bundle ? "Used by the code:" : "The code still seems to use it:") if shown_usages.any?),
           *shown_usages.map { |usage| "  #{[GemXray.display_path(usage.path), usage.line, *(" #{shortened(usage.text)}" if usage.text)].compact.join(':')}" },
           *("  and other files" if more_usages?)
         ]

@@ -177,6 +177,16 @@ RSpec.describe GemXray::UsageFinder do
     expect(why("alpha", Gemfile: entries).first).to eq("alpha is declared in Gemfile:4, Gemfile:2, Gemfile:6")
   end
 
+  it "shows what is left of a gem that is no longer in the bundle, without asking RubyGems.org about it" do
+    code = "class A\n  devise :recoverable\nend\n"
+    expect(why("devise", "app/a.rb": code)).to eq(["devise is not in the bundle", "The code still seems to use it:", "  app/a.rb:2: devise :recoverable"])
+    expect(GemXray::GemMetadataResolver).to receive(:new).with(hash_including(unpublished: ["octokit"])).and_call_original
+    expect(why("octokit", "a.rb": "Octokit.x\n").last).to eq("  a.rb:1: Octokit.x")
+    allow(GemXray::GemMetadataResolver).to receive(:new).and_call_original
+    expect(why("devise", "a.rb": "# devise\n", status: 1)).to eq("Error: devise is not in the bundle")
+    expect(JSON.parse(why("octokit", "--format", "json", "a.rb": "Octokit.x\n").join)).to include("in_bundle" => false, "gemfile_locations" => [])
+  end
+
   it "explains wrong names" do
     expect(why("alhpa", status: 1)).to eq("Error: alhpa is not in the bundle (did you mean alpha?)")
     expect(why("bundler", status: 1)).to end_with("The lockfile names its version below BUNDLED WITH")

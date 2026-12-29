@@ -110,10 +110,11 @@ Needed by: redis-actionpack (>= 4, < 6), sidekiq (>= 4.5.0, < 5)
 - If nothing uses the gem, or only development needs it although production installs it, you see the finding that `unused` reports for it.
 - Gems that are only installed because others need them work as well. The first line then shows what installs them.
 - `Needed by` lists the gems in the lockfile that depend on it.
+- For a gem that is not in the bundle, such as one that you have just removed, you see what the code still seems to use of it. Without any such place, the command fails.
 
 `why` hides the values in `.env*` files, and the user name and password in URLs.
 
-With `--format json`, scripts can read the answer. `usages` has the places in the code, `reason` tells why the gem counts as used without any, `finding` is what `unused` reports, and `needed_by` lists all gems that depend on it. This prints only the places:
+With `--format json`, scripts can read the answer. `in_bundle` tells whether the gem is installed, `usages` has the places in the code, `reason` tells why the gem counts as used without any, `finding` is what `unused` reports, and `needed_by` lists all gems that depend on it. This prints only the places:
 
 ```console
 $ gemxray why redis --format json | jq -r '.usages[] | "\(.path):\(.line)"'

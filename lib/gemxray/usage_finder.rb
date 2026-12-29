@@ -7,14 +7,17 @@ module GemXray
     MAX_USAGES = 10
 
     # +reason+ tells why the gem counts as used without a place in the code, and +finding+ is what the scan reports.
-    Explanation = Struct.new(:gem_name, :locations, :usages, :reason, :finding, :installed_through, :needed_by, :ignored, :warnings, keyword_init: true)
+    Explanation = Struct.new(:gem_name, :locations, :usages, :reason, :finding, :installed_through, :needed_by, :ignored, :in_bundle, :warnings, keyword_init: true)
     # +line+ is nil if the file itself is the sign, such as a Rakefile for rake.
     Usage = Struct.new(:path, :line, :text)
 
     # Reads each file once, and then answers for any part of the project.
     class PartialScanner < CodeScanner
-      def initialize(...)
-        super
+      # The project does not have the +missing_gem+, so even "devise :recoverable" is worth a look.
+      def initialize(config, gem_names:, missing_gem: nil)
+        super(config, gem_names: [*gem_names, *missing_gem])
+        @missing_gem = missing_gem
+        @call_pattern = /^[ \t]+#{Regexp.escape(missing_gem)}(?:[ \t]+(?::\w|\w+:|do\b)|[ \t]*$)/ if missing_gem
         @globs = {}
       end
 
@@ -39,6 +42,10 @@ module GemXray
 
         @payloads ||= super(@all_files).to_h { |payload| [payload.fetch(:path), payload] }
         @payloads.values_at(*files).compact
+      end
+
+      def mentions_in(content, path)
+        @call_pattern && content.match?(@call_pattern) ? super + [@missing_gem] : super
       end
 
       def asset_gems
@@ -78,9 +85,9 @@ module GemXray
       end
     end
 
-    def initialize(config:, gemfile_parser:, **)
-      @scanner = PartialScanner.new(config, gem_names: gemfile_parser.parse.map(&:name))
-      super
+    def initialize(config:, gemfile_parser:, missing_gem: nil, **others)
+      @scanner = PartialScanner.new(config, gem_names: gemfile_parser.parse.map(&:name), missing_gem: missing_gem)
+      super(config: config, gemfile_parser: gemfile_parser, **others)
       @asset_references = PartialAssetReferences.new(config)
     end
 

@@ -61,16 +61,22 @@ module GemXray
       http.close
     end
 
-    # Tells what keeps the gem from being reported as unused. Returns nil if it is not installed.
+    # Tells what keeps the gem from being reported as unused. Returns nil if it is neither installed nor used.
     def explain(gem_name)
       gemfile_parser.expose_bundle
       @config = config.ignoring(gemfile_parser.ignored_analyzers)
       gems = gemfile_parser.parse
       gem_entry = (gems + gemfile_parser.dependency_entries(gems)).find { |entry| entry.name == gem_name }
-      return unless gem_entry
+      return if gem_entry.nil? && gem_name == "bundler"
 
-      finder = UsageFinder.new(**dependencies_of_analyzers)
-      explanation = finder.explain(gem_entry, gems)
+      # A gem that is not in the bundle can be a private one, so RubyGems.org does not get its name.
+      missing_gem = gem_name unless gem_entry
+      gem_metadata_resolver([*missing_gem])
+      finder = UsageFinder.new(missing_gem: missing_gem, **dependencies_of_analyzers)
+      explanation = finder.explain(gem_entry || GemEntry.new(name: gem_name), gems)
+      explanation.in_bundle = !gem_entry.nil?
+      return unless explanation.in_bundle || explanation.usages.any?
+
       explanation.warnings = config.warnings + gemfile_parser.warnings + gem_metadata_resolver.warnings + http.failure_messages
       explanation
     ensure
@@ -101,10 +107,10 @@ module GemXray
       ["#{problem}, so #{skipped.join(' and ')} could not check anything"]
     end
 
-    def gem_metadata_resolver
+    def gem_metadata_resolver(unknown = [])
       removed = config.removed_gems.to_a.reject { |gem_entry| gemfile_parser.from_rubygems_org?(gem_entry) }
       @gem_metadata_resolver ||= GemMetadataResolver.new(
-        unpublished: gemfile_parser.unpublished_gems + removed.map(&:name), github_revisions: gemfile_parser.github_revisions, http: http
+        unpublished: gemfile_parser.unpublished_gems + removed.map(&:name) + unknown, github_revisions: gemfile_parser.github_revisions, http: http
       )
     end
 
