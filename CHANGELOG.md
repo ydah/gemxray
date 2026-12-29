@@ -35,6 +35,7 @@
 
 ### Fixed
 
+- `clean` also removes a gem that is alone in a block on a single line, as in `group(:test) { gem "webmock" }`, and conditions that have no entries left.
 - `version --rails` names the exact version of Rails that needs a limit for another gem, such as `Rails 7.2.4 needs minitest >= 5.1, < 6`, and says whether to add or to change that limit in the Gemfile. Without the limit, Bundler could take an older version such as 7.2.3 without a word.
 - The combined command at the end of a report updates Rails first, as in `bundle update --conservative rails && bundle update --conservative puma sidekiq`. In a single command, Bundler could leave Rails at its old version without a word.
 - `security` suggests a higher fixed version if the lowest one needs other changes and the higher one does not. For example, it suggests `sidekiq` 7.1.3 instead of 6.5.10, which needs an older `redis`.

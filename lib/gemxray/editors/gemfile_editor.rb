@@ -10,7 +10,11 @@ module GemXray
     class GemfileEditor
       EditResult = Struct.new(:removed, :skipped, :dry_run, :edited_paths, :preview, keyword_init: true)
 
-      BLOCK_START = /\A\s*(?:group|platforms?|install_if|source|path|git|github)\b.*\bdo\s*(?:\|[^|]*\|)?\s*(?:#.*)?\s*\z/.freeze
+      BLOCK_START = /\A\s*(?:(?:group|platforms?|install_if|source|path|git|github)\b.*\bdo\s*(?:\|[^|]*\|)?\s*(?:#.*)?|(?:if|unless)\b(?!.*(?:;|\b(?:then|end)\b)).*)\s*\z/.freeze
+      # Without its entries, "else" can go, whereas an empty "if" before it still matters.
+      LAST_BRANCH = /\A\s*(?:else\s*(?:#.*)?|elsif\b(?!.*(?:;|\bthen\b)).*)\s*\z/.freeze
+      # As in: group(:test) { gem "webmock" }
+      BLOCK_IN_LINE = /\A\s*(?:group|platforms?|install_if|source)\b[^{}\n]*\{(.*)\}\s*(?:#[^{}]*)?\z/.freeze
       BLOCK_END = /\A\s*end\s*(?:#.*)?\s*\z/.freeze
       # Leaves out disabled code and comments that tools read.
       DESCRIPTION_LINE = /\A\s*#(?!\s*(?:gem[\s(]*["']|(?:group|source|platforms?)\b.*\bdo\b|end\s*$|rubocop:|frozen_string_literal:))/.freeze
@@ -149,6 +153,7 @@ module GemXray
       # The name can be on the line after "gem(".
       def declares?(lines, gem_name)
         source = lines.to_a.join.scrub.delete_prefix("\uFEFF")
+        source = source[BLOCK_IN_LINE, 1] || source
         source.match?(/\A\s*gem[\s(]\s*["']#{Regexp.escape(gem_name)}["']/) && GemfileSourceParser.single_gem?(source)
       end
 
@@ -170,7 +175,9 @@ module GemXray
           opener = (1...first).to_a.reverse.find { |number| !blank_line?(lines, number) }
           closer = ((last + 1)..lines.length).find { |number| !blank_line?(lines, number) }
           return [first, last] unless opener && closer
-          return [first, last] unless lines[opener - 1].scrub.match?(BLOCK_START) && lines[closer - 1].scrub.match?(BLOCK_END)
+          return [first, last] unless lines[closer - 1].scrub.match?(BLOCK_END)
+          return [opener, closer - 1] if lines[opener - 1].scrub.match?(LAST_BRANCH)
+          return [first, last] unless lines[opener - 1].scrub.match?(BLOCK_START)
 
           first = opener
           last = closer

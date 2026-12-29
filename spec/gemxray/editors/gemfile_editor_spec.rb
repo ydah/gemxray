@@ -130,6 +130,32 @@ RSpec.describe GemXray::Editors::GemfileEditor do
     end
   end
 
+  it "removes conditions without entries, and blocks in a single line" do
+    edit = lambda do |source, *names|
+      with_project("Gemfile" => source) do |dir|
+        results = names.map do |name|
+          lines = source.lines.each_index.select { |index| source.lines[index].include?(%("#{name}")) }
+          GemXray::Result.new(gem_name: name, gemfile_line: lines.first + 1, gemfile_path: File.join(dir, "Gemfile"), untaken_lines: lines.drop(1).map { |index| [index + 1, index + 1] }, reasons: [], severity: :danger)
+        end
+        outcome = described_class.new(File.join(dir, "Gemfile")).apply(results, dry_run: false, comment: false, backup: false)
+        [File.read(File.join(dir, "Gemfile")), outcome.skipped]
+      end
+    end
+    condition = %(gem "a"\nif RUBY_VERSION > "3"\n  gem "b"\nelse\n  gem "c"\nend\n)
+
+    expect(edit.call(condition, "b", "c")).to eq([%(gem "a"\n), []])
+    expect(edit.call(condition, "c")).to eq([%(gem "a"\nif RUBY_VERSION > "3"\n  gem "b"\nend\n), []])
+    expect(edit.call(condition, "b")).to eq([%(gem "a"\nif RUBY_VERSION > "3"\nelse\n  gem "c"\nend\n), []])
+    expect(edit.call(%(gem "a"\nif (v = "1")\n  gem "b"\nend\ngem "c", v\ngem "d"\n), "b", "d")).to eq([%(gem "a"\nif (v = "1")\n  gem "b"\nend\ngem "c", v\n), ["b"]])
+    expect(edit.call(%(gem "a"\ngroup(:test) { gem "b", require: { a: 1 }.empty? }\nplatforms(:mri) { gem("c") }\n), "b", "c")).to eq([%(gem "a"\n), []])
+    expect(edit.call(%(gem "a"\ngroup(:test) { gem "b" } # for { }\ngroup(:test) { gem "c" } # tests\n), "b", "c")).to eq([%(gem "a"\ngroup(:test) { gem "b" } # for { }\n), ["b"]])
+    [%(  if ENV["GEMXRAY_NOPE"] then gem "z" end\n), %(  if ENV["GEMXRAY_NOPE"]; gem "z" end\n)].each do |line|
+      expect(edit.call(%(group :test do\n#{line}  gem "b"\nend\n), "b")).to eq([%(group :test do\n#{line}end\n), []])
+    end
+    expect(edit.call(%(if true\n  gem "a"\nelse gem "z"\n  gem "b"\nend\n), "b")).to eq([%(if true\n  gem "a"\nelse gem "z"\nend\n), []])
+    expect(edit.call(%(gem "a"\ngroup(:test) { gem "b"; gem "c" }\n), "a", "b")).to eq([%(group(:test) { gem "b"; gem "c" }\n), ["b"]])
+  end
+
   it "changes nothing if that would affect other gems" do
     {
       %(gem "alpha", (v = "1.0")\ngem "beta", v\n) => /affect other gems;/,
