@@ -35,6 +35,23 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
   end
 
   describe "#analyze" do
+    it "leaves out gems that Ruby used to have and another gem always loads without declaring them" do
+      found = lambda do |tokens, dependency = nil|
+        stub_installed_gems("tokens" => { "tokens.rb" => "module Tokens\nend\n#{tokens}" }, "base64" => { "base64.rb" => "module Base64\nend\n" })
+        lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n    base64 (1.0.0)\n    tokens (1.0.0)\n#{dependency}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  base64\n  tokens\n"
+        with_project("Gemfile" => %(gem "tokens"\ngem "base64"\n), "Gemfile.lock" => lock, "app.rb" => "Tokens.new\n") do |dir|
+          results = GemXray::Scanner.new(build_config(dir, only: ["unused"])).run.results
+          out = StringIO.new
+          Dir.chdir(dir) { GemXray::CLI.start(%w[why base64], out: out, err: StringIO.new) }
+          [results.map(&:gem_name), out.string.lines[1].chomp]
+        end
+      end
+
+      expect(found.call(%(require "base64"\n))).to eq([[], "Not reported as unused, because tokens does not load without it, but does not declare the dependency."])
+      expect(found.call(%(def self.encode\n  require "base64"\nend\n))).to match([["base64"], start_with("Unused: ")])
+      expect(found.call(%(require "base64"\n), "      base64\n")).to match([["base64"], start_with("Unused: ")])
+    end
+
     it "leaves out gems that work without a trace in the code" do
       names = %w[bootsnap paint tzinfo-data]
       lock = "GEM\n  remote: https://rubygems.org/\n  specs:\n#{names.map { |name| "    #{name} (1.0.0)\n" }.join}\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n#{names.map { |name| "  #{name}\n" }.join}"

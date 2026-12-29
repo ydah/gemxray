@@ -3,6 +3,8 @@
 module GemXray
   module Analyzers
     class UnusedAnalyzer < Base
+      include LoadedLibraries
+
       KNOWN_DEV_TOOLS = %w[
         annotate annotaterb better_errors binding_of_caller brakeman bundler-audit byebug codecov
         database_consistency debug derailed_benchmarks erb_lint factory_bot factory_bot_rails faker fasterer foreman gemxray haml_lint
@@ -71,6 +73,8 @@ module GemXray
 
         concurrent_filter_map(unused) do |gem_entry|
           path = dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
+          next if undeclared_loader(gem_entry, gems)
+
           adjustment = adjusted_dependency(gem_entry, path[:gems][-2]) if path
           blind_spot = adjustment || needed_dependency(gem_entry, kept) || usage_blind_spot(gem_entry, gems, installed_anyway: !path.nil?)
           # Closer gems are the subject of the analyzer for redundant entries.
@@ -255,6 +259,16 @@ module GemXray
           (directory.split("/") & UNREAD_DIRECTORIES).empty? && Dir.glob("#{directory}/*", base: config.project_root).empty?
         end
         "the Git submodule #{path} is not checked out" if path
+      end
+
+      # jwt 2.7 does not work without base64, which Ruby had when that version came out.
+      def undeclared_loader(gem_entry, gems)
+        return unless stdgems_client&.bundled_gem?(gem_entry.name)
+        return if dependency_resolver&.find_parent(target: gem_entry.name, roots: gems.map(&:name), max_depth: Float::INFINITY)
+
+        features = files_of_library(gem_entry.name)
+        candidates = %i[requires_of native_requires_of].flat_map { |need| other_gems_with(need, features, gem_entry, gems) }.uniq
+        candidates.find { |name| libraries_loaded_by(name, possible_requirers(gems)[name], features).any? }
       end
 
       # Gems may require others without declaring them, which only matters when nothing else installs those.

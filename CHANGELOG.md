@@ -26,6 +26,7 @@
 ### Fewer wrong findings
 
 - `unused` no longer reports a gem whose command only runs in a `Containerfile`, a `Dockerfile` in `docker/`, `.docker/`, or `.dockerdev/`, or as `bundle exec …` in more places: files such as `fly.toml`, `render.yaml`, and `app.json`, all files of CI services in directories such as `.buildkite/`, hooks in `.husky/`, `.githooks/`, and `.kamal/hooks/`, `.devcontainer/`, and shell scripts in `scripts/`, `docker/`, and `deploy/`.
+- `unused` no longer reports a gem such as `base64` or `bigdecimal` that Ruby used to have, if another gem in the lockfile does not load without it and does not declare it. `why` names that gem.
 - `unused` finds what gems with more than 500 files, such as `rubocop`, require without declaring it. Before, it only looked at the first 500 files.
 - `unused` recognizes the drivers behind `Sequel.sqlite("app.db")`, `Sequel.postgres`, and similar methods.
 - `unused` tells if a dependency of another gem installs the unused gem, too, so that you know that nothing gets lost with the entry.

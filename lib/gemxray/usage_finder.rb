@@ -129,7 +129,10 @@ module GemXray
       return "Jekyll and Nanoc load all gems of its group" if gem_entry.groups.intersect?(PLUGIN_GROUPS)
 
       look_at([])
-      "it does its work as soon as Bundler or Rails loads it, so the code does not have to mention it" if gem_used?(gem_entry, gems)
+      return "it does its work as soon as Bundler or Rails loads it, so the code does not have to mention it" if gem_used?(gem_entry, gems)
+
+      loader = undeclared_loader(gem_entry, gems)
+      "#{loader} does not load without it, but does not declare the dependency" if loader
     end
 
     def find_usages(gem_entry)
