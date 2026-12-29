@@ -77,10 +77,19 @@ module GemXray
       def macro_call(gem_entry, paths, installed)
         name = gem_entry.name
         return unless gem_metadata_resolver.methods_of(name, version_requirement: metadata_version(gem_entry)).include?(name)
-        return if constants_of(installed).any? { |constant| constant.casecmp?(name) } || code_snapshot.files.any? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
+        return if constants_of(installed).any? { |constant| constant.casecmp?(name) }
 
-        path = paths.find { |file| read(file).match?(/^[ \t]+#{name}\b/) && called_unconditionally?(name, file, :class_calls?) }
-        [name, path] if path
+        path = files_by_first_word(paths).fetch(name, []).find { |file| called_unconditionally?(name, file, :class_calls?) }
+        [name, path] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
+      end
+
+      # Reading all files again for each gem takes seconds if a change removes Rails.
+      def files_by_first_word(paths)
+        @constants_lock.synchronize do
+          @files_by_first_word ||= paths.each_with_object(Hash.new { |files, word| files[word] = [] }) do |path, files|
+            read(path).scan(/^[ \t]+([a-z]\w*)/).flatten.uniq.each { |word| files[word] << path }
+          end
+        end
       end
 
       # kt-paperclip, for example, has the constants and files of paperclip.
