@@ -39,7 +39,10 @@ module GemXray
       with_earlier_files do |earlier_config|
         before = GemfileParser.new(config.gemfile_path, lockfile_path: earlier_config.lockfile_path)
         unpublished = before.unpublished_gems
-        before.locked_versions.slice(*@removed_names).map do |name, version|
+        # Those that brought in the others come first.
+        dependencies = before.dependency_tree.values.flatten.map(&:name)
+        brought_in, others = before.locked_versions.slice(*@removed_names).partition { |name, _version| dependencies.include?(name) }
+        (others + brought_in).map do |name, version|
           GemEntry.new(name: name, version: version.to_s, options: unpublished.include?(name) ? { unpublished: true } : {})
         end
       end

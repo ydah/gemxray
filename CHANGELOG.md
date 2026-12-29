@@ -44,7 +44,7 @@
 - `unused` no longer reports the clients that `httpi` (part of `savon` 2) picks by itself, such as `excon`, or the databases of `geocoder`, such as `maxminddb`, as `danger`.
 - `unused` no longer reports `kramdown-parser-gfm`, or gems that show the notifications of `guard`, such as `terminal-notifier-guard`, as `danger`.
 - `missing` reports a gem that your application requires or whose constant it uses, but that is only there because another gem installs it, such as `faraday` through `octokit`. The finding is an `info`, so `scan --ci` does not fail because of it by default. It is a `warning` if production needs the gem, but only gems for development and test install it. Projects with a gemspec are left out.
-- `scan --since` reports gems that are no longer in the lockfile, although the code still requires them or uses a constant with their name.
+- `scan --since` reports gems that are no longer in the lockfile, although the code still uses them.
 - The formats `github`, `gitlab`, and `sarif` show `missing` gems on the line of the code that needs them, instead of the first line of the Gemfile. In JSON and YAML, the reason has the `path` and the `line`.
 - Reports no longer count the line `installed through …` as one more vulnerability, hide it behind long lists of them, or repeat it for a gem with several findings.
 - If a gem has several findings, the advice for the most severe one comes first.

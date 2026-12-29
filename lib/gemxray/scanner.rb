@@ -102,8 +102,9 @@ module GemXray
     end
 
     def gem_metadata_resolver
+      removed = config.removed_gems.to_a.reject { |gem_entry| gemfile_parser.from_rubygems_org?(gem_entry) }
       @gem_metadata_resolver ||= GemMetadataResolver.new(
-        unpublished: gemfile_parser.unpublished_gems, github_revisions: gemfile_parser.github_revisions, http: http
+        unpublished: gemfile_parser.unpublished_gems + removed.map(&:name), github_revisions: gemfile_parser.github_revisions, http: http
       )
     end
 

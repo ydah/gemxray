@@ -222,19 +222,39 @@ module GemXray
         end
       end
 
-      # Gems that a change took out of the bundle, as far as constants and paths with their names tell.
+      # Gems that a change took out of the bundle.
       def still_needed(removed, locked)
         return [] if Dir.glob("*.gemspec", base: config.project_root).any?
 
-        removed.reject { |gem_entry| skipped?(gem_entry) }.filter_map do |gem_entry|
-          use, place = unlisted_require(gem_entry.name) || unlisted_constant(gem_entry.name)
-          next if place.nil? || provided_by_others?(use, locked.keys)
-
+        installed = locked.keys.to_set
+        uses = constants_in(production_paths) if removed.any?
+        found = concurrent_filter_map(removed.reject { |gem_entry| skipped?(gem_entry) }) do |gem_entry|
+          use = use_of_removed(gem_entry, uses, installed)
+          [gem_entry, *use] if use
+        end
+        most_specific(found).map do |gem_entry, use, place|
           unlisted_result(
             gem_entry.name, place, :warning, "#{use}, but #{File.basename(config.lockfile_path)} no longer contains the gem",
             "Add gem \"#{gem_entry.name}\" to Gemfile#{how_to_add(gem_entry)}, or remove the code that needs it"
           )
         end
+      end
+
+      # Aws::S3 is a use of aws-sdk-s3, although aws-sdk-core and others that it installs have a part of the name, too.
+      def most_specific(found)
+        found.reject.with_index do |(*, match), index|
+          match && found.each_with_index.any? { |(*, other), position| other&.start_with?("#{match}::") || (other == match && position < index) }
+        end
+      end
+
+      # What the code uses, the place, and which constant of the gem that is.
+      # The name of the gem settles most of them, so that nobody has to inspect or download it.
+      def use_of_removed(gem_entry, uses, installed)
+        use, place = unlisted_require(gem_entry.name) || unlisted_constant(gem_entry.name)
+        return (provided_by_others?(use, installed) ? nil : [use, place, use[/\Auses (.+)/, 1]]) if place
+
+        constant, path, match = production_use(gem_entry, uses, installed)
+        ["uses #{constant}", place_of(path, usage: constant), match] if constant
       end
 
       # kt-paperclip, for example, has the constants and files of paperclip.
@@ -335,10 +355,10 @@ module GemXray
             match = prefixes_of(use.first).find { |prefix| own.include?(prefix) }
             [match, use] if match && !shared.include?(match)
           end
-          _match, use = matches.sort_by.with_index { |(match, _use), index| [-match.length, index] }.find do |match, (_constant, path)|
+          match, use = matches.sort_by.with_index { |(match, _use), index| [-match.length, index] }.find do |match, (_constant, path)|
             used_unconditionally?(namespace, path) && !deployed_constants(installed).include?(match)
           end
-          return use if use && !defined_in_project?(namespace)
+          return [*use, match] if use && !defined_in_project?(namespace)
         end
         nil
       end
@@ -378,7 +398,7 @@ module GemXray
       end
 
       def deployed_constants(installed)
-        @constants_lock.synchronize { @deployed_constants ||= constants_of(installed) }
+        @constants_lock.synchronize { (@deployed_constants ||= {})[installed] ||= constants_of(installed) }
       end
 
       def deployed_methods(installed)

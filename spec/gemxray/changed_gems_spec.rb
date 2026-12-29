@@ -235,11 +235,29 @@ RSpec.describe GemXray::ChangedGems do
 
       config = build_config(dir, only: ["missing"], ruby_version: "3.4")
       config.removed_gems = changed_since(dir, "HEAD^1").removed_gems
+      # RubyGems.org must not learn the names of private gems.
+      expect(GemXray::GemMetadataResolver).to receive(:new).with(hash_including(unpublished: ["acme"])).and_call_original
       results = GemXray::Scanner.new(config).run.results
       expect(config.removed_gems.map(&:name)).to match_array(["acme", *names])
       expect(results.map { |result| [result.gem_name, result.severity] }).to eq([["acme", :warning], ["faraday", :warning], ["octokit", :warning]])
       expect(results.map { |result| result.reasons.first.detail }).to include('app/a.rb requires "octokit/client", but Gemfile.lock no longer contains the gem')
       expect(results.first.suggestion).to eq('Add gem "acme" to Gemfile, with its own source instead of RubyGems.org, or remove the code that needs it')
+    end
+  end
+
+  it "names the removed gem that has the constant, and not those that share its namespace" do
+    stub_installed_gems("aws-sdk-core" => { "aws-sdk-core.rb" => "module Aws\nend\n" }, "aws-sdk-s3" => { "aws-sdk-s3.rb" => "module Aws\n  module S3\n  end\nend\n" },
+                        "aws-sdk-sqs" => { "aws-sdk-sqs.rb" => "module Aws\n  module SQS\n  end\nend\n" })
+    services = "    aws-sdk-s3 (1.0.0)\n      aws-sdk-core\n    aws-sdk-sqs (1.0.0)\n      aws-sdk-core\n"
+    before = lockfile("rack").sub("specs:\n", "specs:\n    aws-sdk-core (1.0.0)\n#{services}")
+    with_project("Gemfile" => "", "Gemfile.lock" => before, "lib/a.rb" => "Aws.config\nAws::S3.new\n") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile.lock" => lockfile("rack"))
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq(["aws-sdk-s3"])
+
+      File.write("#{dir}/lib/a.rb", "Aws.config\n")
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq(["aws-sdk-s3"])
     end
   end
 
