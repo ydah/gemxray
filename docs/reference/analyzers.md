@@ -118,7 +118,7 @@ Reports a `require` that will fail. Over time, Ruby turns parts of its standard 
   → Consider adding gem "csv" to Gemfile (bundle add csv)
 ```
 
-Some code uses such a library without a `require`, because another gem used to load it. gemxray reports the usual calls of base64, benchmark, bigdecimal, csv, logger, ostruct, and pstore, such as `CSV.parse` or `OpenStruct.new`, unless your project has a class of that name.
+Some code uses such a library without a `require`, because another gem used to load it. gemxray reports the usual calls of base64, benchmark, bigdecimal, csv, logger, ostruct, and pstore, such as `CSV.parse` or `OpenStruct.new`, unless your project has a class of that name. Without `Bundler.require`, which Rails applications call, and in the code of a gem, the entry alone does not load the library. The finding then also asks for a `require`.
 
 It also reports code that uses `CGI.parse` or another part of cgi that Ruby 4.0 dropped. Methods such as `CGI.escape` still work without the gem.
 

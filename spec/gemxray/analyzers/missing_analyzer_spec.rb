@@ -96,6 +96,7 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       reasons: [have_attributes(detail: 'lib/tidy.rb requires "csv", which Ruby 3.4 does not include and tidy.gemspec does not declare')]
     )
     expect(results.call("CSV.parse(text)\n").first.reasons.first.detail).to eq("lib/tidy.rb uses CSV.parse, which Ruby 3.4 does not include and tidy.gemspec does not declare")
+    expect(results.call("CSV.parse(text)\n").first.suggestion).to end_with('need it, too; also add require "csv" to lib/tidy.rb, which never loads it')
     expect(results.call("CSV.parse(text)\n", "csv")).to be_empty
     expect(results.call("CSV.parse(text)\n", path: "spec/tidy_spec.rb")).to be_empty
     expect(results.call(%(require "csv"\n), "csv")).to be_empty
@@ -309,6 +310,16 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
     expect(results.call(%w[lib/tidy.rb lib/tidy/color.rb], %(require "paint"\n))).to eq(["paint"])
     expect(results.call(%w[lib/tidy.rb], %(require "paint"\n))).to be_empty
     expect(results.call(%w[lib/tidy.rb lib/tidy/color.rb], %(# The encoding: is chosen below\nrequire "paint"\n))).to be_empty
+  end
+
+  it "tells to require a library that Bundler does not load" do
+    suggestion = ->(files) { scan({ "Gemfile" => %(gem "rack"\n), "Gemfile.lock" => lockfile, "app/a.rb" => "CSV.parse(text)\n" }.merge(files)).first.suggestion }
+
+    expect(suggestion.call({})).to eq('Consider adding gem "csv" to Gemfile; also add require "csv" to app/a.rb, which never loads it')
+    expect(suggestion.call("app/a.rb" => "", "app/a.erb" => "<%= CSV.generate_line(row) %>\n")).to end_with('; also add require "csv" to your code, which never loads it')
+    expect(scan({ "Gemfile" => %(gem "rack"\n), "Gemfile.lock" => lockfile, "app/a.rb" => %(require "cgi"\nCGI.parse("a")\n) }, ruby_version: "4.0").first.suggestion)
+      .to eq('Consider adding gem "cgi" to Gemfile')
+    expect(suggestion.call("config/application.rb" => "Bundler.require(*Rails.groups)\n")).to eq('Consider adding gem "csv" to Gemfile')
   end
 
   it "names the gemspec of a component that the Gemfile uses" do

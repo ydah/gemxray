@@ -69,7 +69,7 @@ module GemXray
           next build_missing_result(name, path, "requires \"#{feature}\", #{state}") if feature
 
           usage, path = library_call(name)
-          build_missing_result(name, path, "uses #{usage}, #{state}") if usage
+          build_missing_result(name, path, "uses #{usage}, #{state}", required: false) if usage
         end
       end
 
@@ -137,7 +137,7 @@ module GemXray
           next unless path
 
           problem = feature ? "requires \"#{feature}\"" : "uses #{usage}"
-          build_missing_result(name, path, "#{problem}, which Ruby #{ruby_version} does not include", lacking: "#{gemspec.file} does not declare")
+          build_missing_result(name, path, "#{problem}, which Ruby #{ruby_version} does not include", lacking: "#{gemspec.file} does not declare", required: !feature.nil?)
         end
       end
 
@@ -398,7 +398,12 @@ module GemXray
         " (bundle add #{name})" unless GemXray.gemfile_option(gemfile_parser.gemfile_path)
       end
 
-      def build_missing_result(name, path, problem, lacking: "#{File.basename(config.lockfile_path)} does not contain")
+      # This loads the gems of the Gemfile, but not what a gemspec declares.
+      def loads_bundle?
+        (Dir.glob("#{config.project_root}/config/application.rb") + code_snapshot.files).any? { |path| read(path).include?("Bundler.require") }
+      end
+
+      def build_missing_result(name, path, problem, lacking: "#{File.basename(config.lockfile_path)} does not contain", required: true)
         location = path.delete_prefix("#{config.project_root}/")
         detail = "#{location} #{problem} and #{lacking}"
         suggestion = "Consider adding gem \"#{name}\" to Gemfile#{add_command(name)}"
@@ -407,6 +412,9 @@ module GemXray
           suggestion = "Consider adding the dependency \"#{name}\" to #{gemspec.file}, because those who install your gem need it, too"
         elsif (file = gemspec_of_component(location))
           suggestion = "Consider adding the dependency \"#{name}\" to #{file}"
+        end
+        unless required || code_snapshot.requires.include?(name) || (gemspec.nil? && file.nil? && loads_bundle?)
+          suggestion += "; also add require \"#{name}\" to #{path.end_with?('.rb') ? location : 'your code'}, which never loads it"
         end
         Result.new(
           gem_name: name,
