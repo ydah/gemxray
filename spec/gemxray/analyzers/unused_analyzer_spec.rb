@@ -616,7 +616,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
     end
 
     it "only warns about gems that an installed gem picks up by itself" do
-      stub_installed_gems(%w[mini_racer ejs].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
+      stub_installed_gems(%w[mini_racer ejs libnotify].to_h { |name| [name, { "#{name}.rb" => "module #{name.capitalize}\nend\n" }] })
       with_project("Gemfile" => "") do |dir|
         result = lambda do |locked, name = "mini_racer"|
           parser = instance_double(GemXray::GemfileParser, locked_versions: { "rake" => "13.0.0" }, sets_source?: false, local?: false, runtime_dependencies: [], evaluated?: true)
@@ -630,6 +630,7 @@ RSpec.describe GemXray::Analyzers::UnusedAnalyzer do
         expect(result.call(%w[mini_racer execjs])).to have_attributes(severity: :warning)
         expect(result.call(%w[mini_racer execjs]).reasons.first.detail).to include("execjs uses it when it is installed")
         expect(result.call(%w[bluecloth yard], "bluecloth").severity).to eq(:warning)
+        expect(result.call(%w[libnotify notiffany], "libnotify").reasons.first.detail).to include("notiffany uses it when it is installed")
         expect(result.call(%w[launchy capybara], "launchy").reasons.first.detail).to include("capybara uses it when it is installed")
         expect(result.call(%w[ejs], "ejs").severity).to eq(:danger)
         expect(result.call(%w[ejs sprockets], "ejs").severity).to eq(:warning)

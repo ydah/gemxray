@@ -41,6 +41,7 @@
 - `deprecated` names the replacement for `hamlit` (`haml` 6), `erubis` (`erubi`), `devise_security_extension` (`devise-security`), and `ruby-kafka` (`rdkafka`).
 - `deprecated` quotes the paragraph below a heading in a README that only says "Deprecation Notice" or the like, because it often names the replacement.
 - `unused` no longer reports gems that extend the command `gem`, such as `gem-release`, as `danger`, so `clean --auto-fix` keeps them.
+- `unused` no longer reports `kramdown-parser-gfm`, or gems that show the notifications of `guard`, such as `terminal-notifier-guard`, as `danger`.
 - `unused` recognizes `mdl`, `rufo`, `syntax_tree`, and `github_changelog_generator` by their configuration files, `rexical` by files such as `lib/lexer.rex`, and `redcarpet` by `--markup markdown` in `.yardopts`.
 - `unused` recognizes gems for tests in `config.hook_into :webmock`, `config.mock_with :rr`, `driven_by :cuprite`, and `--format RSpec::Github::Formatter`, and by the methods `stub_request` and `be_axe_clean`.
 - `unused` recognizes the drivers behind `Sequel.sqlite("app.db")`, `Sequel.postgres`, and similar methods.
