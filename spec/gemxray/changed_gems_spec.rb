@@ -245,6 +245,23 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "recognizes a call with the name of the removed gem in a class, but not an attribute or a method of the project" do
+    stub_installed_gems("audited" => { "audited.rb" => "module Audited\n  def audited(options = {})\n  end\nend\n" }, "mail" => { "mail.rb" => "module Mail\nend\n" })
+    with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "audited", "mail"),
+                 "app/models/a.rb" => "class A\n  mail :daily\n\n  def b\n    audited\n  end\nend\n") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile.lock" => lockfile("rack"))
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq([])
+
+      File.write("#{dir}/app/models/b.rb", "class B\n  audited only: :name\nend\n")
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq(["audited"])
+
+      File.write("#{dir}/app/models/c.rb", "module C\n  def audited(*)\n  end\nend\n")
+      expect(scan_since(dir, "HEAD^1", "missing")).to eq([])
+    end
+  end
+
   it "tells which of the lockfiles cannot be read" do
     conflict = "<<<<<<< HEAD\n#{lockfile('rack')}=======\n>>>>>>> other\n"
     with_project("Gemfile" => "", "Gemfile.lock" => conflict) do |dir|

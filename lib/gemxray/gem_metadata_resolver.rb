@@ -267,6 +267,8 @@ module GemXray
       # "Net" merely holds Net::IMAP, whereas a reopened Enumerable without members of its own is an extension.
       shared, constants = contents.flat_map { |content| extract_constants(content) }.uniq.partition { |name| shared?(name) }
 
+      # The directory is "devise-4.9.4".
+      own_name = [File.basename(source.full_gem_path)[/\A[a-z]\w*/]]
       railtie = contents.any? { |content| content.match?(RAILTIE_PATTERN) }
       extends_others = extends_others?(contents, shared, constants)
       Profile.new(
@@ -277,7 +279,8 @@ module GemXray
         optional_constants: contents.flat_map { |content| content.scan(OPTIONAL_CONSTANT_PATTERN).flatten }.uniq,
         executables: Array(source.executables),
         constants: constants,
-        method_names: contents.flat_map { |content| content.scan(METHOD_DEFINITION_PATTERN).flatten }.uniq,
+        # A single word says little, unless it is the name of the gem, as in "devise :recoverable".
+        method_names: contents.flat_map { |content| content.scan(METHOD_DEFINITION_PATTERN).flatten + (content.scan(ANY_METHOD_PATTERN).flatten & own_name) }.uniq,
         railtie: railtie,
         extends_others: extends_others,
         assets: widget?(source) || (railtie && !extends_others) ? assets_in(source, contents) : []

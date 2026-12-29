@@ -121,19 +121,28 @@ module GemXray
       end
 
       # Only the syntax tree tells a call without a receiver from a variable.
-      def called_unconditionally?(name, path)
+      def called_unconditionally?(name, path, search = :calls?)
         content = read(path)
-        !content.match?(CONDITION_PATTERN) && calls?(Ripper.sexp(content), name)
+        !content.match?(CONDITION_PATTERN) && send(search, Ripper.sexp(content), name)
       rescue ArgumentError
         # An unknown encoding in the magic comment.
         false
       end
 
       def calls?(node, name)
-        return false unless node.is_a?(Array)
+        node.is_a?(Array) && (call_of?(node, name) || node.any? { |child| calls?(child, name) })
+      end
 
-        (%i[command fcall vcall].include?(node[0]) && node[1].is_a?(Array) && node[1][0..1] == [:@ident, name]) ||
-          node.any? { |child| calls?(child, name) }
+      # In the body of a class or module, but not in its methods.
+      def class_calls?(node, name, inside = false)
+        return false if !node.is_a?(Array) || %i[def defs].include?(node[0])
+
+        inside ||= %i[class module].include?(node[0])
+        (inside && call_of?(node, name)) || node.any? { |child| class_calls?(child, name, inside) }
+      end
+
+      def call_of?(node, name)
+        %i[command fcall vcall].include?(node[0]) && node[1].is_a?(Array) && node[1][0..1] == [:@ident, name]
       end
 
       def defined_in_project?(name)
