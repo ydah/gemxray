@@ -72,7 +72,9 @@ module GemXray
         # sidekiq-unique-jobs adds to methods of sidekiq.
         shared = names_in(dependency_resolver.installed_by([gem_entry.name]) - [gem_entry.name], :methods_of)
         (methods - shared.to_a - deployed_methods(installed).to_a).each do |name|
-          path = (paths + views).find { |file| code_snapshot.methods_by_file.fetch(file).include?(name) && called_unconditionally?(name, file) }
+          # "retry_count" can be a column of a table as well as a method of rspec-retry.
+          search = name.delete("_").include?(gem_entry.name.downcase.delete("-_")) ? :calls? : :clear_calls?
+          path = (paths + views).find { |file| code_snapshot.methods_by_file.fetch(file).include?(name) && called_unconditionally?(name, file, search) }
           return [name, path] if path && code_snapshot.files.none? { |file| read(file).match?(/\bdef (?:self\.)?#{name}\b/) }
         end
         nil
@@ -136,7 +138,8 @@ module GemXray
         view_code = VIEW_CODE_PATTERNS[File.extname(path)]
         return send(search, Ripper.sexp(content), name) unless view_code
 
-        content.scan(view_code).any? { |(code)| code.match?(/\A[ \t\n=-]*#{name}\b(?![ \t]*=)/) } && !rendered_conditionally?(path)
+        arguments = /\(|[ \t]+(?!(?:if|unless|and|or)\b)[\w:"'@\[{&*]/ if search == :clear_calls?
+        content.scan(view_code).any? { |(code)| code.match?(/\A[ \t\n=-]*#{name}\b(?![ \t]*=)#{arguments}/) } && !rendered_conditionally?(path)
       rescue ArgumentError
         # An unknown encoding in the magic comment.
         false
@@ -153,8 +156,13 @@ module GemXray
         end.include?(partial)
       end
 
-      def calls?(node, name)
-        node.is_a?(Array) && (call_of?(node, name) || node.any? { |child| calls?(child, name) })
+      def calls?(node, name, kinds = %i[command fcall vcall])
+        node.is_a?(Array) && (call_of?(node, name, kinds) || node.any? { |child| calls?(child, name, kinds) })
+      end
+
+      # With arguments or a block, or in the body of a class. Anything else can be an attribute.
+      def clear_calls?(node, name)
+        calls?(node, name, %i[command fcall]) || class_calls?(node, name)
       end
 
       # In the body of a class or module, but not in its methods.
@@ -165,8 +173,8 @@ module GemXray
         (inside && call_of?(node, name)) || node.any? { |child| class_calls?(child, name, inside) }
       end
 
-      def call_of?(node, name)
-        %i[command fcall vcall].include?(node[0]) && node[1].is_a?(Array) && node[1][0..1] == [:@ident, name]
+      def call_of?(node, name, kinds = %i[command fcall vcall])
+        kinds.include?(node[0]) && node[1].is_a?(Array) && node[1][0..1] == [:@ident, name]
       end
 
       def defined_in_project?(name)

@@ -55,6 +55,7 @@
 - `unused` recognizes gems for tests in `config.hook_into :webmock`, `config.mock_with :rr`, `driven_by :cuprite`, and `--format RSpec::Github::Formatter`, and by the methods `stub_request` and `be_axe_clean`.
 - `unused` recognizes the drivers behind `Sequel.sqlite("app.db")`, `Sequel.postgres`, and similar methods.
 - `unused` no longer reports `rake-compiler` in gems with an extension in Rust, whose `Rakefile` uses `RbSys::ExtensionTask`.
+- `missing` no longer takes an attribute such as `retry_count` for a method of a gem that only development and test have, such as `rspec-retry`.
 - `missing` no longer suggests to add a gem such as `csv` that you have just added to the Gemfile, but not yet installed.
 - `license` no longer says that a gem has no license information if it could not read the gem, for example without a network or for a private gem that is not installed. It says so, and suggests to run `bundle install`.
 

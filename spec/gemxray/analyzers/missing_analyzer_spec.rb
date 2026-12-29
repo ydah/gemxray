@@ -678,6 +678,15 @@ RSpec.describe GemXray::Analyzers::MissingAnalyzer do
       expect(scan_app("puts 'Fetcher' # Fetcher\n")).to be_empty
     end
 
+    it "does not take an attribute for a method of a gem unless it has the whole name of the gem" do
+      stub_installed_gems("fetcher" => { "fetcher.rb" => "module Fetcher\nend\n" }, "cloud-queue" => { "cloud-queue.rb" => "module Cloud\n  def queue_count\n  end\n  def cloud_queue_tag\n  end\nend\n" })
+      in_model = ->(code) { scan_app("class Item\n  def x\n    #{code}\n  end\nend\n").any? }
+      in_view = ->(code) { scan_app("", "app/views/a.html.erb": "<%= #{code} %>\n").any? }
+
+      ["queue_count", "queue_count if active"].each { |code| expect([in_model, in_view].map { |place| place.call(code) }).to eq([false, false]) }
+      ["queue_count(1)", "queue_count :a", "queue_count { 1 }", "cloud_queue_tag"].each { |code| expect([in_model, in_view].map { |place| place.call(code) }).to eq([true, true]) }
+    end
+
     it "reports helpers in views, unless another view renders them under a condition" do
       view = { "app/views/a/_logo.html.erb": "<p>\n<%= has_fetcher %>\n</p>\n" }
 
