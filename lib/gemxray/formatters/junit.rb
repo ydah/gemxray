@@ -31,7 +31,7 @@ module GemXray
 
       def test_case(result)
         path, line = Github.place_of(result, @gemfile_path)
-        details = result.reasons.map(&:detail)
+        details = result.details
         outcome = @fails.call(result.severity) ? "failure type=#{attribute(result.severity)}" : "skipped"
 
         # The schema of Jenkins has no attributes for the file and the line.

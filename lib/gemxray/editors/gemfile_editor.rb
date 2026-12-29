@@ -185,7 +185,7 @@ module GemXray
       end
 
       def comment_summary(result)
-        "#{result.gem_name} - #{result.reasons.map(&:detail).join(' / ')}"
+        "#{result.gem_name} - #{result.details.join(' / ')}"
       end
 
       def build_preview_hunk(path, gem_name, line_number, original_lines, replacement_lines)

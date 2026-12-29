@@ -15,6 +15,11 @@ module GemXray
         detail.scan(/\b(?:CVE|GHSA|OSVDB)-[\w-]+/)
       end
 
+      # Whether it tells which gem brings this one in, instead of a problem.
+      def path?
+        detail.start_with?("installed through ")
+      end
+
       def initialize(detail:, **others)
         super(detail: GemXray.plain(detail), **others)
       end
@@ -123,6 +128,11 @@ module GemXray
 
     def reason_types
       reasons.map(&:type).uniq
+    end
+
+    # Findings of several types repeat how the gem got into the bundle.
+    def details
+      reasons.map(&:detail).uniq
     end
 
     def type_label

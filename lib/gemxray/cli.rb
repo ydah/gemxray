@@ -449,7 +449,7 @@ module GemXray
       out.puts("y: remove, a: remove this gem and all that follow, q: keep this gem and all that follow, anything else: keep") if results.length > 1
       results.each_with_index.with_object([]) do |(result, index), selected|
         heading = "[#{index + 1}/#{results.length}] #{result.gem_name} (#{result.type_label})"
-        out.puts([heading, *result.locations].join(" "), result.reasons.map { |reason| "  - #{reason.detail}" })
+        out.puts([heading, *result.locations].join(" "), result.details.map { |detail| "  - #{detail}" })
         out.print("Remove #{result.gem_name} (#{result.severity})? [y/N/a/q]: ")
         case stdin.gets&.scrub&.strip&.downcase
         when "y", "yes" then selected << result

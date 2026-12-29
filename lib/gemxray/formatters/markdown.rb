@@ -6,7 +6,7 @@ module GemXray
     class Markdown
       def render(report)
         rows = report.results.map do |result|
-          finding = [*result.reasons.map(&:detail), result.suggestion].map { |text| escape(text) }.join("<br>")
+          finding = [*result.details, result.suggestion].map { |text| escape(text) }.join("<br>")
           "| #{result.severity} | #{escape(result.gem_name)} (#{result.type_label}) | #{result.locations.join('<br>')} | #{finding} |"
         end
         table = rows.empty? ? ["No issues found."] : ["| Severity | Gem | Line | Finding |", "| --- | --- | --- | --- |", *rows]

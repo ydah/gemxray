@@ -155,7 +155,7 @@ module GemXray
 
           ## Detection Grounds
 
-          #{results.map { |result| "- `#{result.gem_name}`: #{result.reasons.map(&:detail).join(' / ')}" }.join("\n")}
+          #{results.map { |result| "- `#{result.gem_name}`: #{result.details.join(' / ')}" }.join("\n")}
 
           ## Checklist
 

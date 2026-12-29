@@ -45,6 +45,7 @@
 - `unused` no longer reports `kramdown-parser-gfm`, or gems that show the notifications of `guard`, such as `terminal-notifier-guard`, as `danger`.
 - `missing` reports a gem that your application requires or whose constant it uses, but that is only there because another gem installs it, such as `faraday` through `octokit`. The finding is an `info`, so `scan --ci` does not fail because of it by default. Projects with a gemspec are left out.
 - The formats `github`, `gitlab`, and `sarif` show `missing` gems on the line of the code that needs them, instead of the first line of the Gemfile. In JSON and YAML, the reason has the `path` and the `line`.
+- Reports no longer count the line `installed through …` as one more vulnerability, hide it behind long lists of them, or repeat it for a gem with several findings.
 - If a gem has several findings, the advice for the most severe one comes first.
 - `redundant` reports an entry that loads a certain file, such as `gem "activesupport", require: "active_support/all"`, as `info` and says so, because code can depend on that file without a trace.
 - `unused` recognizes `mdl`, `rufo`, `syntax_tree`, and `github_changelog_generator` by their configuration files, `rexical` by files such as `lib/lexer.rex`, and `redcarpet` by `--markup markdown` in `.yardopts`.

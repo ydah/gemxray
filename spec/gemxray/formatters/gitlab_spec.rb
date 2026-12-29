@@ -44,6 +44,12 @@ RSpec.describe GemXray::Formatters::Gitlab do
     expect(render(csv).map { |finding| finding["location"]["path"] }).to eq(%w[Gemfile Gemfile])
   end
 
+  it "does not count the way into the bundle as a vulnerability" do
+    vulnerable = result("foo", *["CVE-1", "installed through bar -> foo"].map { |detail| [:security_vulnerability, :danger, detail] })
+
+    expect(render(vulnerable).first["description"]).to eq("foo: CVE-1. Do something")
+  end
+
   it "shortens long lists of vulnerabilities" do
     reasons = %w[CVE-1-1 CVE-1-2 CVE-1-3].map { |id| [:security_vulnerability, :danger, "rack 1.0 is affected by #{id}"] }
 

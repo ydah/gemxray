@@ -30,7 +30,7 @@ module GemXray
 
       # GitLab shows it as one paragraph, so dozens of vulnerabilities would be hard to read.
       def description(result, reasons)
-        first, *others = reasons.map(&:detail)
+        first, *others = reasons.reject(&:path?).map(&:detail)
         message(result, [others.empty? ? first : "#{first} (and #{others.length} more)"]).gsub(/\s*\n\s*/, ". ")
       end
     end

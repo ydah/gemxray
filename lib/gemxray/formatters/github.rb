@@ -43,7 +43,7 @@ module GemXray
         file, line, end_line = self.class.place_of(result, @gemfile_path)
         properties = { file: file, line: line, endLine: end_line,
                        title: "#{result.gem_name} (#{result.type_label})" }.compact
-        message = [*result.reasons.map(&:detail), result.suggestion].join("\n")
+        message = [*result.details, result.suggestion].join("\n")
         attributes = properties.map { |key, value| "#{key}=#{escape_property(value)}" }.join(",")
 
         "::#{LEVELS.fetch(result.severity)} #{attributes}::#{escape(message)}"

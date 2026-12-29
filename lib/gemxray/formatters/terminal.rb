@@ -43,10 +43,10 @@ module GemXray
       private
 
       def details_of(result)
-        hidden = result.reasons.select { |reason| reason.type == :security_vulnerability }.drop(SHOWN_VULNERABILITIES)
-        return result.reasons.map(&:detail) if hidden.length < 2
+        hidden = result.reasons.select { |reason| reason.type == :security_vulnerability && !reason.path? }.drop(SHOWN_VULNERABILITIES)
+        return result.details if hidden.length < 2
 
-        [*(result.reasons - hidden).map(&:detail), "#{hidden.length} more vulnerabilities (--format json lists all of them)"]
+        [*(result.details - hidden.map(&:detail)), "#{hidden.length} more vulnerabilities (--format json lists all of them)"]
       end
 
       def severity_label(severity)
