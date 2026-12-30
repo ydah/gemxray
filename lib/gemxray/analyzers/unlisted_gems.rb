@@ -10,6 +10,8 @@ module GemXray
       FOUNDATIONS = %w[globalid i18n rack zeitwerk].freeze
       # Gems whose names start with one of these have nothing else in common.
       COMMON_WORDS = %w[net ruby].freeze
+      # These also need the gems that they use, although production may never run them.
+      TASK_PATH = %r{\A/(?:config|db/seeds|lib/tasks)\b}.freeze
 
       private
 
@@ -42,7 +44,7 @@ module GemXray
       # Gems that a change took out of the bundle.
       def still_needed(removed, locked)
         installed = locked.keys.to_set
-        paths = removed.any? ? production_paths : []
+        paths = removed.any? ? production_paths | other_paths : []
         uses = constants_in(paths)
         found = concurrent_filter_map(removed.reject { |gem_entry| skipped?(gem_entry) }) do |gem_entry|
           use = use_of_removed(gem_entry, uses, paths, installed)
@@ -53,6 +55,16 @@ module GemXray
             gem_entry.name, place, :warning, "#{use}, but #{File.basename(config.lockfile_path)} no longer contains the gem",
             "Add gem \"#{gem_entry.name}\" to Gemfile#{how_to_add(gem_entry)}, or remove the code that needs it"
           )
+        end
+      end
+
+      # Nothing in the project can load a gem that is gone, whereas gems for development may well be used in "lib".
+      def other_paths
+        nested = Hash.new { |known, directory| known[directory] = in_nested_project?("#{directory}/.") }
+        code_snapshot.constants_by_file.keys.select do |path|
+          location = path.delete_prefix(config.project_root)
+          path.end_with?(".rb", ".rake", ".ru") && location != path && (location.match?(TASK_PATH) || !location.match?(DEVELOPMENT_PATH)) &&
+            !CodeScanner.for_ci?(path, config.project_root) && !nested[File.dirname(path)] && !script?(path)
         end
       end
 

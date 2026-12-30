@@ -255,6 +255,26 @@ RSpec.describe GemXray::ChangedGems do
     end
   end
 
+  it "looks at all code outside of tests for removed gems" do
+    stub_installed_gems("fetcher-ruby" => { "fetcher-ruby.rb" => "module Fetcher\n  class Client\n  end\nend\n" })
+    with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "fetcher-ruby"), "app/models/a.rb" => "", "engine/engine.gemspec" => "") do |dir|
+      git(dir, "init", "-b", "main")
+      commit(dir, {})
+      commit(dir, "Gemfile.lock" => lockfile("rack"))
+      found = lambda do |path, code = "Fetcher::Client.new\n"|
+        FileUtils.mkdir_p(File.dirname("#{dir}/#{path}"))
+        File.write("#{dir}/#{path}", code)
+        scan_since(dir, "HEAD^1", "missing").any?.tap { File.delete("#{dir}/#{path}") }
+      end
+
+      paths = %w[lib/a.rb lib/tasks/a.rake db/seeds.rb config/routes.rb config/environments/development.rb
+                 spec/a_spec.rb lib/generators/a/templates/b.rb engine/lib/a.rb]
+      expect(paths.select { |path| found.call(path) }).to eq(paths.first(5))
+      expect(found.call("script/a.rb", "#!/usr/bin/env ruby\nFetcher::Client.new\n")).to be(false)
+      expect(found.call("lib/a.rb", "Fetcher::Client.new if defined?(Fetcher)\n")).to be(false)
+    end
+  end
+
   it "recognizes helpers of the removed gem in views" do
     stub_installed_gems("simple_form" => { "simple_form.rb" => "module SimpleForm\n  def simple_form_for(record)\n  end\nend\n" })
     with_project("Gemfile" => "", "Gemfile.lock" => lockfile("rack", "simple_form"), "app/views/a.html.erb" => "") do |dir|
